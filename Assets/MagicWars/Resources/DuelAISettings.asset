@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28053bee3dba4ad28fe991f488b13714, type: 3}
+  m_Name: DuelAISettings
+  m_EditorClassIdentifier: Assembly-CSharp::MagicWars.DuelAISettings
+  Velocidad: 0.85
+  DistanciaPreferida: 6
+  IntervaloDeAtaque: 1.2
+  AvisoDeDisparo: 0.4
+  ErrorDePunteria: 8
+  TiempoDeReaccion: 0.25
+  ProbabilidadDeEsquiva: 0.35
+  UsarSello: 1
+  ProbabilidadDeSello: 0.35

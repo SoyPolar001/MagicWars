@@ -1,0 +1,45 @@
+# Unity: carpetas que Unity regenera solo
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Ejecutables exportados (se regeneran con Magic Wars > Exportar)
+/[Bb]uild/
+/[Bb]uilds/
+
+# Archivos de los editores de código (Unity los regenera)
+.vs/
+.vscode/
+.idea/
+*.csproj
+*.unityproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.pidb
+*.booproj
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# Informes y capturas de las pruebas automáticas (se regeneran al probar)
+/PrototypeChecks/
+
+# Copias manuales anteriores al repositorio
+/Copias de seguridad/
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+sysinfo.txt
+crashlytics-build.properties

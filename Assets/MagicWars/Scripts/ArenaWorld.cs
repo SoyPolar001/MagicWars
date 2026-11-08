@@ -1,0 +1,396 @@
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.Rendering;
+
+namespace MagicWars
+{
+    public enum ArenaMode { Training, Duel, LocalDuel }
+
+    public static class ArenaWorld
+    {
+        public static Material Stone, DarkStone, Gold, Fire, Robe, Skin, Teal, Red, RivalRobe, RivalFire;
+        public static Material IceRobe, IceCrystal, IceRobe2, IceCrystal2, WallIce;
+        public static readonly Vector3 Spawn = new Vector3(0, 0, -4);
+        public static readonly Vector3 DuelPlayerSpawn = new Vector3(0, 0, -6.5f);
+        public static readonly Vector3 DuelRivalSpawn = new Vector3(0, 0, 6.5f);
+        public const float ShotHeight = .85f;
+
+        /// <summary>Color y si brilla de cada material de la arena (lo usa también el generador de recursos).</summary>
+        public static readonly Dictionary<string, (Color color, bool glow)> MaterialSpecs = new Dictionary<string, (Color, bool)>
+        {
+            ["Stone"] = (new Color(.27f, .32f, .40f), false),
+            ["DarkStone"] = (new Color(.12f, .17f, .23f), false),
+            ["Gold"] = (new Color(.93f, .64f, .24f), false),
+            ["Fire"] = (new Color(1, .32f, .055f), true),
+            ["Robe"] = (new Color(.65f, .13f, .12f), false),
+            ["Skin"] = (new Color(1, .77f, .53f), false),
+            ["Teal"] = (new Color(.15f, .86f, .83f), true),
+            ["Red"] = (new Color(.95f, .16f, .24f), true),
+            ["RivalRobe"] = (new Color(.34f, .15f, .6f), false),
+            ["RivalFire"] = (new Color(1, .22f, .5f), true),
+            ["IceRobe"] = (new Color(.5f, .78f, .97f), false),
+            ["IceCrystal"] = (new Color(.62f, .92f, 1), true),
+            ["IceRobe2"] = (new Color(.62f, .7f, .98f), false),
+            ["IceCrystal2"] = (new Color(.76f, .8f, 1), true),
+            ["WallIce"] = (new Color(.5f, .78f, .98f), false),
+        };
+
+        /// <summary>
+        /// Elemento elegido para cada puesto: [0] = tú (entrenamiento y duelo) o J1; [1] = J2 en el duelo local.
+        /// El rival de la computadora es siempre de fuego.
+        /// </summary>
+        public static readonly Element[] ChosenElements = { Element.Fire, Element.Fire };
+
+        public static ArenaMode Mode { get; private set; }
+        /// <summary>Raíz de la arena actual y contenedor de objetos temporales (proyectiles, efectos, sonido).</summary>
+        public static GameObject Root { get; private set; }
+        public static Transform Runtime { get; private set; }
+        /// <summary>Mago de la persona que juega.</summary>
+        public static Wizard Player { get; private set; }
+        /// <summary>Mago controlado por la computadora (solo en el duelo).</summary>
+        public static Wizard Rival { get; private set; }
+        public static readonly List<Wizard> Wizards = new List<Wizard>();
+        public static ArenaSession Session { get; private set; }
+        /// <summary>Mostrar el menú de modos al pulsar Play.</summary>
+        public static bool ShowMenuOnStart = true;
+
+        static bool hooked;
+
+        // Con "Enter Play Mode Options" activado (sin recarga de dominio) los estáticos
+        // sobreviven entre partidas; aquí se limpian al entrar en Play.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            if (hooked) SceneManager.sceneLoaded -= OnSceneLoaded;
+            hooked = false;
+            Root = null; Runtime = null; Player = null; Rival = null; Session = null;
+            Wizards.Clear();
+            MagicProjectile.Active.Clear();
+            EmberSeal.Active.Clear();
+            IceWall.Active.Clear();
+            ChosenElements[0] = ChosenElements[1] = Element.Fire;
+            ShowMenuOnStart = true;
+            LocalPlayers.Reset();
+            ArenaAssets.Forget();
+            Fx.Reset();
+            ArenaAudio.Reset();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void StartArena()
+        {
+            // AfterSceneLoad solo se ejecuta una vez; sceneLoaded cubre recargas posteriores.
+            if (!hooked) { SceneManager.sceneLoaded += OnSceneLoaded; hooked = true; }
+            BuildIfNeeded(SceneManager.GetActiveScene());
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => BuildIfNeeded(scene);
+
+        static void BuildIfNeeded(Scene scene)
+        {
+            if ((scene.name == "SampleScene" || scene.name == "MagicArena") && !Object.FindAnyObjectByType<Wizard>())
+            {
+                Build(ArenaMode.Training);
+                if (ShowMenuOnStart) Session.OpenMenu();
+            }
+        }
+
+        public static void Restart() => Restart(Mode);
+
+        /// <summary>Reinicio completo: destruye la arena actual y la vuelve a crear en el modo indicado.</summary>
+        public static void Restart(ArenaMode mode)
+        {
+            Time.timeScale = 1;
+            AudioListener.pause = false;
+            if (Root)
+            {
+                Root.SetActive(false); // las búsquedas ya no la encuentran este fotograma
+                Dispose(Root);
+            }
+            // Los hechizos de la arena anterior se destruyen con ella; sus listas se vacían ya.
+            MagicProjectile.Active.Clear();
+            EmberSeal.Active.Clear();
+            IceWall.Active.Clear();
+            Fx.Reset();
+            ArenaAudio.Reset();
+            Build(mode);
+        }
+
+        public static void Dispose(Object obj)
+        {
+            if (!obj) return;
+            if (Application.isPlaying) Object.Destroy(obj); else Object.DestroyImmediate(obj);
+        }
+
+        static void Materials()
+        {
+            var assets = ArenaAssets.Load();
+            foreach (var spec in MaterialSpecs)
+            {
+                var field = typeof(ArenaWorld).GetField(spec.Key, BindingFlags.Public | BindingFlags.Static);
+                var saved = assets ? typeof(ArenaAssets).GetField(spec.Key).GetValue(assets) as Material : null;
+                var current = field.GetValue(null) as Material;
+                if (saved) field.SetValue(null, saved);
+                else if (!current) field.SetValue(null, Mat(spec.Value.color, spec.Value.glow));
+            }
+            WizardLook.Player.RobeMaterial = Robe;
+            WizardLook.Player.FlameMaterial = Fire;
+            WizardLook.Rival.RobeMaterial = RivalRobe;
+            WizardLook.Rival.FlameMaterial = RivalFire;
+            WizardLook.Sentinel.RobeMaterial = Robe;
+            WizardLook.Sentinel.FlameMaterial = Red;
+            WizardLook.IcePlayer.RobeMaterial = IceRobe;
+            WizardLook.IcePlayer.FlameMaterial = IceCrystal;
+            WizardLook.IceRival.RobeMaterial = IceRobe2;
+            WizardLook.IceRival.FlameMaterial = IceCrystal2;
+            // El cinturón marca al jugador en los magos de hielo (dorado = tú o J1, violeta = J2).
+            WizardLook.IcePlayer.BeltMaterial = Gold;
+            WizardLook.IceRival.BeltMaterial = RivalRobe;
+        }
+
+        public static GameObject Build() => Build(ArenaMode.Training);
+
+        public static GameObject Build(ArenaMode mode)
+        {
+            Materials();
+            Mode = mode;
+            Wizards.Clear();
+            Rival = null;
+            var root = new GameObject(mode == ArenaMode.LocalDuel ? "MAGIC WARS - Duelo local" : mode == ArenaMode.Duel ? "MAGIC WARS - Duelo de práctica" : "MAGIC WARS - Patio de las brasas");
+            Root = root;
+            Runtime = new GameObject("Efectos y proyectiles").transform;
+            Runtime.SetParent(root.transform);
+            var arena = root.AddComponent<ArenaSession>();
+            arena.Mode = mode;
+            Session = arena;
+            root.AddComponent<ArenaHud>();
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(.53f, .58f, .68f);
+            RenderSettings.fog = false;
+            foreach (var light in Object.FindObjectsByType<Light>())
+                if (light.type == LightType.Directional) light.gameObject.SetActive(false);
+            var sun = new GameObject("Luz de la academia").AddComponent<Light>();
+            sun.transform.SetParent(root.transform);
+            sun.type = LightType.Directional;
+            sun.intensity = 1.7f;
+            sun.color = new Color(1, .87f, .71f);
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(48, -35, 0);
+
+            Shape("Isla de piedra", PrimitiveType.Cube, new Vector3(0, -.48f, 0), new Vector3(23, .8f, 19), DarkStone, root.transform);
+            for (int x = -5; x <= 5; x++)
+                for (int z = -4; z <= 4; z++)
+                    Shape("Baldosa", PrimitiveType.Cube, new Vector3(x * 2, -.1f, z * 2), new Vector3(1.96f, .2f, 1.96f), ((x + z) & 1) == 0 ? Stone : DarkStone, root.transform);
+            Shape("Muro norte", PrimitiveType.Cube, new Vector3(0, .45f, 9), new Vector3(23, .9f, .65f), Stone, root.transform);
+            Shape("Muro sur", PrimitiveType.Cube, new Vector3(0, .25f, -9), new Vector3(23, .5f, .65f), Stone, root.transform);
+            Shape("Muro oeste", PrimitiveType.Cube, new Vector3(-11, .45f, 0), new Vector3(.65f, .9f, 18), Stone, root.transform);
+            Shape("Muro este", PrimitiveType.Cube, new Vector3(11, .45f, 0), new Vector3(.65f, .9f, 18), Stone, root.transform);
+            foreach (var p in new[] { new Vector3(-4, 0, -1), new Vector3(4, 0, -1), new Vector3(-4, 0, 4), new Vector3(4, 0, 4) })
+            {
+                Shape("Base de columna", PrimitiveType.Cube, p + Vector3.up * .17f, new Vector3(1.8f, .34f, 1.8f), Gold, root.transform);
+                Shape("Cobertura", PrimitiveType.Cylinder, p + Vector3.up * .85f, new Vector3(1.3f, .85f, 1.3f), Stone, root.transform);
+                Shape("Remate", PrimitiveType.Cube, p + Vector3.up * 1.7f, new Vector3(1.65f, .2f, 1.65f), Gold, root.transform);
+            }
+            foreach (var p in new[] { new Vector3(-9, 0, -7), new Vector3(9, 0, -7), new Vector3(-9, 0, 7), new Vector3(9, 0, 7) })
+            {
+                Shape("Brasero", PrimitiveType.Cylinder, p + Vector3.up * .5f, new Vector3(.7f, .5f, .7f), Gold, root.transform);
+                var flame = Shape("Llama", PrimitiveType.Sphere, p + Vector3.up * 1.15f, new Vector3(.45f, .7f, .45f), Fire, root.transform, false);
+                flame.AddComponent<Flicker>();
+            }
+
+            Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : Element.Fire;
+            string firstName = first == Element.Ice ? "Aprendiz de hielo" : "Aprendiz de fuego";
+            if (mode == ArenaMode.Training)
+            {
+                Player = SpawnWizard(root.transform, firstName, Spawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
+                Target(root.transform, new Vector3(-7, 0, 2), false);
+                Target(root.transform, new Vector3(0, 0, 4), false);
+                Target(root.transform, new Vector3(7, 0, 2), false);
+                Target(root.transform, new Vector3(-7, 0, 6), true);
+                Target(root.transform, new Vector3(7, 0, 6), true);
+            }
+            else
+            {
+                Player = SpawnWizard(root.transform, firstName, DuelPlayerSpawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
+                Rival = SpawnWizard(root.transform, "Rival de fuego (IA)", DuelRivalSpawn, Vector3.back, WizardLook.For(second, true), Teams.Rival, false, second);
+                if (mode == ArenaMode.LocalDuel)
+                {
+                    var ai = Rival.Brain;
+                    ai.enabled = false;
+                    Dispose(ai);
+                    var input = Rival.gameObject.AddComponent<PlayerWizardInput>();
+                    input.LocalSlot = 2;
+                    Rival.Brain = input;
+                    Rival.IsLocalPlayer = true;
+                    Rival.name = "Jugador 2 · " + ElementSettings.Name(second);
+                    ((PlayerWizardInput)Player.Brain).LocalSlot = 1;
+                    Player.name = "Jugador 1 · " + ElementSettings.Name(first);
+                }
+                root.AddComponent<DuelMatch>();
+            }
+
+            var camera = Camera.main;
+            if (!camera) camera = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
+            camera.tag = "MainCamera";
+            camera.orthographic = true;
+            camera.nearClipPlane = .1f;
+            camera.farClipPlane = 100;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(.035f, .055f, .09f);
+            if (!camera.GetComponent<AudioListener>() && !Object.FindAnyObjectByType<AudioListener>()) camera.gameObject.AddComponent<AudioListener>();
+            var framing = camera.GetComponent<ArenaCamera>();
+            if (!framing) framing = camera.gameObject.AddComponent<ArenaCamera>();
+            framing.Frame(true);
+            arena.Player = Player;
+            return root;
+        }
+
+        /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>
+        static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
+        {
+            bool ice = element == Element.Ice;
+            var obj = new GameObject(name);
+            obj.transform.SetParent(root);
+            obj.transform.position = position;
+            obj.transform.rotation = Quaternion.LookRotation(facing);
+            var controller = obj.AddComponent<CharacterController>();
+            controller.center = new Vector3(0, .85f, 0);
+            controller.height = 1.7f;
+            controller.radius = Wizard.BodyRadius;
+            controller.stepOffset = .25f;
+            controller.skinWidth = .03f;
+            var wizard = obj.AddComponent<Wizard>();
+            wizard.Look = look;
+            wizard.Team = team;
+            wizard.IsLocalPlayer = human;
+            wizard.Body = new GameObject("Modelo del mago").transform;
+            wizard.Body.SetParent(obj.transform, false);
+            Cone("Túnica", .51f, .22f, .95f, new Vector3(0, .18f, 0), look.RobeMaterial, wizard.Body);
+            Shape("Cabeza", PrimitiveType.Sphere, new Vector3(0, 1.27f, 0), Vector3.one * .46f, Skin, wizard.Body, false);
+            Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
+            Cone("Sombrero", .38f, 0, .8f, new Vector3(0, 1.55f, 0), look.RobeMaterial, wizard.Body);
+            Shape("Cinturón", PrimitiveType.Cylinder, new Vector3(0, .66f, 0), new Vector3(.78f, .055f, .78f), look.BeltMaterial ? look.BeltMaterial : Gold, wizard.Body, false);
+            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice ? Stone : Gold, wizard.Body, false);
+            // El tamaño del ascua lo anima Wizard (crece cuando el mago avisa de un ataque). En el hielo es un cristal.
+            var ember = Shape("Ascua del bastón", ice ? PrimitiveType.Cube : PrimitiveType.Sphere, new Vector3(.48f, 1.48f, .3f), Vector3.one * .24f, look.FlameMaterial, wizard.Body, false);
+            if (ice)
+            {
+                ember.transform.localRotation = Quaternion.Euler(45, 0, 45);
+                // Cuello de escarcha y cristales en el sombrero: se reconoce el hielo de un vistazo.
+                Shape("Cuello de escarcha", PrimitiveType.Cylinder, new Vector3(0, 1.04f, 0), new Vector3(.62f, .05f, .62f), look.FlameMaterial, wizard.Body, false);
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = i * 120 * Mathf.Deg2Rad;
+                    var crystal = Shape("Cristal del sombrero", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .3f, 1.62f, Mathf.Sin(a) * .3f), new Vector3(.09f, .2f, .09f), look.FlameMaterial, wizard.Body, false);
+                    crystal.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 20, 0, -Mathf.Cos(a) * 20);
+                }
+            }
+            wizard.Kit = ice ? obj.AddComponent<IceSpells>() : obj.AddComponent<FireSpells>();
+            wizard.Kit.Settings = ElementSettings.Current;
+            if (human) wizard.Brain = obj.AddComponent<PlayerWizardInput>();
+            else
+            {
+                var ai = obj.AddComponent<DuelAI>();
+                ai.Settings = DuelAISettings.Load();
+                wizard.Brain = ai;
+            }
+            wizard.ResetForRound(position, facing);
+            Wizards.Add(wizard);
+            return wizard;
+        }
+
+        static void Target(Transform root, Vector3 position, bool hostile)
+        {
+            var obj = new GameObject(hostile ? "Centinela de práctica" : "Objetivo de práctica");
+            obj.transform.SetParent(root);
+            obj.transform.position = position;
+            var collider = obj.AddComponent<CapsuleCollider>();
+            collider.center = Vector3.up * .85f;
+            collider.height = 1.7f;
+            collider.radius = .5f;
+            var target = obj.AddComponent<PracticeTarget>();
+            target.Hostile = hostile;
+            target.Visual = new GameObject("Modelo").transform;
+            target.Visual.SetParent(obj.transform, false);
+            Shape("Pedestal", PrimitiveType.Cylinder, Vector3.up * .14f, new Vector3(1.3f, .14f, 1.3f), Gold, target.Visual, false);
+            Shape("Cuerpo", PrimitiveType.Capsule, Vector3.up * .9f, new Vector3(.7f, .6f, .7f), hostile ? Robe : Stone, target.Visual, false);
+            target.Core = Shape("Núcleo", PrimitiveType.Sphere, new Vector3(0, 1.35f, -.32f), Vector3.one * .3f, hostile ? Red : Teal, target.Visual, false).transform;
+        }
+
+        public static Material Mat(Color color, bool glow = false)
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (!shader) shader = Shader.Find("Standard");
+            var material = new Material(shader);
+            ConfigureLit(material, color, glow);
+            return material;
+        }
+
+        /// <summary>Configura un material iluminado de URP (también lo usa el generador de recursos).</summary>
+        public static void ConfigureLit(Material material, Color color, bool glow)
+        {
+            material.color = color;
+            material.SetFloat("_Smoothness", .22f);
+            if (glow)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", color * 1.5f);
+                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            }
+            else material.DisableKeyword("_EMISSION");
+        }
+
+        public static GameObject Shape(string name, PrimitiveType type, Vector3 position, Vector3 scale, Material material, Transform parent, bool solid = true)
+        {
+            var obj = GameObject.CreatePrimitive(type);
+            obj.name = name;
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = position;
+            obj.transform.localScale = scale;
+            obj.GetComponent<Renderer>().sharedMaterial = material;
+            var collider = obj.GetComponent<Collider>();
+            if (!solid && collider) collider.enabled = false;
+            return obj;
+        }
+
+        static void Cone(string name, float bottom, float top, float height, Vector3 position, Material material, Transform parent)
+        {
+            const int sides = 20;
+            var vertices = new Vector3[sides * 2 + 2];
+            var triangles = new int[sides * 12];
+            for (int i = 0; i < sides; i++)
+            {
+                float a = i * Mathf.PI * 2 / sides;
+                vertices[i] = new Vector3(Mathf.Cos(a) * bottom, 0, Mathf.Sin(a) * bottom);
+                vertices[i + sides] = new Vector3(Mathf.Cos(a) * top, height, Mathf.Sin(a) * top);
+                int j = (i + 1) % sides, t = i * 12;
+                int[] face = { i, i + sides, j, j, i + sides, j + sides, sides * 2, i, j, sides * 2 + 1, j + sides, i + sides };
+                for (int k = 0; k < 12; k++) triangles[t + k] = face[k];
+            }
+            vertices[sides * 2 + 1] = Vector3.up * height;
+            var mesh = new Mesh { name = name, vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            var obj = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            obj.transform.SetParent(parent, false);
+            obj.transform.localPosition = position;
+            obj.GetComponent<MeshFilter>().sharedMesh = mesh;
+            obj.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+    }
+
+    /// <summary>Hace "respirar" una llama o ascua para que se lea como fuego.</summary>
+    public sealed class Flicker : MonoBehaviour
+    {
+        Vector3 baseScale;
+        float seed;
+        void Start() { baseScale = transform.localScale; seed = Random.value * 10; }
+        void Update()
+        {
+            float n = Mathf.PerlinNoise(seed, Time.time * 6) - .5f;
+            transform.localScale = new Vector3(baseScale.x * (1 - n * .15f), baseScale.y * (1 + n * .3f), baseScale.z * (1 - n * .15f));
+        }
+    }
+}

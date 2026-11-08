@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5dc2f4db735741e7a4755f625add8c82, type: 3}
+  m_Name: ArenaAssets
+  m_EditorClassIdentifier: Assembly-CSharp::MagicWars.ArenaAssets
+  Stone: {fileID: 2100000, guid: 4d7d38483c30ce44aa985cda282d61d8, type: 2}
+  DarkStone: {fileID: 2100000, guid: c9ace55acc5422c408c70c862bed5203, type: 2}
+  Gold: {fileID: 2100000, guid: 7cf3a2fc2d0573b409e7ed14244987cd, type: 2}
+  Fire: {fileID: 2100000, guid: 9feb5a206d928b046bf7dd0b295f03f7, type: 2}
+  Robe: {fileID: 2100000, guid: 6fd76973f8842b44e9818b7bc2a247cb, type: 2}
+  Skin: {fileID: 2100000, guid: a24997fc3dbe83c4abbdb4536055e21c, type: 2}
+  Teal: {fileID: 2100000, guid: 40450ebd366d7b9438ef0315e1069267, type: 2}
+  Red: {fileID: 2100000, guid: dbd47a1e7fd2af644b3bd6778cf93ca1, type: 2}
+  RivalRobe: {fileID: 2100000, guid: de55cc7b5bf91e34690b7f9a5d4c6b74, type: 2}
+  RivalFire: {fileID: 2100000, guid: 0944ddc8b3e3ef448bd50074dc1070b5, type: 2}
+  FxSolid: {fileID: 2100000, guid: 7e9838bb11ae774478ae3ae32e25623d, type: 2}
+  FxSoft: {fileID: 2100000, guid: 3cf8e474ec66ba34eada76b61a948c50, type: 2}
+  SoftGlow: {fileID: 2800000, guid: 0fdef3e194edd2b4a974e61c23a4a9e8, type: 2}

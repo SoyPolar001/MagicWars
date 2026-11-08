@@ -1,0 +1,485 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace MagicWars.Editor
+{
+    public static class PrototypeSetup
+    {
+        [MenuItem("Magic Wars/Crear escena de práctica")]
+        public static void CreateScene()
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            // The runtime initializer builds the arena on Play. Keep source and setup in one place.
+            new GameObject("Arena - pulsa Play para comenzar");
+            EditorSceneManager.SaveScene(scene, "Assets/Scenes/MagicArena.unity");
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/MagicArena.unity", true) };
+            AssetDatabase.SaveAssets();
+        }
+
+        [MenuItem("Magic Wars/Validar y preparar prototipo")]
+        public static void ValidateAndPrepare()
+        {
+            if (Application.isPlaying) throw new Exception("Detén Play antes de validar el prototipo.");
+            try
+            {
+                // Compila los shaders antes de capturar (si no, la primera imagen sale con materiales provisionales).
+                ShaderUtil.allowAsyncCompilation = false;
+                passes.Clear();
+                var assets = ArenaAssetBuilder.Generate();
+                Require(assets && assets.Complete, "Materials and textures saved as project assets");
+                CreateScene();
+                ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
+                ValidateTraining(assets);
+                ValidateDuel();
+
+                Directory.CreateDirectory("PrototypeChecks");
+                Capture(1280, 720, "PrototypeChecks/arena-duelo-1280x720.png");
+                ValidateIce();
+                ValidateSelections();
+                ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
+                ArenaWorld.Restart(ArenaMode.Training);
+                foreach (var (width, height) in new[] { (1280, 720), (1920, 1080), (1024, 768), (2560, 1080), (720, 1280) })
+                    Capture(width, height, $"PrototypeChecks/arena-{width}x{height}.png");
+                File.Copy("PrototypeChecks/arena-1280x720.png", "PrototypeChecks/arena-preview.png", true);
+                File.WriteAllText("PrototypeChecks/results.txt", string.Join("\n", passes) + "\nRESULT: PASS\n");
+                EditorSceneManager.OpenScene("Assets/Scenes/MagicArena.unity");
+                Debug.Log("MAGIC_WARS_VALIDATION_PASSED");
+                if (Application.isBatchMode) EditorApplication.Exit(0);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+                else throw;
+            }
+        }
+
+        static readonly System.Collections.Generic.List<string> passes = new System.Collections.Generic.List<string>();
+
+        static void ValidateTraining(ArenaAssets assets)
+        {
+            ArenaWorld.Restart(ArenaMode.Training);
+            Physics.SyncTransforms();
+            var player = ArenaWorld.Player;
+            var motor = player.GetComponent<CharacterController>();
+            var targets = UnityEngine.Object.FindObjectsByType<PracticeTarget>();
+            Require(player && player.Health == Wizard.MaxHealth, "Player starts with 200 HP");
+            Require(player.Brain is PlayerWizardInput, "Player wizard is driven by keyboard and mouse input");
+            Require(targets.Length == 5, "Five practice targets created");
+            Require(Camera.main && Camera.main.orthographic, "Orthographic arena camera created");
+            Require(ArenaWorld.Stone == assets.Stone && ArenaWorld.Fire == assets.Fire && Fx.Solid == assets.FxSolid, "Arena uses the saved materials");
+
+            var target = Array.Find(targets, t => !t.Hostile && Mathf.Abs(t.transform.position.x) < .1f);
+            var projectile = MagicProjectile.Launch(new Vector3(0, .85f, 2), Vector3.forward, false);
+            projectile.Simulate(.15f);
+            Require(target.Health == 100 - ElementSettings.Fire.DanoBola, "Fireball collision deals 35 damage");
+
+            var own = MagicProjectile.Launch(player.transform.position + Vector3.up * ArenaWorld.ShotHeight, Vector3.forward, false, motor, .75f);
+            own.Simulate(.6f);
+            Require(target.Health == 100 - 2 * ElementSettings.Fire.DanoBola, "Fireball leaves the caster's body and reaches the target");
+
+            target.TakeDamage(target.Health);
+            Require(!target.Alive && !target.GetComponent<Collider>().enabled, "Defeated target disables collision");
+
+            var protectedTarget = Array.Find(targets, t => !t.Hostile && t.transform.position.x < -6);
+            Vector3 originalPosition = protectedTarget.transform.position;
+            protectedTarget.transform.position = new Vector3(-4, 0, 2);
+            Physics.SyncTransforms();
+            var blocked = MagicProjectile.Launch(new Vector3(-4, .85f, -4), Vector3.forward, false);
+            blocked.Simulate(.4f);
+            Require(protectedTarget.Health == 100, "Cover absorbs fireball");
+            var hugging = MagicProjectile.Launch(new Vector3(-4, .85f, -2.0f), Vector3.forward, false, null, .75f);
+            Require(!hugging && protectedTarget.Health == 100, "Fireball fired while hugging a column does not pass through it");
+
+            protectedTarget.transform.position = new Vector3(-4, 0, -2.05f);
+            Physics.SyncTransforms();
+            EmberSeal.Detonate(new Vector3(-4, 0, -.3f));
+            Require(protectedTarget.Health == 100, "Column blocks the ember seal");
+            protectedTarget.transform.position = originalPosition;
+
+            var right = Array.Find(targets, t => !t.Hostile && t.transform.position.x > 6);
+            Vector3 spawn = player.transform.position;
+            player.Teleport(right.transform.position + new Vector3(0, 0, -.8f));
+            Physics.SyncTransforms();
+            int sealHits = EmberSeal.Detonate(right.transform.position + new Vector3(0, 0, -1.6f));
+            Require(sealHits == 1 && right.Health == 100 - EmberSeal.Damage && player.Health == Wizard.MaxHealth, "Seal reaches targets even with the wizard in between, and never hurts its caster");
+            player.Teleport(spawn);
+            Physics.SyncTransforms();
+
+            Require(player.TakeDamage(25) && player.Health == 175, "Hostile damage removes health");
+            player.TakeDamage(25);
+            Require(player.Health == 175, "Brief hit protection prevents stacked damage");
+
+            var hostile = MagicProjectile.Launch(spawn + new Vector3(0, .85f, 3), Vector3.back, true);
+            hostile.Simulate(.6f);
+            Require(!hostile, "Hostile shot stops on the wizard");
+            player.BeginDash(Vector3.right);
+            var dodged = MagicProjectile.Launch(spawn + new Vector3(0, .85f, 3), Vector3.back, true);
+            dodged.Simulate(.6f);
+            Require(dodged && !dodged.Spent && dodged.transform.position.z < spawn.z - .5f, "Dodge lets hostile shots pass through");
+            UnityEngine.Object.DestroyImmediate(dodged.gameObject);
+
+            var oldRoot = ArenaWorld.Root;
+            ArenaWorld.Restart();
+            var freshPlayers = UnityEngine.Object.FindObjectsByType<Wizard>();
+            var freshTargets = UnityEngine.Object.FindObjectsByType<PracticeTarget>();
+            Require(!oldRoot && freshPlayers.Length == 1 && freshPlayers[0].Health == Wizard.MaxHealth, "Restart creates a fresh wizard");
+            Require(freshTargets.Length == 5 && Array.TrueForAll(freshTargets, t => t.Alive), "Restart restores all targets");
+            Require(UnityEngine.Object.FindObjectsByType<Camera>().Length == 1, "Restart reuses a single camera");
+        }
+
+        static void ValidateDuel()
+        {
+            ArenaWorld.Restart(ArenaMode.Duel);
+            Physics.SyncTransforms();
+            var player = ArenaWorld.Player;
+            var rival = ArenaWorld.Rival;
+            var match = ArenaWorld.Root.GetComponent<DuelMatch>();
+            Require(ArenaWorld.Wizards.Count == 2 && player && rival && player.Team != rival.Team, "Duel has two wizards on opposite teams");
+            Require(rival.Brain is DuelAI && player.Brain is PlayerWizardInput && !rival.IsLocalPlayer, "Rival is driven by the AI, player by input");
+            Require(UnityEngine.Object.FindObjectsByType<PracticeTarget>().Length == 0 && match, "Duel arena has no practice targets and has round rules");
+            Require(rival.Look.RobeMaterial != player.Look.RobeMaterial && rival.Look.Hud != player.Look.Hud, "Rival has its own colours");
+            Require(player.Health == Wizard.MaxHealth && rival.Health == Wizard.MaxHealth, "Both wizards start with the same health");
+
+            Require(player.TryPrimary() && rival.TryPrimary() && player.PrimaryWait == rival.PrimaryWait && player.PrimaryWait == ElementSettings.Fire.RecargaBola, "Both wizards share the fireball cooldown");
+            Require(player.TrySecondary() && rival.TrySecondary() && player.SecondaryWait == rival.SecondaryWait, "Both wizards share the seal cooldown");
+            Require(player.TryDash(Vector3.right) && rival.TryDash(Vector3.left) && player.DashWait == rival.DashWait, "Both wizards share the dodge cooldown");
+            DuelMatch.ClearCombat(false);
+            Require(MagicProjectile.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<MagicProjectile>().Length == 0 && EmberSeal.Active.Count == 0, "Clearing combat removes every projectile and seal");
+
+            Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+            Shoot(rival, player, 1f);
+            Require(player.Health == Wizard.MaxHealth - ElementSettings.Fire.DanoBola, "Rival fireball hurts the player (35)");
+            Shoot(player, rival, 1f);
+            Require(rival.Health == Wizard.MaxHealth - ElementSettings.Fire.DanoBola, "Player fireball hurts the rival (35)");
+
+            // Coberturas: una columna entre ambos bloquea los disparos de los dos.
+            Place(player, new Vector3(-4, 0, -4), rival, new Vector3(-4, 0, 2));
+            Shoot(rival, player, 1f);
+            Shoot(player, rival, 1f);
+            Require(player.Health == Wizard.MaxHealth && rival.Health == Wizard.MaxHealth, "Cover blocks fireballs from both wizards");
+            Require(!DuelAI.HasLineOfSight(rival, rival.transform.position, player.transform.position), "AI sees that the column blocks its line of fire");
+
+            // Esquiva: funciona igual para los dos.
+            Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+            rival.BeginDash(Vector3.right);
+            var through = Shoot(player, rival, .8f);
+            Require(rival.Health == Wizard.MaxHealth && through && !through.Spent && through.transform.position.z > rival.transform.position.z, "Rival dodge lets the player's fireball pass through");
+            player.BeginDash(Vector3.left);
+            var through2 = Shoot(rival, player, .8f);
+            Require(player.Health == Wizard.MaxHealth && through2 && !through2.Spent && through2.transform.position.z < player.transform.position.z, "Player dodge lets the rival's fireball pass through");
+            DuelMatch.ClearCombat(false);
+
+            // Sellos: dañan al otro bando, nunca al que lo lanza.
+            Place(player, new Vector3(0, 0, 0), rival, new Vector3(0, 0, 1.2f));
+            EmberSeal.Detonate(new Vector3(0, 0, .6f), Teams.Rival);
+            Require(player.Health == Wizard.MaxHealth - EmberSeal.Damage && rival.Health == Wizard.MaxHealth, "Rival seal hurts the player but not the rival");
+            Place(player, new Vector3(0, 0, 0), rival, new Vector3(0, 0, 1.2f));
+            EmberSeal.Detonate(new Vector3(0, 0, .6f), Teams.Player);
+            Require(rival.Health == Wizard.MaxHealth - EmberSeal.Damage && player.Health == Wizard.MaxHealth, "Player seal hurts the rival but not the player");
+
+            // Sin combate (cuenta atrás / fin de ronda): ni hechizos ni daño.
+            player.CombatActive = false;
+            Require(!player.TryPrimary() && !player.TakeDamage(25, Vector3.forward, Teams.Rival), "With combat disabled a wizard cannot cast or be hurt");
+            player.CombatActive = true;
+
+            // Repetir la ronda varias veces no duplica nada.
+            match.Initialize();
+            int baseChildren = -1;
+            for (int i = 0; i < 3; i++)
+            {
+                Shoot(player, rival, .1f);
+                Shoot(rival, player, .1f);
+                EmberSeal.Cast(new Vector3(2, 0, 0), Teams.Rival, WizardLook.Rival);
+                player.TakeDamage(40, Vector3.forward, Teams.Rival);
+                match.RestartRound();
+                int children = ArenaWorld.Runtime.childCount;
+                if (baseChildren < 0) baseChildren = children;
+                Require(MagicProjectile.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<MagicProjectile>().Length == 0 &&
+                        UnityEngine.Object.FindObjectsByType<EmberSeal>().Length == 0 && UnityEngine.Object.FindObjectsByType<Wizard>().Length == 2 &&
+                        children == baseChildren && match.State == RoundState.Countdown,
+                        $"Round reset {i + 1} clears spells and duplicates nothing");
+                Require(player.Health == Wizard.MaxHealth && rival.Health == Wizard.MaxHealth &&
+                        (player.transform.position - ArenaWorld.DuelPlayerSpawn).magnitude < .01f && (rival.transform.position - ArenaWorld.DuelRivalSpawn).magnitude < .01f &&
+                        player.PrimaryWait == 0 && rival.SecondaryWait == 0, $"Round reset {i + 1} restores health, cooldowns and positions");
+            }
+
+            // La IA nunca se mueve más rápido que un mago.
+            var ai = (DuelAI)rival.Brain;
+            Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+            float maxMove = 0;
+            for (int i = 0; i < 30; i++) maxMove = Mathf.Max(maxMove, ai.Think(rival, .02f).Move.magnitude);
+            Require(maxMove <= ai.Settings.Velocidad + .001f && ai.Settings.Velocidad <= 1, "AI movement input never exceeds the shared top speed");
+        }
+
+        // ---------- Hielo ----------
+
+        static bool Near(float a, float b) => Mathf.Abs(a - b) < .001f;
+
+        /// <summary>Mueve al mago con órdenes normales durante <paramref name="seconds"/> y devuelve la distancia recorrida.</summary>
+        static float Walk(Wizard wizard, Vector3 direction, float seconds)
+        {
+            Vector3 start = wizard.transform.position;
+            for (float t = 0; t < seconds; t += .02f)
+            {
+                wizard.Apply(new WizardCommand { Move = direction }, .02f);
+                Physics.SyncTransforms();
+            }
+            Vector3 moved = wizard.transform.position - start;
+            moved.y = 0;
+            return moved.magnitude;
+        }
+
+        static IceWall StandingWall(Wizard caster, Vector3 point)
+        {
+            caster.SetTarget(point);
+            var wall = IceWall.Cast(caster.TargetPoint, IceSpells.WallRotation(caster, caster.TargetPoint), caster);
+            wall.Tick(ElementSettings.Ice.AvisoMuro + .01f);
+            Physics.SyncTransforms();
+            return wall;
+        }
+
+        static void ValidateIce()
+        {
+            var ice = ElementSettings.Ice;
+            var fire = ElementSettings.Fire;
+            ArenaWorld.ChosenElements[0] = Element.Ice;
+            ArenaWorld.Restart(ArenaMode.Duel);
+            Physics.SyncTransforms();
+            var player = ArenaWorld.Player;
+            var rival = ArenaWorld.Rival;
+            var match = ArenaWorld.Root.GetComponent<DuelMatch>();
+            Require(player.Element == Element.Ice && player.Kit is IceSpells && rival.Element == Element.Fire && rival.Kit is FireSpells && rival.Brain is DuelAI,
+                "Duel: an ice player faces the fire AI rival");
+            Require(player.Look.Element == Element.Ice && player.Look.RobeMaterial == ArenaWorld.IceRobe && player.Look.Marker != rival.Look.Marker, "Ice wizard has its light-blue look and its own marker");
+            Require(player.Health == rival.Health && player.Team != rival.Team && player.SecondaryRange == ice.AlcanceMuro, "Ice and fire share health and teams; the wall has its own range");
+
+            // Esquirla: menos daño que la bola de fuego y ralentiza.
+            Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+            Shoot(player, rival, 1f, ProjectileKind.IceShard);
+            Require(rival.Health == Wizard.MaxHealth - ice.DanoEsquirla && ice.DanoEsquirla < fire.DanoBola, $"Ice shard deals less damage than a fireball ({ice.DanoEsquirla} vs {fire.DanoBola})");
+            Require(rival.IsSlowed && Near(rival.SlowAmount, ice.Ralentizacion) && Near(rival.CurrentMaxSpeed, Wizard.MoveSpeed * (1 - ice.Ralentizacion)),
+                $"Ice shard slows the target ({ice.Ralentizacion * 100:0} % for {ice.DuracionRalentizacion:0.0} s)");
+            for (int i = 0; i < 5; i++) rival.ApplySlow(ice.Ralentizacion, ice.DuracionRalentizacion);
+            Require(Near(rival.SlowAmount, ice.Ralentizacion) && rival.SlowRemaining <= ice.DuracionRalentizacion + .001f, "Repeated slows do not stack (strength or duration)");
+            rival.ApplySlow(.95f, 3);
+            Require(rival.SlowAmount <= ice.RalentizacionMaxima + .001f, "A slow never exceeds the cap");
+            rival.ResetForRound(ArenaWorld.DuelRivalSpawn, Vector3.back);
+            rival.ApplySlow(ice.Ralentizacion, ice.DuracionRalentizacion);
+            rival.AdvanceStatus(ice.DuracionRalentizacion - .1f);
+            bool stillSlow = rival.IsSlowed;
+            rival.AdvanceStatus(.2f);
+            Require(stillSlow && !rival.IsSlowed && Near(rival.CurrentMaxSpeed, Wizard.MoveSpeed), "Speed recovers fully when the slow ends");
+
+            // La ralentización se nota en el movimiento real (con el mismo controlador de movimiento).
+            Place(player, new Vector3(-7, 0, -6), rival, new Vector3(7, 0, -6));
+            float normal = Walk(player, Vector3.forward, .6f);
+            player.ResetForRound(new Vector3(-7, 0, -6), Vector3.forward);
+            player.ApplySlow(ice.Ralentizacion, 5);
+            float slowed = Walk(player, Vector3.forward, .6f);
+            Require(slowed < normal * .75f && slowed > normal * .45f, $"Slowed wizard really walks slower ({slowed:0.00} m vs {normal:0.00} m)");
+            Require(rival.Health == Wizard.MaxHealth && player.TakeDamage(1, Vector3.zero, Teams.Rival) && player.IsSlowed, "Damage does not cancel the slow");
+            DuelMatch.ClearCombat(false);
+
+            // Colocación del muro.
+            Place(player, new Vector3(0, 0, -4), rival, new Vector3(0, 0, 3));
+            var facing = Quaternion.LookRotation(Vector3.forward);
+            Require(IceWall.CanPlace(new Vector3(0, 0, -1.5f), facing, out _), "Wall fits on open ground");
+            Require(!IceWall.CanPlace(new Vector3(-4, 0, -1), facing, out string onColumn) && onColumn == "hay un obstáculo", "Wall cannot be placed on a column");
+            Require(!IceWall.CanPlace(new Vector3(0, 0, 8.4f), facing, out string outside) && outside == "fuera de la arena" &&
+                    !IceWall.CanPlace(new Vector3(10.2f, 0, 0), facing, out _), "Wall cannot be placed outside the arena");
+            Require(!IceWall.CanPlace(rival.transform.position, facing, out string onWizard) && onWizard == "hay alguien en medio", "Wall cannot be placed on a character");
+            Require(!IceWall.CanPlace(rival.transform.position + new Vector3(0, 0, -.75f), facing, out _), "Wall keeps a clearance around characters so nobody gets trapped");
+            Require(!IceWall.CanPlace(new Vector3(-9, 0, -7), facing, out _), "Wall cannot be placed on a brazier");
+
+            player.SetTarget(new Vector3(0, 0, 4.5f));
+            Require(Near((player.TargetPoint - new Vector3(0, 0, -4)).magnitude, ice.AlcanceMuro), "Wall target is limited to its range (5 m)");
+            player.SetTarget(new Vector3(0, 0, -3.8f));
+            Require(Near((player.TargetPoint - new Vector3(0, 0, -4)).magnitude, ice.DistanciaMinimaMuro), "Wall never appears on top of its caster (minimum distance)");
+            player.SetTarget(new Vector3(-4, 0, -1));
+            Require(!player.TrySecondary() && player.SecondaryWait == 0 && IceWall.Active.Count == 0, "Invalid placement spends no cooldown and creates nothing");
+
+            player.SetTarget(new Vector3(0, 0, -1.5f));
+            Require(player.TrySecondary() && Near(player.SecondaryWait, ice.RecargaMuro) && IceWall.Active.Count == 1, $"Valid placement creates a wall and starts its cooldown ({ice.RecargaMuro:0} s)");
+            var wall = IceWall.Active[0];
+            Require(wall.State == IceWall.Phase.Warning && !wall.GetComponent<Collider>() && !wall.Alive, "Wall first shows a placement warning without blocking");
+            wall.Tick(ice.AvisoMuro * .5f);
+            Require(wall.State == IceWall.Phase.Warning, "Warning lasts its full time");
+            wall.Tick(ice.AvisoMuro * .5f + .01f);
+            Physics.SyncTransforms();
+            Require(wall.State == IceWall.Phase.Standing && wall.Health == ice.VidaMuro && wall.GetComponent<BoxCollider>() && wall.GetComponent<BoxCollider>().enabled, $"Wall rises with {ice.VidaMuro} health after the warning");
+            Require(!IceWall.CanPlace(new Vector3(.5f, 0, -1.5f), facing, out string onWall) && onWall == "ya hay un muro", "A wall cannot be placed on another wall");
+
+            // Bloqueo de proyectiles de ambos lados y elementos.
+            Shoot(rival, player, 1f);
+            int afterFire = wall.Health;
+            Require(player.Health == Wizard.MaxHealth && afterFire == ice.VidaMuro - Mathf.RoundToInt(fire.DanoBola * ice.MultiplicadorFuego),
+                $"Wall blocks the rival's fireball and fire melts it ×{ice.MultiplicadorFuego:0.0} ({ice.VidaMuro - afterFire})");
+            Shoot(player, rival, 1f, ProjectileKind.IceShard);
+            int iceDamage = afterFire - wall.Health;
+            Require(rival.Health == Wizard.MaxHealth && iceDamage == Mathf.RoundToInt(ice.DanoEsquirla * ice.MultiplicadorHielo),
+                $"Wall blocks the player's own shard and ice barely damages it ({iceDamage})");
+            Require(ice.VidaMuro - afterFire > iceDamage * 3, "Fire melts the wall much faster than ice");
+            var sentinelShot = MagicProjectile.Launch(ProjectileKind.SentinelShot, rival.transform.position + Vector3.up * ArenaWorld.ShotHeight, Vector3.back, Teams.Practice, rival.Motor, .75f, WizardLook.Sentinel);
+            sentinelShot.Simulate(1f);
+            Require(player.Health == Wizard.MaxHealth && wall.Health == afterFire - iceDamage - MagicProjectile.HostileDamage, "Neutral shots hit the wall with normal damage");
+
+            // Bloqueo de movimiento.
+            player.ResetForRound(new Vector3(0, 0, -3), Vector3.forward);
+            Physics.SyncTransforms();
+            Walk(player, Vector3.forward, 1.2f);
+            float face = wall.transform.position.z - ice.GrosorMuro * .5f;
+            Require(player.transform.position.z < face - Wizard.BodyRadius + .08f, $"Wall blocks movement (stops at z {player.transform.position.z:0.00}, face at {face:0.00})");
+            Require(Walk(player, Vector3.left, .4f) > .5f, "A wizard touching the wall can still walk away along it");
+
+            // El sello: el muro protege a quien está detrás y el fuego lo derrite.
+            player.ResetForRound(new Vector3(0, 0, -2.6f), Vector3.forward);
+            Physics.SyncTransforms();
+            int beforeSeal = wall.Health;
+            EmberSeal.Detonate(new Vector3(0, 0, -.9f), Teams.Rival);
+            Require(player.Health == Wizard.MaxHealth, "Wall shields a wizard from a seal on the other side");
+            Require(wall.Health == Mathf.Max(0, beforeSeal - Mathf.RoundToInt(EmberSeal.Damage * ice.MultiplicadorFuego)) && wall.State == IceWall.Phase.Gone && wall.EndReason == "derretido",
+                "The seal's fire melts the wall it touches");
+            Require(IceWall.Active.Count == 0 && (!wall || !wall.GetComponent<BoxCollider>() || !wall.GetComponent<BoxCollider>().enabled), "A destroyed wall stops blocking at once");
+            var through = Shoot(rival, player, .5f);
+            Require(player.Health == Wizard.MaxHealth - fire.DanoBola, "After the wall is gone shots pass again");
+
+            // Destrucción solo con bolas de fuego y caducidad.
+            Place(player, new Vector3(0, 0, -4), rival, new Vector3(0, 0, 3));
+            wall = StandingWall(player, new Vector3(0, 0, -1.5f));
+            int fireballs = 0;
+            while (wall.Alive && fireballs < 20) { Shoot(rival, player, 1f); fireballs++; }
+            int expected = Mathf.CeilToInt(ice.VidaMuro / (fire.DanoBola * ice.MultiplicadorFuego));
+            Require(!wall.Alive && fireballs == expected && player.Health == Wizard.MaxHealth, $"{expected} fireballs melt a full wall");
+            Place(player, new Vector3(0, 0, -4), rival, new Vector3(0, 0, 3));
+            wall = StandingWall(player, new Vector3(0, 0, -1.5f));
+            int shards = 0;
+            while (wall.Alive && shards < 60) { CombatRules.Hit(wall, ice.DanoEsquirla, Vector3.back, Teams.Rival, Element.Ice); shards++; }
+            Require(shards > fireballs * 3, $"Ice needs many more hits than fire to break the wall ({shards} shards vs {fireballs} fireballs)");
+            Place(player, new Vector3(0, 0, -4), rival, new Vector3(0, 0, 3));
+            wall = StandingWall(player, new Vector3(0, 0, -1.5f));
+            wall.Tick(ice.DuracionMuro - .05f);
+            bool standing = wall.Alive;
+            wall.Tick(.1f);
+            Require(standing && wall.State == IceWall.Phase.Gone && wall.EndReason == "agotado" && IceWall.Active.Count == 0, $"Wall disappears after {ice.DuracionMuro:0} s");
+            wall.Tick(1);
+            Require(!wall, "Expired wall object is removed");
+
+            // Si alguien entra en la silueta durante el aviso, el muro no se alza (nunca empuja ni atrapa).
+            Place(player, new Vector3(0, 0, -4), rival, new Vector3(0, 0, 3));
+            player.SetTarget(new Vector3(0, 0, -1.5f));
+            player.TrySecondary();
+            wall = IceWall.Active[0];
+            rival.Teleport(new Vector3(.4f, 0, -1.5f));
+            Physics.SyncTransforms();
+            wall.Tick(ice.AvisoMuro + .01f);
+            Require(wall == null || wall.State == IceWall.Phase.Gone, "A wall does not rise on a wizard who walked into its warning");
+            Require((rival.transform.position - new Vector3(.4f, 0, -1.5f)).magnitude < .01f && player.SecondaryWait <= 1.001f, "The wizard is not pushed, and the caster gets a short cooldown");
+
+            // Final de ronda: ningún muro ni ralentización sobrevive.
+            Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+            match.Initialize();
+            for (int i = 0; i < 3; i++)
+            {
+                StandingWall(player, new Vector3(2, 0, -2.5f));
+                player.SetTarget(new Vector3(-2, 0, -3.5f));
+                player.TrySecondary();
+                rival.ApplySlow(ice.Ralentizacion, 3);
+                Shoot(player, rival, .1f, ProjectileKind.IceShard);
+                match.RestartRound();
+                Require(IceWall.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<IceWall>().Length == 0 && !rival.IsSlowed && !player.IsSlowed &&
+                        MagicProjectile.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<Wizard>().Length == 2 && player.SecondaryWait == 0,
+                        $"Ice round reset {i + 1}: no walls, slows or spells remain");
+            }
+
+            // Captura de un duelo hielo contra fuego con un muro.
+            Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+            StandingWall(player, new Vector3(0, 0, -3f));
+            Capture(1280, 720, "PrototypeChecks/arena-hielo-1280x720.png");
+            DuelMatch.ClearCombat(false);
+
+            // Entrenamiento con hielo.
+            ArenaWorld.Restart(ArenaMode.Training);
+            Physics.SyncTransforms();
+            var training = ArenaWorld.Player;
+            var targets = UnityEngine.Object.FindObjectsByType<PracticeTarget>();
+            var center = Array.Find(targets, t => !t.Hostile && Mathf.Abs(t.transform.position.x) < .1f);
+            var shot = MagicProjectile.Launch(ProjectileKind.IceShard, new Vector3(0, .85f, 2), Vector3.forward, Teams.Player, null, 0, training.Look);
+            shot.Simulate(.15f);
+            Require(training.Element == Element.Ice && targets.Length == 5 && center.Health == PracticeTarget.MaxHealth - ice.DanoEsquirla, "Training works with the ice wizard (shards hit the dummies)");
+            Require(!IceWall.CanPlace(center.transform.position, facing, out string onTarget) && onTarget == "hay alguien en medio", "Wall cannot be placed on a practice dummy");
+        }
+
+        static void ValidateSelections()
+        {
+            foreach (var (a, b) in new[] { (Element.Fire, Element.Fire), (Element.Ice, Element.Ice), (Element.Fire, Element.Ice), (Element.Ice, Element.Fire) })
+            {
+                ArenaWorld.ChosenElements[0] = a;
+                ArenaWorld.ChosenElements[1] = b;
+                ArenaWorld.Restart(ArenaMode.LocalDuel);
+                var p1 = ArenaWorld.Player;
+                var p2 = ArenaWorld.Rival;
+                Require(p1.Element == a && p2.Element == b && p2.Brain is PlayerWizardInput && UnityEngine.Object.FindObjectsByType<DuelAI>().Length == 0 &&
+                        p1.Look.Marker != p2.Look.Marker && UnityEngine.Object.FindObjectsByType<Wizard>().Length == 2,
+                        $"Local duel {ElementSettings.Name(a)} vs {ElementSettings.Name(b)}: each player gets their element and a different marker");
+            }
+            ArenaWorld.ChosenElements[0] = Element.Ice;
+            ArenaWorld.ChosenElements[1] = Element.Ice;
+            ArenaWorld.Restart(ArenaMode.Duel);
+            Require(ArenaWorld.Player.Element == Element.Ice && ArenaWorld.Rival.Element == Element.Fire && ArenaWorld.Rival.Look == WizardLook.Rival, "The computer rival stays a fire wizard whatever the player picks");
+            Capture(1280, 720, "PrototypeChecks/arena-hielo-vs-fuego-1280x720.png");
+        }
+
+        static void Place(Wizard a, Vector3 pa, Wizard b, Vector3 pb)
+        {
+            DuelMatch.ClearCombat(false);
+            Vector3 ab = pb - pa;
+            a.ResetForRound(pa, ab);
+            b.ResetForRound(pb, -ab);
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>Dispara una bola de fuego de <paramref name="from"/> hacia <paramref name="to"/> con las reglas normales.</summary>
+        static MagicProjectile Shoot(Wizard from, Wizard to, float seconds, ProjectileKind kind = ProjectileKind.Fireball)
+        {
+            Vector3 direction = to.transform.position - from.transform.position;
+            direction.y = 0;
+            var shot = MagicProjectile.Launch(kind, from.transform.position + Vector3.up * ArenaWorld.ShotHeight, direction, from.Team, from.Motor, .75f, from.Look);
+            if (shot) shot.Simulate(seconds);
+            return shot;
+        }
+
+        /// <summary>Renderiza la arena con una resolución dada para revisar el encuadre de la cámara.</summary>
+        static void Capture(int width, int height, string path)
+        {
+            var camera = Camera.main;
+            var texture = new RenderTexture(width, height, 24);
+            camera.targetTexture = texture;
+            camera.aspect = width / (float)height;
+            camera.GetComponent<ArenaCamera>().Frame(true);
+            camera.Render();
+            RenderTexture.active = texture;
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+            image.Apply();
+            File.WriteAllBytes(path, image.EncodeToPNG());
+            camera.targetTexture = null;
+            camera.ResetAspect();
+            RenderTexture.active = null;
+            UnityEngine.Object.DestroyImmediate(texture);
+            UnityEngine.Object.DestroyImmediate(image);
+        }
+
+        static void Require(bool condition, string message)
+        {
+            if (!condition) throw new Exception("Validation failed: " + message);
+            passes.Add("PASS: " + message);
+            Debug.Log("PASS: " + message);
+        }
+    }
+}

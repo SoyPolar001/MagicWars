@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e2f3000530a3806459b3e065a33ddf55, type: 3}
+  m_Name: ElementSettings
+  m_EditorClassIdentifier: Assembly-CSharp::MagicWars.ElementSettings
+  Fuego:
+    DanoBola: 35
+    VelocidadBola: 16
+    RecargaBola: 0.38
+    DanoSello: 65
+    RadioSello: 1.65
+    AvisoSello: 0.7
+    RecargaSello: 4
+    AlcanceSello: 6
+  Hielo:
+    DanoEsquirla: 20
+    VelocidadEsquirla: 18
+    RecargaEsquirla: 0.45
+    Ralentizacion: 0.4
+    DuracionRalentizacion: 1.5
+    RalentizacionMaxima: 0.5
+    VidaMuro: 160
+    DuracionMuro: 6
+    RecargaMuro: 7
+    AlcanceMuro: 5
+    DistanciaMinimaMuro: 1.6
+    AvisoMuro: 0.35
+    LargoMuro: 2.6
+    AltoMuro: 1.5
+    GrosorMuro: 0.45
+    MultiplicadorFuego: 2
+    MultiplicadorHielo: 0.5

@@ -1,0 +1,349 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MagicWars
+{
+    public enum ProjectileKind { Fireball, SentinelShot, IceShard }
+
+    public sealed class MagicProjectile : MonoBehaviour
+    {
+        public const float HostileSpeed = 7, Lifetime = 2.2f, Radius = .18f;
+        public const int HostileDamage = 25;
+        /// <summary>Proyectiles en vuelo (la IA los mira para decidir si esquiva).</summary>
+        public static readonly List<MagicProjectile> Active = new List<MagicProjectile>();
+
+        public ProjectileKind Kind { get; private set; }
+        public int Team { get; private set; }
+        public bool Hostile => Kind == ProjectileKind.SentinelShot;
+        public bool Spent => spent;
+        public Vector3 Direction => direction;
+        /// <summary>Velocidad, daño y efecto se fijan al lanzarlo (fuego y hielo salen de <see cref="ElementSettings"/>).</summary>
+        public float Speed { get; private set; }
+        public int Damage { get; private set; }
+        public Element Element { get; private set; }
+        public float SlowAmount { get; private set; }
+        public float SlowDuration { get; private set; }
+        public WizardLook Look { get; private set; }
+        Vector3 direction, baseScale;
+        Collider owner;
+        float remaining = Lifetime;
+        bool spent;
+
+        /// <summary>Compatibilidad: bola de fuego del jugador o disparo de centinela.</summary>
+        public static MagicProjectile Launch(Vector3 position, Vector3 direction, bool hostile, Collider owner = null, float muzzle = 0)
+        {
+            return hostile
+                ? Launch(ProjectileKind.SentinelShot, position, direction, Teams.Practice, owner, muzzle, WizardLook.Sentinel)
+                : Launch(ProjectileKind.Fireball, position, direction, Teams.Player, owner, muzzle, WizardLook.Player);
+        }
+
+        /// <summary>
+        /// Lanza un proyectil. Si se indica <paramref name="owner"/>, el proyectil sale desde dentro de su
+        /// cuerpo sin chocar con él y recorre <paramref name="muzzle"/> unidades al instante: así, si el
+        /// lanzador está pegado a una columna, el disparo choca con ella en lugar de atravesarla.
+        /// </summary>
+        public static MagicProjectile Launch(ProjectileKind kind, Vector3 position, Vector3 direction, int team, Collider owner, float muzzle, WizardLook look)
+        {
+            look ??= kind == ProjectileKind.Fireball ? WizardLook.Player : kind == ProjectileKind.IceShard ? WizardLook.IcePlayer : WizardLook.Sentinel;
+            bool fireball = kind == ProjectileKind.Fireball, shard = kind == ProjectileKind.IceShard;
+            var material = look.FlameMaterial ? look.FlameMaterial : (fireball ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : ArenaWorld.Red);
+            direction.y = 0;
+            direction = direction.sqrMagnitude > 0 ? direction.normalized : Vector3.forward;
+            // La esquirla es un cristal alargado que gira; la bola de fuego y el pulso, esferas.
+            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : Vector3.one * (fireball ? .4f : .3f);
+            var obj = ArenaWorld.Shape(fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : "Pulso del centinela", shard ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
+            if (shard) obj.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0, 0, 45);
+            obj.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var projectile = obj.AddComponent<MagicProjectile>();
+            projectile.direction = direction;
+            projectile.baseScale = scale;
+            projectile.Kind = kind;
+            switch (kind)
+            {
+                case ProjectileKind.Fireball:
+                    var fire = ElementSettings.Fire;
+                    projectile.Speed = fire.VelocidadBola; projectile.Damage = fire.DanoBola; projectile.Element = Element.Fire;
+                    break;
+                case ProjectileKind.IceShard:
+                    var ice = ElementSettings.Ice;
+                    projectile.Speed = ice.VelocidadEsquirla; projectile.Damage = ice.DanoEsquirla; projectile.Element = Element.Ice;
+                    projectile.SlowAmount = ice.Ralentizacion; projectile.SlowDuration = ice.DuracionRalentizacion;
+                    break;
+                default:
+                    projectile.Speed = HostileSpeed; projectile.Damage = HostileDamage; projectile.Element = Element.Neutral;
+                    break;
+            }
+            projectile.Team = team;
+            projectile.Look = look;
+            projectile.owner = owner;
+            Active.Add(projectile);
+            if (Application.isPlaying) projectile.AddTrail();
+            if (muzzle > 0) projectile.Advance(muzzle);
+            return projectile;
+        }
+
+        void OnDestroy() { Active.Remove(this); }
+
+        void AddTrail()
+        {
+            var trail = gameObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = Fx.Soft;
+            bool shard = Kind == ProjectileKind.IceShard;
+            trail.time = Hostile ? .22f : shard ? .2f : .16f;
+            trail.minVertexDistance = .05f;
+            trail.widthMultiplier = Hostile ? .26f : shard ? .22f : .38f;
+            trail.widthCurve = AnimationCurve.Linear(0, 1, 1, 0);
+            var color = Look.Trail;
+            var gradient = new Gradient();
+            gradient.SetKeys(
+                new[] { new GradientColorKey(Color.Lerp(color, Color.white, .4f), 0), new GradientColorKey(color, .4f), new GradientColorKey(color, 1) },
+                new[] { new GradientAlphaKey(.95f, 0), new GradientAlphaKey(0, 1) });
+            trail.colorGradient = gradient;
+            trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        void Update()
+        {
+            Simulate(Time.deltaTime);
+            if (!spent && Fx.Active)
+            {
+                float pulse = 1 + Mathf.Sin(Time.time * 40) * .08f;
+                transform.localScale = baseScale * pulse;
+                if (Kind == ProjectileKind.IceShard)
+                {
+                    transform.Rotate(0, 0, Time.deltaTime * 900, Space.Self);
+                    if (Random.value < .3f) Fx.Sparks(transform.position, Look.Light, 1, .4f, .06f, .3f);
+                }
+                else if (!Hostile && Random.value < .35f) Fx.Embers(transform.position, Look.Trail, 1, .05f, .14f, .35f);
+            }
+        }
+
+        public void Simulate(float delta)
+        {
+            if (spent || delta <= 0) return;
+            Advance(Speed * delta);
+            remaining -= delta;
+            if (!spent && remaining <= 0)
+            {
+                spent = true;
+                Fx.Embers(transform.position, Look.Trail, 5, .15f, .18f, .4f);
+                Remove();
+            }
+        }
+
+        void Advance(float distance)
+        {
+            if (spent) return;
+            var hits = Physics.SphereCastAll(transform.position, Radius, direction, distance, ~0, QueryTriggerInteraction.Ignore);
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var collider = hits[i].collider;
+                if (owner && collider == owner) continue;
+                var damageable = collider.GetComponentInParent<IDamageable>();
+                if (damageable != null)
+                {
+                    if (!damageable.Alive) continue; // los caídos no bloquean
+                    // La esquiva atraviesa cualquier proyectil: sigue de largo.
+                    if (damageable is Wizard wizard && wizard.IsDodging) continue;
+                    // Los magos del mismo bando no se estorban.
+                    if (damageable is Wizard && damageable.Team == Team) continue;
+                }
+                if (hits[i].distance < bestDistance) { bestDistance = hits[i].distance; best = i; }
+            }
+            if (best < 0)
+            {
+                transform.position += direction * distance;
+                return;
+            }
+            var hit = hits[best];
+            // Un choque con distancia 0 significa que ya estaba dentro de ese collider.
+            Vector3 point = hit.distance <= 0 && hit.point == Vector3.zero ? transform.position : hit.point;
+            transform.position += direction * hit.distance;
+            spent = true;
+            bool damaged = false;
+            var target = hit.collider.GetComponentInParent<IDamageable>();
+            if (target != null && (target is IceWall || target.Team != Team))
+                damaged = CombatRules.Hit(target, Damage, direction, Team, Element, SlowAmount, SlowDuration);
+            // Los golpes a magos y muros ya suenan en su propio código.
+            ImpactEffect(point, damaged, target is Wizard || target is IceWall);
+            Remove();
+        }
+
+        void ImpactEffect(Vector3 point, bool damaged, bool hitWizard)
+        {
+            if (!Fx.Active) return;
+            var color = Look.Trail;
+            if (Kind == ProjectileKind.IceShard)
+            {
+                Fx.Flash(point, Color.Lerp(Look.Light, Color.white, .5f), damaged ? .9f : .6f, .12f);
+                Fx.Sparks(point, Look.Light, damaged ? 14 : 9, damaged ? 5 : 4, .08f, .35f, -direction);
+                Fx.Sparks(point, Color.white, 4, 2.5f, .06f, .3f);
+                if (!(damaged && hitWizard)) ArenaAudio.Play(Sfx.IceHit, point, damaged ? .9f : .6f, .1f, Look.Pitch);
+                if (damaged && !hitWizard) ArenaCamera.Shake(.1f);
+                return;
+            }
+            Fx.Flash(point, Color.Lerp(color, Color.white, .5f), damaged ? 1.1f : .75f, .14f);
+            Fx.Sparks(point, color, damaged ? 16 : 9, damaged ? 6 : 4.5f, .15f, .4f, -direction);
+            Vector3 ground = new Vector3(point.x, .04f, point.z);
+            Fx.Pulse(ground, Fx.Ring, .15f, damaged ? 1f : .7f, new Color(color.r, color.g, color.b, .8f), new Color(color.r, color.g, color.b, 0), .25f);
+            // Los golpes a magos ya suenan en Wizard.TakeDamage.
+            if (!(damaged && hitWizard)) ArenaAudio.Play(damaged ? Sfx.HitTarget : Sfx.Impact, point, damaged ? 1 : .6f, .1f, Look.Pitch);
+            if (damaged && !hitWizard) ArenaCamera.Shake(.12f);
+        }
+
+        /// <summary>Apaga el proyectil sin daño (fin de ronda).</summary>
+        public void Fizzle()
+        {
+            if (spent) return;
+            spent = true;
+            Fx.Embers(transform.position, Look.Trail, 4, .1f, .16f, .35f);
+            Remove();
+        }
+
+        void Remove()
+        {
+            Active.Remove(this);
+            ArenaWorld.Dispose(gameObject);
+        }
+    }
+
+    /// <summary>
+    /// Sello de brasas: marca el área en el suelo, se va llenando durante el aviso y luego explota.
+    /// </summary>
+    public sealed class EmberSeal : MonoBehaviour
+    {
+        public static float Radius => ElementSettings.Fire.RadioSello;
+        public static float Warning => ElementSettings.Fire.AvisoSello;
+        public static int Damage => ElementSettings.Fire.DanoSello;
+        // Los objetivos cuentan como alcanzados si el borde de su cuerpo toca el círculo.
+        public const float BodyAllowance = .35f;
+        public static readonly List<EmberSeal> Active = new List<EmberSeal>();
+        public int Team { get; private set; }
+        public WizardLook Look { get; private set; }
+        float timer;
+        bool exploded;
+        MeshRenderer outline, dashes, fill, core;
+
+        public static EmberSeal Cast(Vector3 point) => Cast(point, Teams.Player, WizardLook.Player);
+
+        public static EmberSeal Cast(Vector3 point, int team, WizardLook look)
+        {
+            look ??= WizardLook.Player;
+            point.y = .035f;
+            var obj = new GameObject("Sello de brasas");
+            obj.transform.SetParent(ArenaWorld.Runtime, false);
+            obj.transform.position = point;
+            var seal = obj.AddComponent<EmberSeal>();
+            seal.Team = team;
+            seal.Look = look;
+            seal.outline = Fx.Flat("Borde del sello", Fx.Ring, point, Radius, look.Hud, obj.transform);
+            seal.dashes = Fx.Flat("Runas del sello", Fx.DashedRing, point + Vector3.up * .002f, Radius * .78f, look.Light, obj.transform);
+            seal.fill = Fx.Flat("Carga del sello", Fx.Disc, point + Vector3.up * .004f, .01f, look.Flame, obj.transform);
+            seal.core = Fx.Flat("Centro del sello", Fx.Disc, point + Vector3.up * .006f, .18f, look.Light, obj.transform);
+            Active.Add(seal);
+            ArenaAudio.Play(Sfx.SealCast, point, .7f, .02f, look.Pitch);
+            Fx.Pulse(point, Fx.Ring, Radius * 1.3f, Radius, new Color(look.Light.r, look.Light.g, look.Light.b, 0), new Color(look.Light.r, look.Light.g, look.Light.b, .9f), .12f);
+            return seal;
+        }
+
+        void OnDestroy() { Active.Remove(this); }
+
+        void Update()
+        {
+            timer += Time.deltaTime;
+            if (!exploded)
+            {
+                float progress = Mathf.Clamp01(timer / Warning);
+                // El relleno crece desde el centro: cuando toca el borde, explota.
+                fill.transform.localScale = new Vector3(Radius * progress, 1, Radius * progress);
+                float blink = progress > .6f ? (Mathf.Sin(timer * 70) > 0 ? 1 : .45f) : 1;
+                Color edge = Color.Lerp(Look.Light, Look.Hud, progress);
+                Fx.SetColor(outline, new Color(edge.r, edge.g, edge.b, (.65f + .35f * progress) * blink));
+                Fx.SetColor(fill, new Color(Look.Flame.r, Look.Flame.g, Look.Flame.b, Mathf.Lerp(.18f, .45f, progress)));
+                Fx.SetColor(dashes, new Color(Look.Light.r, Look.Light.g, Look.Light.b, .8f * blink));
+                dashes.transform.Rotate(0, Time.deltaTime * Mathf.Lerp(60, 400, progress), 0);
+                if (Random.value < .5f) Fx.Embers(transform.position, Look.Trail, 1, Radius * .8f, .14f, .5f);
+                if (timer < Warning) return;
+                Explode();
+            }
+            else if (timer > Warning + .05f) Destroy(gameObject);
+        }
+
+        void Explode()
+        {
+            exploded = true;
+            int hits = Detonate(transform.position, Team);
+            outline.enabled = dashes.enabled = fill.enabled = core.enabled = false;
+            Vector3 p = transform.position;
+            Color light = Look.Light, trail = Look.Trail;
+            Fx.Pulse(p + Vector3.up * .01f, Fx.Disc, Radius * .9f, Radius * 1.05f, new Color(light.r, light.g, light.b, .95f), new Color(trail.r, trail.g, trail.b, 0), .32f);
+            Fx.Pulse(p + Vector3.up * .02f, Fx.Ring, Radius, Radius * 1.45f, new Color(trail.r, trail.g, trail.b, 1), new Color(trail.r, trail.g, trail.b, 0), .35f);
+            Fx.Pulse(p, Fx.Disc, Radius * .95f, Radius, new Color(.08f, .04f, .02f, .55f), new Color(.08f, .04f, .02f, 0), 1.6f);
+            Fx.Flash(p + Vector3.up * .6f, new Color(light.r, light.g, light.b, .9f), Radius * 1.1f, .2f);
+            Fx.Sparks(p + Vector3.up * .2f, trail, 38, 7.5f, .2f, .55f, Vector3.up);
+            Fx.Embers(p, Look.Flame, 22, Radius * .8f, .3f, 1f);
+            ArenaAudio.Play(Sfx.SealBoom, p, 1, .05f, Look.Pitch);
+            ArenaCamera.Shake(hits > 0 ? .45f : .3f);
+        }
+
+        /// <summary>Apaga el sello sin explotar (fin de ronda).</summary>
+        public void Fizzle()
+        {
+            if (exploded) return;
+            exploded = true;
+            Fx.Embers(transform.position, Look.Trail, 8, Radius * .6f, .2f, .5f);
+            ArenaWorld.Dispose(gameObject);
+        }
+
+        public static int Detonate(Vector3 center) => Detonate(center, Teams.Player);
+
+        /// <summary>
+        /// Aplica el daño del sello a todo lo que no sea del bando que lo lanzó.
+        /// Solo las coberturas (columnas y muros de hielo, no otros personajes) bloquean la explosión.
+        /// Los muros de hielo tocados por el círculo se derriten (daño de fuego).
+        /// </summary>
+        public static int Detonate(Vector3 center, int team)
+        {
+            int count = 0;
+            // Primero los personajes (un muro intacto los protege) y después los muros, que se derriten.
+            var walls = new List<IceWall>();
+            foreach (var wall in IceWall.Active)
+                if (wall && wall.Alive && wall.DistanceTo(center) <= Radius) walls.Add(wall);
+            var victims = new List<IDamageable>();
+            victims.AddRange(Object.FindObjectsByType<PracticeTarget>());
+            victims.AddRange(Object.FindObjectsByType<Wizard>());
+            foreach (var victim in victims)
+            {
+                if (victim.Team == team || !victim.Alive) continue;
+                Vector3 offset = victim.transform.position - center;
+                offset.y = 0;
+                if (offset.magnitude > Radius + BodyAllowance) continue;
+                if (Blocked(center + Vector3.up * .75f, victim.transform.position + Vector3.up * .75f)) continue;
+                if (victim.TakeDamage(Damage, offset.sqrMagnitude > .01f ? offset.normalized : Vector3.forward, team)) count++;
+            }
+            foreach (var wall in walls)
+            {
+                Vector3 push = wall.transform.position - center;
+                push.y = 0;
+                CombatRules.Hit(wall, Damage, push.sqrMagnitude > .01f ? push.normalized : Vector3.forward, team, Element.Fire);
+            }
+            return count;
+        }
+
+        static bool Blocked(Vector3 from, Vector3 to)
+        {
+            Vector3 delta = to - from;
+            float length = delta.magnitude;
+            if (length < .01f) return false;
+            foreach (var hit in Physics.RaycastAll(from, delta / length, length, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.GetComponentInParent<IceWall>()) return true;
+                if (hit.collider.GetComponentInParent<IDamageable>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+    }
+}

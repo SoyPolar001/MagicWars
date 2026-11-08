@@ -1,0 +1,133 @@
+using UnityEngine;
+
+namespace MagicWars
+{
+    /// <summary>Bandos. Nadie daña a su propio bando (tampoco a sí mismo).</summary>
+    public static class Teams
+    {
+        public const int Player = 0;
+        public const int Rival = 1;
+        /// <summary>Muñecos y centinelas de la arena de entrenamiento.</summary>
+        public const int Practice = 1;
+        /// <summary>Daño sin bando (pruebas): afecta a cualquiera.</summary>
+        public const int Neutral = -99;
+        /// <summary>Estructuras como el muro de hielo: las daña cualquiera, también quien las creó.</summary>
+        public const int Structure = -50;
+    }
+
+    /// <summary>Cualquier cosa que puede recibir daño de hechizos: magos, muñecos, centinelas y muros.</summary>
+    public interface IDamageable
+    {
+        int Team { get; }
+        bool Alive { get; }
+        Transform transform { get; }
+        bool TakeDamage(int damage, Vector3 direction, int sourceTeam);
+    }
+
+    /// <summary>Reglas de impacto compartidas por proyectiles y sellos.</summary>
+    public static class CombatRules
+    {
+        /// <summary>
+        /// Aplica un golpe: el muro de hielo recibe daño según el elemento (el fuego lo derrite más rápido);
+        /// los magos pueden quedar ralentizados si el golpe entra. Devuelve si hubo daño.
+        /// </summary>
+        public static bool Hit(IDamageable target, int damage, Vector3 direction, int sourceTeam, Element element, float slow = 0, float slowTime = 0)
+        {
+            if (target == null || !target.Alive) return false;
+            if (target is IceWall wall) return wall.TakeHit(damage, element, direction);
+            if (target.Team == sourceTeam) return false;
+            bool damaged = target.TakeDamage(damage, direction, sourceTeam);
+            if (damaged && slow > 0 && target is Wizard wizard) wizard.ApplySlow(slow, slowTime);
+            return damaged;
+        }
+    }
+
+    /// <summary>
+    /// Colores y materiales de un lanzador. <see cref="Robe"/>, <see cref="Flame"/>, <see cref="Trail"/>,
+    /// <see cref="Hud"/> y <see cref="Light"/> dependen del elemento; <see cref="Marker"/> identifica al jugador
+    /// (naranja = tú o J1, violeta = rival o J2), aunque ambos usen el mismo elemento.
+    /// </summary>
+    public sealed class WizardLook
+    {
+        public string Name;
+        public Element Element = Element.Fire;
+        public Color Robe, Flame, Trail, Hud, Light, Marker;
+        public float Pitch = 1;
+        public Material RobeMaterial, FlameMaterial, BeltMaterial;
+
+        public static readonly Color FirstMarker = new Color(1, .45f, .18f);
+        public static readonly Color SecondMarker = new Color(.74f, .45f, 1);
+
+        public static readonly WizardLook Player = new WizardLook
+        {
+            Name = "TÚ",
+            Robe = new Color(.65f, .13f, .12f),
+            Flame = new Color(1, .32f, .055f),
+            Trail = new Color(1, .55f, .12f),
+            Hud = new Color(1, .45f, .18f),
+            Light = new Color(1, .82f, .42f),
+            Marker = FirstMarker,
+            Pitch = 1,
+        };
+
+        public static readonly WizardLook Rival = new WizardLook
+        {
+            Name = "RIVAL",
+            Robe = new Color(.34f, .15f, .6f),
+            Flame = new Color(1, .22f, .5f),
+            Trail = new Color(.78f, .38f, 1),
+            Hud = new Color(.74f, .45f, 1),
+            Light = new Color(.92f, .74f, 1),
+            Marker = SecondMarker,
+            Pitch = .86f,
+        };
+
+        /// <summary>Hielo para quien juega (o J1): azul claro con marcas naranjas.</summary>
+        public static readonly WizardLook IcePlayer = new WizardLook
+        {
+            Name = "TÚ",
+            Element = Element.Ice,
+            Robe = new Color(.5f, .78f, .97f),
+            Flame = new Color(.7f, .95f, 1),
+            Trail = new Color(.5f, .86f, 1),
+            Hud = new Color(.48f, .86f, 1),
+            Light = new Color(.86f, .97f, 1),
+            Marker = FirstMarker,
+            Pitch = 1.12f,
+        };
+
+        /// <summary>Hielo para J2: azul lavanda claro con marcas violetas.</summary>
+        public static readonly WizardLook IceRival = new WizardLook
+        {
+            Name = "J2",
+            Element = Element.Ice,
+            Robe = new Color(.62f, .7f, .98f),
+            Flame = new Color(.8f, .86f, 1),
+            Trail = new Color(.64f, .72f, 1),
+            Hud = new Color(.66f, .74f, 1),
+            Light = new Color(.9f, .92f, 1),
+            Marker = SecondMarker,
+            Pitch = .98f,
+        };
+
+        public static readonly WizardLook Sentinel = new WizardLook
+        {
+            Name = "CENTINELA",
+            Element = Element.Neutral,
+            Robe = new Color(.65f, .13f, .12f),
+            Flame = new Color(.95f, .16f, .24f),
+            Trail = new Color(1, .2f, .26f),
+            Hud = new Color(1, .2f, .26f),
+            Light = new Color(1, .45f, .5f),
+            Marker = new Color(1, .2f, .26f),
+            Pitch = 1.1f,
+        };
+
+        /// <summary>Aspecto según el elemento y el puesto (primero = tú o J1; segundo = rival o J2).</summary>
+        public static WizardLook For(Element element, bool second)
+        {
+            if (element == Element.Ice) return second ? IceRival : IcePlayer;
+            return second ? Rival : Player;
+        }
+    }
+}
