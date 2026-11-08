@@ -41,6 +41,7 @@ namespace MagicWars.Editor
                 Capture(1280, 720, "PrototypeChecks/arena-duelo-1280x720.png");
                 ValidateIce();
                 ValidateSelections();
+                ValidateSettings();
                 ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
                 ArenaWorld.Restart(ArenaMode.Training);
                 foreach (var (width, height) in new[] { (1280, 720), (1920, 1080), (1024, 768), (2560, 1080), (720, 1280) })
@@ -433,6 +434,73 @@ namespace MagicWars.Editor
             ArenaWorld.Restart(ArenaMode.Duel);
             Require(ArenaWorld.Player.Element == Element.Ice && ArenaWorld.Rival.Element == Element.Fire && ArenaWorld.Rival.Look == WizardLook.Rival, "The computer rival stays a fire wizard whatever the player picks");
             Capture(1280, 720, "PrototypeChecks/arena-hielo-vs-fuego-1280x720.png");
+        }
+
+        /// <summary>Ajustes del jugador: guardado, límites, restaurar y dificultad del rival.</summary>
+        static void ValidateSettings()
+        {
+            // Perfil de guardado propio de la prueba: no toca los ajustes de quien usa el editor.
+            GameSettings.UseProfile("PruebaEditor");
+            GameSettings.DeleteSaved();
+            GameSettings.Load();
+            Require(!GameSettings.LoadedFromDisk && GameSettings.AreDefaults && GameSettings.Volume == 1 && GameSettings.Shake == 1 && GameSettings.Difficulty == AIDifficulty.Normal,
+                "Settings start at the original values: volume 100 %, camera shake 100 %, difficulty Normal");
+            GameSettings.SetVolume(.37f);
+            float snapped = GameSettings.Volume;
+            GameSettings.SetVolume(1.6f);
+            float high = GameSettings.Volume;
+            GameSettings.SetVolume(-.4f);
+            float low = GameSettings.Volume;
+            Require(Mathf.Approximately(snapped, .4f) && high == 1 && low == 0, "Volume moves in 10 % steps and stays between 0 and 100 %");
+            GameSettings.SetVolume(.3f);
+            GameSettings.SetShake(0);
+            GameSettings.SetDifficulty(AIDifficulty.Dificil);
+            int saves = GameSettings.Saves;
+            GameSettings.Load(); // como al volver a abrir el juego
+            Require(GameSettings.LoadedFromDisk && Mathf.Approximately(GameSettings.Volume, .3f) && GameSettings.Shake == 0 && GameSettings.Difficulty == AIDifficulty.Dificil && saves >= 5,
+                "Each change is saved at once and loads back the same (30 %, no shake, Hard)");
+            GameSettings.RestoreDefaults();
+            GameSettings.Load();
+            Require(GameSettings.AreDefaults && GameSettings.LoadedFromDisk, "Restore puts back and saves the original values");
+
+            var ai = DuelAISettings.Load();
+            var easy = ai.For(AIDifficulty.Facil);
+            var normal = ai.For(AIDifficulty.Normal);
+            var hard = ai.For(AIDifficulty.Dificil);
+            Require(normal.Velocidad == ai.Velocidad && normal.IntervaloDeAtaque == ai.IntervaloDeAtaque && normal.AvisoDeDisparo == ai.AvisoDeDisparo &&
+                    normal.ErrorDePunteria == ai.ErrorDePunteria && normal.TiempoDeReaccion == ai.TiempoDeReaccion && normal.ProbabilidadDeEsquiva == ai.ProbabilidadDeEsquiva,
+                "Normal difficulty uses the rival settings unchanged");
+            Require(easy.IntervaloDeAtaque > normal.IntervaloDeAtaque && normal.IntervaloDeAtaque > hard.IntervaloDeAtaque &&
+                    easy.AvisoDeDisparo > normal.AvisoDeDisparo && normal.AvisoDeDisparo > hard.AvisoDeDisparo &&
+                    easy.ErrorDePunteria > normal.ErrorDePunteria && normal.ErrorDePunteria > hard.ErrorDePunteria && hard.ErrorDePunteria > 0 &&
+                    easy.TiempoDeReaccion > normal.TiempoDeReaccion && normal.TiempoDeReaccion > hard.TiempoDeReaccion &&
+                    easy.ProbabilidadDeEsquiva < normal.ProbabilidadDeEsquiva && normal.ProbabilidadDeEsquiva < hard.ProbabilidadDeEsquiva,
+                $"Easy attacks less, warns longer and aims worse; Hard the opposite (attack every {easy.IntervaloDeAtaque:0.00}/{normal.IntervaloDeAtaque:0.00}/{hard.IntervaloDeAtaque:0.00} s, warning {easy.AvisoDeDisparo:0.00}/{normal.AvisoDeDisparo:0.00}/{hard.AvisoDeDisparo:0.00} s, error {easy.ErrorDePunteria:0}/{normal.ErrorDePunteria:0}/{hard.ErrorDePunteria:0} deg)");
+            Require(easy.Velocidad <= 1 && normal.Velocidad <= 1 && hard.Velocidad <= 1 && hard.AvisoDeDisparo >= .15f && hard.TiempoDeReaccion > 0,
+                "No difficulty makes the rival faster than a wizard, instant or perfectly aimed");
+
+            // Mismas reglas de daño y recarga para los dos magos en cualquier dificultad.
+            ArenaWorld.ChosenElements[0] = Element.Fire;
+            foreach (var difficulty in new[] { AIDifficulty.Facil, AIDifficulty.Dificil })
+            {
+                GameSettings.SetDifficulty(difficulty);
+                ArenaWorld.Restart(ArenaMode.Duel);
+                var player = ArenaWorld.Player;
+                var rival = ArenaWorld.Rival;
+                Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+                int before = rival.Health;
+                Shoot(player, rival, 1f);
+                int toRival = before - rival.Health;
+                Place(player, ArenaWorld.DuelPlayerSpawn, rival, ArenaWorld.DuelRivalSpawn);
+                before = player.Health;
+                Shoot(rival, player, 1f);
+                int toPlayer = before - player.Health;
+                Require(toRival == toPlayer && toRival == ElementSettings.Fire.DanoBola && player.PrimaryCooldown == rival.PrimaryCooldown &&
+                        player.SecondaryCooldown == rival.SecondaryCooldown && player.SecondaryRange == rival.SecondaryRange,
+                    $"{GameSettings.Name(difficulty)}: both wizards deal {toRival} damage per fireball and share the same cooldowns");
+            }
+            GameSettings.DeleteSaved();
+            GameSettings.UseProfile(null);
         }
 
         static void Place(Wizard a, Vector3 pa, Wizard b, Vector3 pb)

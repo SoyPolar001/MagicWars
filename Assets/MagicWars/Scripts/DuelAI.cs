@@ -12,6 +12,7 @@ namespace MagicWars
     /// 4) si ve venir una bola de fuego hacia él, a veces esquiva hacia un lado;
     /// 5) de vez en cuando lanza el sello donde te vio.
     /// Usa exactamente las mismas acciones y recargas que el jugador, a través de <see cref="Wizard"/>.
+    /// La dificultad (<see cref="GameSettings.Difficulty"/>) solo cambia estos valores de decisión.
     /// </summary>
     public sealed class DuelAI : WizardBrain
     {
@@ -25,6 +26,8 @@ namespace MagicWars
         public int AttacksStarted { get; private set; }
         public int DodgesTried { get; private set; }
         public int SealsCast { get; private set; }
+        /// <summary>Valores con los que está decidiendo ahora (según la dificultad elegida).</summary>
+        public DuelAITuning Tuning { get; private set; }
 
         struct Sample { public float Time; public Vector3 Position; }
         readonly List<Sample> memory = new List<Sample>();
@@ -55,7 +58,10 @@ namespace MagicWars
 
         public override WizardCommand Think(Wizard self, float dt)
         {
-            var s = Settings ? Settings : (Settings = DuelAISettings.Load());
+            if (!Settings) Settings = DuelAISettings.Load();
+            // La dificultad se lee cada fotograma: cambiarla en la pausa afecta ya a la ronda en curso.
+            var s = Settings.For(GameSettings.Difficulty);
+            Tuning = s;
             var command = new WizardCommand();
             if (!Opponent || Opponent == self) Opponent = FindOpponent(self);
             float now = Time.time;

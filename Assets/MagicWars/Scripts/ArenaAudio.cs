@@ -35,6 +35,7 @@ namespace MagicWars
             voice.volume = Mathf.Clamp01(volume * Volume);
             voice.pitch = pitch * (1 + UnityEngine.Random.Range(-pitchJitter, pitchJitter));
             voice.panStereo = Mathf.Clamp(position.x / 12f, -1, 1) * .55f;
+            voice.ignoreListenerPause = false;
             voice.Play();
             PlayCounts[(int)sound]++;
         }
@@ -50,6 +51,15 @@ namespace MagicWars
         public static int VoiceCount => voices == null ? 0 : voices.Length;
 
         public static void Play(Sfx sound, float volume = 1) => Play(sound, Vector3.zero, volume, .03f);
+
+        /// <summary>Sonido de interfaz que suena también con el juego en pausa (para oír el volumen elegido).</summary>
+        public static void PlayUi(Sfx sound, float volume = 1)
+        {
+            Play(sound, Vector3.zero, volume, 0);
+            if (voices == null) return;
+            foreach (var voice in voices)
+                if (voice && voice.isPlaying && voice.clip == Clip(sound)) voice.ignoreListenerPause = true;
+        }
 
         static AudioSource Voice()
         {

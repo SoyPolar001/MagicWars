@@ -29,6 +29,10 @@ namespace MagicWars.Editor
                 EditorGUILayout.Space();
                 EditorGUILayout.LabelField("Ahora mismo", ai.State);
                 EditorGUILayout.LabelField("Ataques / esquivas / sellos", $"{ai.AttacksStarted} / {ai.DodgesTried} / {ai.SealsCast}");
+                var t = ai.Tuning;
+                EditorGUILayout.LabelField("Dificultad (menú Ajustes)", GameSettings.Name(GameSettings.Difficulty));
+                EditorGUILayout.LabelField("Valores efectivos", $"vel. {t.Velocidad:0.00} · ataque cada {t.IntervaloDeAtaque:0.00} s · aviso {t.AvisoDeDisparo:0.00} s");
+                EditorGUILayout.LabelField(" ", $"error {t.ErrorDePunteria:0.#}° · reacción {t.TiempoDeReaccion:0.00} s · esquiva {t.ProbabilidadDeEsquiva:0.00} · sello {t.ProbabilidadDeSello:0.00}");
                 Repaint();
             }
         }

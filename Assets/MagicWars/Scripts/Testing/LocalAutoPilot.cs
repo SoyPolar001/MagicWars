@@ -248,6 +248,56 @@ namespace MagicWars.Testing
             yield return new WaitForSecondsRealtime(.2f);
             Check(ArenaWorld.Rival.Brain is DuelAI && ArenaWorld.Rival.Element == Element.Fire && ArenaWorld.Player.Element == Element.Ice && !((PlayerWizardInput)ArenaWorld.Player.Brain).UsesGamepad,
                 "Duelo contra IA: tú de hielo con teclado, rival de fuego original");
+
+            // Ajustes solo con mando: menú → cruceta hasta «Ajustes» → A; la cruceta cambia valores; B vuelve.
+            GameSettings.UseProfile("PruebaLocal");
+            GameSettings.DeleteSaved();
+            GameSettings.Load();
+            var session = ArenaWorld.Session;
+            session.OpenMenu();
+            yield return new WaitForSecondsRealtime(.12f);
+            int steps = (3 - session.MenuSelection + ArenaSession.MenuCount) % ArenaSession.MenuCount;
+            for (int i = 0; i < steps; i++) yield return PadTap(GamepadButton.DpadDown);
+            Check(session.MenuSelection == 3, "La cruceta llega a «Ajustes» en el menú de modos");
+            yield return PadTap(GamepadButton.South);
+            Check(session.SettingsOpen && session.MenuOpen && session.SettingsSelection == 0, "A abre los ajustes con el mando");
+            yield return PadTap(GamepadButton.DpadLeft);
+            yield return PadTap(GamepadButton.DpadLeft);
+            Check(Mathf.Approximately(GameSettings.Volume, .8f) && Mathf.Approximately(AudioListener.volume, .8f), "Cruceta izquierda baja el volumen (80 %)");
+            yield return PadTap(GamepadButton.DpadDown);
+            yield return PadTap(GamepadButton.DpadLeft);
+            Check(session.SettingsSelection == 1 && Mathf.Approximately(GameSettings.Shake, .9f), "Cruceta abajo y a la izquierda: temblor al 90 %");
+            yield return PadTap(GamepadButton.DpadDown);
+            yield return PadTap(GamepadButton.DpadRight);
+            Check(session.SettingsSelection == 2 && GameSettings.Difficulty == AIDifficulty.Dificil, "Cruceta a la derecha: dificultad Difícil");
+            Screenshot("07-ajustes-mando");
+            yield return PadTap(GamepadButton.DpadDown);
+            yield return PadTap(GamepadButton.South);
+            Check(GameSettings.AreDefaults && session.SettingsOpen, "A sobre «Restaurar valores originales» los recupera");
+            yield return PadTap(GamepadButton.East);
+            Check(!session.SettingsOpen && session.MenuOpen, "B cierra los ajustes y vuelve al menú");
+
+            // En la pausa, Y abre los ajustes; B vuelve a la pausa; Start reanuda.
+            LocalPlayers.SoloPad = pad;
+            LocalPlayers.SoloUsesPad = true;
+            session.ChooseMode(ArenaMode.Training);
+            yield return new WaitForSecondsRealtime(.3f);
+            session = ArenaWorld.Session;
+            yield return PadTap(GamepadButton.Start);
+            Check(session.Paused, "Start pausa el entrenamiento con mando");
+            yield return PadTap(GamepadButton.North);
+            Check(session.SettingsOpen && session.Paused && Time.timeScale == 0, "Y en la pausa abre los ajustes");
+            yield return PadTap(GamepadButton.DpadLeft);
+            Check(Mathf.Approximately(GameSettings.Volume, .9f), "El volumen también se cambia desde la pausa");
+            Screenshot("08-pausa-ajustes-mando");
+            yield return PadTap(GamepadButton.East);
+            Check(!session.SettingsOpen && session.Paused, "B vuelve a la pausa");
+            yield return PadTap(GamepadButton.Start);
+            Check(!session.Paused && session.CombatLive, "Start reanuda después de los ajustes");
+            GameSettings.DeleteSaved();
+            GameSettings.UseProfile(null);
+            LocalPlayers.SoloUsesPad = false;
+            LocalPlayers.SoloPad = null;
             ArenaWorld.Session.OpenMenu();
         }
 
@@ -279,6 +329,7 @@ namespace MagicWars.Testing
             foreach (var device in new InputDevice[] { keyboard, mouse, pad, extra }) if (device != null && device.added) InputSystem.RemoveDevice(device);
             keyboard = null; mouse = null; pad = extra = null;
             LocalPlayers.Reset();
+            if (GameSettings.Profile.Contains("PruebaLocal")) { GameSettings.DeleteSaved(); GameSettings.UseProfile(null); }
             ArenaHud.AcceptMouse = oldMouse;
             InputSystem.settings.backgroundBehavior = oldBackground;
             Time.timeScale = 1; AudioListener.pause = false;

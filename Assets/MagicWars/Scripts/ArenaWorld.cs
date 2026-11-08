@@ -72,6 +72,7 @@ namespace MagicWars
             IceWall.Active.Clear();
             ChosenElements[0] = ChosenElements[1] = Element.Fire;
             ShowMenuOnStart = true;
+            ArenaSession.MenuPadOnly = null;
             LocalPlayers.Reset();
             ArenaAssets.Forget();
             Fx.Reset();
@@ -83,6 +84,7 @@ namespace MagicWars
         {
             // AfterSceneLoad solo se ejecuta una vez; sceneLoaded cubre recargas posteriores.
             if (!hooked) { SceneManager.sceneLoaded += OnSceneLoaded; hooked = true; }
+            GameSettings.EnsureLoaded(); // volumen, temblor y dificultad guardados
             BuildIfNeeded(SceneManager.GetActiveScene());
         }
 

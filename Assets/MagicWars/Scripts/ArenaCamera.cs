@@ -19,6 +19,8 @@ namespace MagicWars
         public static ArenaCamera Instance { get; private set; }
         Camera view;
         float trauma, seed;
+        /// <summary>Desplazamiento del temblor en el último fotograma, en metros (lo comprueban las pruebas).</summary>
+        public float LastShakeOffset { get; private set; }
 
         void Awake() { Instance = this; seed = Random.value * 100; }
         void OnEnable() { Instance = this; }
@@ -56,10 +58,12 @@ namespace MagicWars
             if (Application.isPlaying && !snap)
             {
                 trauma = Mathf.Max(0, trauma - Time.unscaledDeltaTime * 2.2f);
-                float shake = trauma * trauma * .45f;
+                // GameSettings.Shake = 0 elimina el temblor por completo (ajuste del jugador).
+                float shake = trauma * trauma * .45f * GameSettings.Shake;
                 float t = Time.unscaledTime * 28;
                 offset = right * (Mathf.PerlinNoise(seed, t) - .5f) * 2 * shake + up * (Mathf.PerlinNoise(seed + 7, t) - .5f) * 2 * shake;
             }
+            LastShakeOffset = offset.magnitude;
             view.orthographic = true;
             view.orthographicSize = size;
             transform.SetPositionAndRotation(center - forward * Distance + offset, rotation);

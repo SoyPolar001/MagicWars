@@ -50,7 +50,7 @@ namespace MagicWars
         public WizardBrain Brain;
         /// <summary>Habilidades del elemento (fuego o hielo).</summary>
         public SpellKit Kit;
-        public WizardLook Look = WizardLook.Player;
+        [System.NonSerialized] public WizardLook Look = WizardLook.Player; // se asigna al crear el mago
         [SerializeField] int team = Teams.Player;
         /// <summary>Un mago controlado por una persona: muestra guías de apuntado y la interfaz reacciona a su daño.</summary>
         public bool IsLocalPlayer;

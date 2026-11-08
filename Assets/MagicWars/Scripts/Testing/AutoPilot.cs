@@ -78,6 +78,10 @@ namespace MagicWars.Testing
             PlayerWizardInput.ForcedMouse = mouse;
             ArenaHud.AcceptMouse = false; // un clic real en la ventana no debe interferir con la prueba
             ArenaSession.PadsInMenu = false; // ni un mando real conectado
+            // Perfil de ajustes propio: la prueba empieza con los valores originales y no toca los tuyos.
+            GameSettings.UseProfile("Prueba");
+            GameSettings.DeleteSaved();
+            GameSettings.Load();
             Directory.CreateDirectory(OutputDir);
             Info($"Pantalla {Screen.width}x{Screen.height} · editor={InEditor} · {(Quick ? "prueba rápida" : "prueba completa")}");
             var body = Quick ? QuickRun() : FullRun();
@@ -125,6 +129,7 @@ namespace MagicWars.Testing
             Check("Al iniciar se muestra el menú de modos", Session && Session.MenuOpen);
             if (!InEditor) Check("La interfaz se dibuja en pantalla", ArenaHud.LastDrawFrame > 0);
             Shot("01-menu");
+            for (var step = MenuSettings(); step.MoveNext();) yield return step.Current;
 
             Tap(Key.Digit1);
             yield return Until(() => Session && Session.ClassSelectOpen, 2);
@@ -180,6 +185,13 @@ namespace MagicWars.Testing
             yield return Wait(.3f);
             Check("Esc pausa el juego", Session.Paused && Time.timeScale == 0);
             Shot("05-pausa");
+            Tap(Key.O);
+            yield return Wait(.3f);
+            Check("O en la pausa abre los ajustes sin quitar la pausa", Session.SettingsOpen && Session.Paused && Time.timeScale == 0 && !Session.CombatLive);
+            Shot("05b-pausa-ajustes");
+            Tap(Key.Escape);
+            yield return Wait(.3f);
+            Check("Esc en los ajustes vuelve a la pausa (no la quita)", !Session.SettingsOpen && Session.Paused && Time.timeScale == 0);
             Tap(Key.M);
             yield return Wait(.3f);
             Check("M abre el menú de modos (desde la pausa)", Session.MenuOpen && !Session.Paused && Time.timeScale == 1);
@@ -307,9 +319,124 @@ namespace MagicWars.Testing
             // Se recorren aquí (no como corrutinas anidadas) para que un fallo quede en el informe.
             for (var step = IceDuel(); step.MoveNext();) yield return step.Current;
             for (var step = IceTraining(); step.MoveNext();) yield return step.Current;
+            for (var step = ShakeAndDifficulty(); step.MoveNext();) yield return step.Current;
 
             CheckAudio();
             Check("Sin errores en la consola", errors == 0, errors + " errores");
+        }
+
+        // ---------- Ajustes ----------
+
+        IEnumerator TapWait(Key key, int times = 1)
+        {
+            for (int i = 0; i < times; i++)
+            {
+                Tap(key);
+                yield return Wait(.2f);
+            }
+        }
+
+        /// <summary>Ajustes desde el menú de modos, solo con teclado: cambiar, comprobar, restaurar y volver.</summary>
+        IEnumerator MenuSettings()
+        {
+            Tap(Key.Digit4);
+            yield return Until(() => Session.SettingsOpen, 2);
+            Check("Tecla 4 en el menú: se abren los ajustes", Session.SettingsOpen && Session.MenuOpen && Session.SettingsSelection == 0);
+            Check("Los ajustes empiezan en los valores originales", GameSettings.AreDefaults && Mathf.Approximately(AudioListener.volume, 1));
+            yield return Wait(.2f);
+            Shot("01c-ajustes");
+            for (var s = TapWait(Key.LeftArrow, 3); s.MoveNext();) yield return s.Current;
+            Check("Flecha izquierda baja el volumen al 70 % y se aplica al sonido", Mathf.Approximately(GameSettings.Volume, .7f) && Mathf.Approximately(AudioListener.volume, .7f), $"volumen {GameSettings.Volume:0.00}, AudioListener {AudioListener.volume:0.00}");
+            for (var s = TapWait(Key.DownArrow); s.MoveNext();) yield return s.Current;
+            for (var s = TapWait(Key.LeftArrow, 11); s.MoveNext();) yield return s.Current;
+            Check("El temblor de cámara baja hasta 0 % y no pasa de ahí", Session.SettingsSelection == 1 && GameSettings.Shake == 0);
+            for (var s = TapWait(Key.DownArrow); s.MoveNext();) yield return s.Current;
+            for (var s = TapWait(Key.RightArrow, 2); s.MoveNext();) yield return s.Current;
+            Check("Flecha derecha sube la dificultad hasta Difícil", Session.SettingsSelection == 2 && GameSettings.Difficulty == AIDifficulty.Dificil);
+            Shot("01d-ajustes-cambiados");
+            for (var s = TapWait(Key.DownArrow); s.MoveNext();) yield return s.Current;
+            for (var s = TapWait(Key.Enter); s.MoveNext();) yield return s.Current;
+            Check("Enter en «Restaurar valores originales» los recupera", GameSettings.AreDefaults && Mathf.Approximately(AudioListener.volume, 1) && Session.SettingsOpen);
+            for (var s = TapWait(Key.Escape); s.MoveNext();) yield return s.Current;
+            Check("Esc cierra los ajustes y vuelve al menú", !Session.SettingsOpen && Session.MenuOpen);
+        }
+
+        /// <summary>Temblor de cámara a 0 % y dificultad del rival (también cambiada desde la pausa del duelo).</summary>
+        IEnumerator ShakeAndDifficulty()
+        {
+            var cam = ArenaCamera.Instance;
+            float on = 0, off = 0;
+            GameSettings.SetShake(1);
+            yield return Wait(.8f);
+            ArenaCamera.Shake(1);
+            for (float end = Time.realtimeSinceStartup + .4f; Time.realtimeSinceStartup < end;) { on = Mathf.Max(on, cam.LastShakeOffset); yield return null; }
+            yield return Wait(.8f);
+            GameSettings.SetShake(0);
+            ArenaCamera.Shake(1);
+            for (float end = Time.realtimeSinceStartup + .4f; Time.realtimeSinceStartup < end;) { off = Mathf.Max(off, cam.LastShakeOffset); yield return null; }
+            Check("Temblor al 100 %: la cámara tiembla en un golpe fuerte", on > .05f, $"desplazamiento máximo {on:0.000} m");
+            Check("Temblor al 0 %: la cámara no se mueve nada", off == 0, $"desplazamiento máximo {off:0.000} m");
+            GameSettings.SetShake(.5f);
+            float half = 0;
+            ArenaCamera.Shake(1);
+            for (float end = Time.realtimeSinceStartup + .4f; Time.realtimeSinceStartup < end;) { half = Mathf.Max(half, cam.LastShakeOffset); yield return null; }
+            Check("Temblor al 50 %: la mitad de desplazamiento aproximadamente", half > on * .3f && half < on * .7f, $"{half:0.000} m frente a {on:0.000} m");
+            GameSettings.SetShake(1);
+
+            // Dificultad: el jugador (fuego) se queda quieto; se mide cómo juega el rival.
+            var results = new Dictionary<AIDifficulty, (float warning, float rate, int attacks, int fired)>();
+            foreach (var difficulty in new[] { AIDifficulty.Facil, AIDifficulty.Dificil })
+            {
+                GameSettings.SetDifficulty(difficulty);
+                ArenaWorld.ChosenElements[0] = Element.Fire;
+                Session.ChooseMode(ArenaMode.Duel);
+                yield return Wait(.2f);
+                yield return Until(() => Duel && Duel.State == RoundState.Fight, 5);
+                var ai = (DuelAI)Rival.Brain;
+                int attacks0 = ai.AttacksStarted, casts = Rival.PrimaryCasts;
+                float start = Time.time, windupStart = -1, total = 0;
+                int measured = 0;
+                while (Duel.State == RoundState.Fight && Time.time - start < 7)
+                {
+                    if (Rival.Telegraph > 0 && windupStart < 0) windupStart = Time.time;
+                    if (Rival.PrimaryCasts > casts)
+                    {
+                        if (windupStart >= 0) { total += Time.time - windupStart; measured++; }
+                        casts = Rival.PrimaryCasts;
+                        windupStart = -1;
+                    }
+                    if (Rival.Telegraph <= 0 && Rival.PrimaryCasts == casts && windupStart >= 0 && Time.time - windupStart > 1.5f) windupStart = -1;
+                    yield return null;
+                }
+                float seconds = Mathf.Max(.1f, Time.time - start);
+                int attacks = ai.AttacksStarted - attacks0;
+                results[difficulty] = (measured > 0 ? total / measured : -1, attacks / seconds, attacks, measured);
+                Info($"Dificultad {GameSettings.Name(difficulty)}: {seconds:0.0} s de combate, {attacks} ataques ({attacks / seconds:0.00}/s), aviso medio {(measured > 0 ? total / measured : -1):0.00} s en {measured} disparos (esperado {ai.Tuning.AvisoDeDisparo:0.00} s), vida del jugador {Player.Health}");
+                Check($"{GameSettings.Name(difficulty)}: el rival usa los valores de esa dificultad", ai.Tuning.Difficulty == difficulty);
+                Check($"{GameSettings.Name(difficulty)}: el aviso antes de disparar dura lo previsto",
+                    measured > 0 && Mathf.Abs(total / measured - ai.Tuning.AvisoDeDisparo) < .07f, $"{total / Mathf.Max(1, measured):0.00} s frente a {ai.Tuning.AvisoDeDisparo:0.00} s");
+                Check($"{GameSettings.Name(difficulty)}: mismas recargas para los dos magos", Player.PrimaryCooldown == Rival.PrimaryCooldown && Player.SecondaryCooldown == Rival.SecondaryCooldown);
+            }
+            var easy = results[AIDifficulty.Facil];
+            var hard = results[AIDifficulty.Dificil];
+            Check("Difícil ataca más a menudo que Fácil", hard.rate > easy.rate, $"{hard.rate:0.00}/s frente a {easy.rate:0.00}/s");
+            Check("Difícil avisa durante menos tiempo que Fácil", hard.warning > 0 && easy.warning > hard.warning + .15f, $"{hard.warning:0.00} s frente a {easy.warning:0.00} s");
+
+            // Cambiar la dificultad desde la pausa del duelo afecta a la ronda en curso.
+            if (Duel.State != RoundState.Fight) { Tap(Key.R); yield return Until(() => Duel.State == RoundState.Fight, 5); }
+            Tap(Key.Escape);
+            yield return Wait(.3f);
+            Tap(Key.O);
+            yield return Wait(.3f);
+            Check("En la pausa del duelo, O abre los ajustes", Session.Paused && Session.SettingsOpen);
+            for (var s = TapWait(Key.DownArrow, 2); s.MoveNext();) yield return s.Current;
+            for (var s = TapWait(Key.LeftArrow); s.MoveNext();) yield return s.Current;
+            Shot("12-pausa-duelo-ajustes");
+            for (var s = TapWait(Key.Escape); s.MoveNext();) yield return s.Current;
+            for (var s = TapWait(Key.Escape); s.MoveNext();) yield return s.Current;
+            yield return Wait(.3f);
+            Check("La dificultad cambiada en la pausa se aplica al reanudar", !Session.Paused && GameSettings.Difficulty == AIDifficulty.Normal && ((DuelAI)Rival.Brain).Tuning.Difficulty == AIDifficulty.Normal);
+            GameSettings.RestoreDefaults();
         }
 
         // ---------- Hielo ----------
@@ -566,15 +693,12 @@ namespace MagicWars.Testing
         void OnLog(string message, string stack, LogType type)
         {
             if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
-            // Error conocido del editor al importar un shader del paquete URP en modo batch (ya ocurría antes
-            // de esta etapa y no viene del juego). Se anota aparte; cualquier otro error sí cuenta.
-            if (message.StartsWith("Host type is not matching any asset type at Path Packages/com.unity."))
-            {
-                report.AppendLine("  AVISO DEL EDITOR (paquete de Unity, no del juego): " + message);
-                return;
-            }
             errors++;
             report.AppendLine("  CONSOLA " + type + ": " + message);
+            // Este error de Unity aparece cuando la ruta del proyecto es tan larga que algún archivo de los paquetes
+            // supera los 260 caracteres de Windows y no se puede importar (ver LEEME-PROTOTIPO.md).
+            if (message.StartsWith("Host type is not matching any asset type at Path Packages/"))
+                report.AppendLine("  PISTA: la ruta del proyecto es demasiado larga; muévelo a una carpeta más corta (por ejemplo, directamente en tu carpeta de usuario).");
         }
 
         void Finish()
@@ -584,6 +708,8 @@ namespace MagicWars.Testing
             PlayerWizardInput.ForcedMouse = null;
             ArenaHud.AcceptMouse = true;
             ArenaSession.PadsInMenu = true;
+            GameSettings.DeleteSaved();
+            GameSettings.UseProfile(null);
             if (keyboard != null) InputSystem.RemoveDevice(keyboard);
             if (mouse != null) InputSystem.RemoveDevice(mouse);
             keyboard = null;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -23,12 +24,116 @@ namespace MagicWars
         public ArenaMode PendingMode { get; private set; }
         /// <summary>Elemento resaltado en la selección (0 = fuego, 1 = hielo).</summary>
         public Element ClassSelection { get; private set; }
+        /// <summary>Panel de ajustes (volumen, temblor de cámara, dificultad), abierto desde el menú o la pausa.</summary>
+        public bool SettingsOpen { get; private set; }
+        /// <summary>Fila resaltada del panel de ajustes (ver <see cref="SettingsRow"/>).</summary>
+        public int SettingsSelection { get; private set; }
         public bool IsDuel => Mode != ArenaMode.Training;
         public bool IsLocal => Mode == ArenaMode.LocalDuel;
         /// <summary>Falso durante la prueba automática con teclado: los mandos reales no tocan el menú.</summary>
         public static bool PadsInMenu = true;
 
         public static readonly Element[] Selectable = { Element.Fire, Element.Ice };
+
+        /// <summary>Filas del panel de ajustes, en orden.</summary>
+        public enum SettingsRow { Volume, Shake, Difficulty, Restore, Back }
+        public const int SettingsRowCount = 5;
+        /// <summary>Opciones del menú de modos (la última, Salir, solo en el ejecutable).</summary>
+        public static int MenuCount => Application.isEditor ? 4 : 5;
+        /// <summary>Si no es nulo, solo este mando maneja los menús (pruebas con mandos virtuales).</summary>
+        public static Gamepad MenuPadOnly;
+
+        public void OpenSettings()
+        {
+            if (InputLost) return;
+            SettingsOpen = true;
+            SettingsSelection = 0;
+            ApplyCombatState();
+        }
+
+        public void CloseSettings()
+        {
+            SettingsOpen = false;
+            ApplyCombatState();
+        }
+
+        public void SelectSettingsRow(int row) => SettingsSelection = Mathf.Clamp(row, 0, SettingsRowCount - 1);
+
+        /// <summary>Cambia el valor de una fila: -1 a la izquierda, +1 a la derecha.</summary>
+        public void ChangeSetting(int row, int delta)
+        {
+            if (delta == 0) return;
+            switch ((SettingsRow)row)
+            {
+                case SettingsRow.Volume: GameSettings.SetVolume(GameSettings.Volume + delta * GameSettings.Step); break;
+                case SettingsRow.Shake: GameSettings.SetShake(GameSettings.Shake + delta * GameSettings.Step); ArenaCamera.Shake(.35f); break;
+                case SettingsRow.Difficulty: GameSettings.SetDifficulty((AIDifficulty)Mathf.Clamp((int)GameSettings.Difficulty + delta, 0, 2)); break;
+                default: return;
+            }
+            ArenaAudio.PlayUi(Sfx.Ready, .8f);
+        }
+
+        /// <summary>Fija un valor directamente (clic en la barra o en una dificultad).</summary>
+        public void SetSetting(int row, float value)
+        {
+            switch ((SettingsRow)row)
+            {
+                case SettingsRow.Volume: GameSettings.SetVolume(value); break;
+                case SettingsRow.Shake: GameSettings.SetShake(value); ArenaCamera.Shake(.35f); break;
+                case SettingsRow.Difficulty: GameSettings.SetDifficulty((AIDifficulty)Mathf.Clamp(Mathf.RoundToInt(value), 0, 2)); break;
+                default: return;
+            }
+            SettingsSelection = row;
+            ArenaAudio.PlayUi(Sfx.Ready, .8f);
+        }
+
+        /// <summary>Enter / A sobre una fila: restaurar los valores originales o volver.</summary>
+        public void ActivateSetting(int row)
+        {
+            SettingsSelection = row;
+            if (row == (int)SettingsRow.Restore) { GameSettings.RestoreDefaults(); ArenaAudio.PlayUi(Sfx.Respawn, .8f); }
+            else if (row == (int)SettingsRow.Back) CloseSettings();
+            else SettingsSelection = Mathf.Min(row + 1, SettingsRowCount - 1);
+        }
+
+        IEnumerable<Gamepad> MenuPads()
+        {
+            if (MenuPadOnly != null) { if (LocalPlayers.Connected(MenuPadOnly)) yield return MenuPadOnly; yield break; }
+            if (!PadsInMenu) yield break;
+            foreach (var pad in Gamepad.all) yield return pad;
+        }
+
+        /// <summary>
+        /// Panel de ajustes. Teclado: arriba/abajo (o W/S) elige, izquierda/derecha (o A/D) cambia, Enter acepta, Esc vuelve.
+        /// Mando: cruceta o stick izquierdo, A / Cruz acepta, B / Círculo o Start vuelve.
+        /// </summary>
+        void HandleSettings(Keyboard keys)
+        {
+            int move = 0, change = 0;
+            bool accept = false, back = false;
+            if (keys != null)
+            {
+                if (keys.upArrowKey.wasPressedThisFrame || keys.wKey.wasPressedThisFrame) move--;
+                if (keys.downArrowKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame) move++;
+                if (keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame) change--;
+                if (keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame) change++;
+                accept |= keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame;
+                back |= keys.escapeKey.wasPressedThisFrame || keys.backspaceKey.wasPressedThisFrame;
+            }
+            foreach (var pad in MenuPads())
+            {
+                if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) move--;
+                if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) move++;
+                if (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame) change--;
+                if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame) change++;
+                accept |= pad.buttonSouth.wasPressedThisFrame;
+                back |= pad.buttonEast.wasPressedThisFrame || pad.startButton.wasPressedThisFrame;
+            }
+            if (back) { CloseSettings(); return; }
+            if (move != 0) SettingsSelection = (SettingsSelection + move + SettingsRowCount) % SettingsRowCount;
+            if (change != 0) ChangeSetting(SettingsSelection, change);
+            if (accept) ActivateSetting(SettingsSelection);
+        }
 
         /// <summary>Abre la selección de elemento para un modo de una persona, con el dispositivo que eligió el modo.</summary>
         public void OpenClassSelect(ArenaMode mode, Gamepad pad = null)
@@ -84,6 +189,7 @@ namespace MagicWars
             if (index == 0) OpenClassSelect(ArenaMode.Training, pad);
             else if (index == 1) OpenClassSelect(ArenaMode.Duel, pad);
             else if (index == 2) OpenLocalLobby();
+            else if (index == 3) { MenuSelection = 3; OpenSettings(); }
             else if (!Application.isEditor) Quit();
         }
         public float CounterPop { get; private set; }
@@ -92,7 +198,7 @@ namespace MagicWars
         public DuelMatch Duel => duel ? duel : duel = GetComponent<DuelMatch>();
 
         /// <summary>Falso en el menú, durante la cuenta atrás y tras acabar una ronda del duelo.</summary>
-        public bool CombatLive => !MenuOpen && !LobbyOpen && !ClassSelectOpen && !Paused && !InputLost && (!IsDuel || !Duel || Duel.State == RoundState.Fight);
+        public bool CombatLive => !MenuOpen && !LobbyOpen && !ClassSelectOpen && !SettingsOpen && !Paused && !InputLost && (!IsDuel || !Duel || Duel.State == RoundState.Fight);
 
         public void RegisterHit(PracticeTarget target) { Defeated++; CounterPop = 1; }
         public void RegisterHit() => RegisterHit(null);
@@ -104,6 +210,7 @@ namespace MagicWars
             MenuOpen = true;
             LobbyOpen = false;
             ClassSelectOpen = false;
+            SettingsOpen = false;
             InputLost = false;
             ApplyCombatState();
         }
@@ -148,7 +255,8 @@ namespace MagicWars
         {
             CounterPop = Mathf.Max(0, CounterPop - Time.unscaledDeltaTime * 3);
             var keys = PlayerWizardInput.ForcedKeyboard ?? Keyboard.current;
-            if (ClassSelectOpen) HandleClassSelect(keys);
+            if (SettingsOpen) HandleSettings(keys);
+            else if (ClassSelectOpen) HandleClassSelect(keys);
             else if (LobbyOpen)
             {
                 bool changeLayout = keys != null && keys.xKey.wasPressedThisFrame;
@@ -235,12 +343,14 @@ namespace MagicWars
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) SelectMenu(0);
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) SelectMenu(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) SelectMenu(2);
-                else if (!Application.isEditor && (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame)) Quit();
+                else if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) SelectMenu(3);
+                else if (!Application.isEditor && (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame)) Quit();
                 return;
             }
             bool over = IsDuel && Duel && Duel.State == RoundState.Over;
             if (keys.escapeKey.wasPressedThisFrame && Player && (IsDuel || !Player.IsDead)) SetPaused(!Paused);
             if ((Paused || over || (Player && Player.IsDead)) && keys.mKey.wasPressedThisFrame) { OpenMenu(); return; }
+            if (Paused && !InputLost && keys.oKey.wasPressedThisFrame) { OpenSettings(); return; }
             if (over && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.rKey.wasPressedThisFrame))
             {
                 RequestRematch();
@@ -253,11 +363,10 @@ namespace MagicWars
         {
             if (MenuOpen)
             {
-                if (!PadsInMenu) return;
-                foreach (var pad in Gamepad.all)
+                foreach (var pad in MenuPads())
                 {
-                    if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) MenuSelection = (MenuSelection + 1) % (Application.isEditor ? 3 : 4);
-                    if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) MenuSelection = (MenuSelection + (Application.isEditor ? 2 : 3)) % (Application.isEditor ? 3 : 4);
+                    if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) MenuSelection = (MenuSelection + 1) % MenuCount;
+                    if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) MenuSelection = (MenuSelection + MenuCount - 1) % MenuCount;
                     if (pad.buttonSouth.wasPressedThisFrame) { SelectMenu(MenuSelection, pad); return; }
                 }
                 return;
@@ -280,7 +389,12 @@ namespace MagicWars
             if (Paused)
             {
                 bool back = IsLocal ? LocalPlayers.Connected(LocalPlayers.First) && LocalPlayers.First.selectButton.wasPressedThisFrame || LocalPlayers.Connected(LocalPlayers.Second) && LocalPlayers.Second.selectButton.wasPressedThisFrame : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.selectButton.wasPressedThisFrame;
-                if (back) OpenMenu();
+                if (back) { OpenMenu(); return; }
+                // Y / Triángulo en pausa: ajustes.
+                bool settings = IsLocal
+                    ? LocalPlayers.Connected(LocalPlayers.First) && LocalPlayers.First.buttonNorth.wasPressedThisFrame || LocalPlayers.Connected(LocalPlayers.Second) && LocalPlayers.Second.buttonNorth.wasPressedThisFrame
+                    : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.buttonNorth.wasPressedThisFrame;
+                if (settings) OpenSettings();
             }
         }
 

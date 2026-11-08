@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MagicWars
@@ -18,6 +19,10 @@ namespace MagicWars
         public static int LastDrawFrame { get; private set; } = -1;
         /// <summary>Falso durante la prueba automática: los botones no reaccionan al ratón real.</summary>
         public static bool AcceptMouse = true;
+        /// <summary>Posición en pantalla (píxeles, origen arriba a la izquierda) de los botones de ajustes, para las pruebas.</summary>
+        public static readonly Dictionary<string, Rect> ScreenRects = new Dictionary<string, Rect>();
+
+        void Mark(string key, Rect rect) => ScreenRects[key] = new Rect(rect.x * scale, rect.y * scale, rect.width * scale, rect.height * scale);
 
         void Awake() { session = GetComponent<ArenaSession>(); }
 
@@ -126,6 +131,7 @@ namespace MagicWars
             w = Screen.width / scale;
             h = Screen.height / scale;
 
+            if (session.SettingsOpen) { DrawSettings(); return; }
             if (session.MenuOpen) { DrawMenu(); return; }
             if (session.ClassSelectOpen) { DrawClassSelect(); return; }
             if (session.LobbyOpen) { DrawLocalLobby(); return; }
@@ -155,14 +161,20 @@ namespace MagicWars
                 session.SelectMenu(1);
             if (Button(new Rect(x, y + 284, cardW, 78), "3 · Duelo local", "Dos personas · teclado + mando o dos mandos", new Color(.35f, .85f, 1)))
                 session.OpenLocalLobby();
-            float next = y + 376;
+            var settingsCard = new Rect(x, y + 376, cardW, 70);
+            Mark("menu.ajustes", settingsCard);
+            if (Button(settingsCard, "4 · Ajustes", "Volumen, temblor de cámara y dificultad del rival", new Color(.75f, .8f, .9f)))
+                session.SelectMenu(3);
+            float next = y + 458;
             if (!Application.isEditor)
             {
-                if (Button(new Rect(x, next, cardW, 52), "4 · Salir", null, new Color(.5f, .55f, .6f))) session.Quit();
+                if (Button(new Rect(x, next, cardW, 52), "5 · Salir", null, new Color(.5f, .55f, .6f))) session.Quit();
                 next += 64;
             }
-            Text(new Rect(x - 25, y + 120 + session.MenuSelection * 92, 22, 28), "›", 24, Color.white, TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, next + 6, w, 22), "Mando: cruceta para elegir · A / Cruz para confirmar · O usa las teclas 1, 2 y 3", 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
+            int sel = session.MenuSelection;
+            float arrow = sel < 3 ? y + 100 + sel * 92 + 39 : sel == 3 ? y + 376 + 35 : y + 458 + 26;
+            Text(new Rect(x - 25, arrow - 14, 22, 28), "›", 24, Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, next + 6, w, 22), "Mando: cruceta para elegir · A / Cruz para confirmar · O usa las teclas 1 a " + ArenaSession.MenuCount, 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
         }
 
         // ---------- Elementos ----------
@@ -543,6 +555,115 @@ namespace MagicWars
                 Text(new Rect(0, y + 64 + i * 26, w, 24), lines[i], 16, Color.white, TextAnchor.MiddleCenter);
             string actions = session.IsDuel ? "Esc / Start: continuar · R: repetir · M / Select en pausa: menú" : "Esc: continuar  ·  R: reiniciar  ·  M: cambiar de modo";
             Text(new Rect(0, y + 64 + lines.Length * 26 + 20, w, 24), actions, 15, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
+            if (session.InputLost) return;
+            float bw = Mathf.Min(380, w - 40);
+            var settingsButton = new Rect((w - bw) / 2, y + 64 + lines.Length * 26 + 58, bw, 66);
+            Mark("pausa.ajustes", settingsButton);
+            if (Button(settingsButton, "Ajustes", "O en el teclado · Y / Triángulo en el mando", new Color(.75f, .8f, .9f))) session.OpenSettings();
+        }
+
+        // ---------- Ajustes ----------
+
+        static readonly Color SettingsAccent = new Color(1, .79f, .43f);
+
+        void DrawSettings()
+        {
+            Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, session.MenuOpen ? .9f : .86f));
+            float pw = Mathf.Min(680, w - 32), x = (w - pw) / 2;
+            float rowH = 76, diffH = 96, gap = 12;
+            float total = 84 + rowH * 2 + diffH + gap * 3 + 62 + 70;
+            float y = Mathf.Max(14, (h - total) / 2);
+            Text(new Rect(0, y, w, 46), "AJUSTES", 36, SettingsAccent, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, y + 46, w, 24), "Se guardan al momento y se conservan al cerrar el juego", 15, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
+            y += 84;
+            SliderRow(0, new Rect(x, y, pw, rowH), "Volumen general", GameSettings.Volume == 0 ? "Silencio" : "Toda la mezcla de sonidos", GameSettings.Volume, "volumen");
+            y += rowH + gap;
+            SliderRow(1, new Rect(x, y, pw, rowH), "Temblor de cámara", GameSettings.Shake == 0 ? "Sin temblor: la cámara no se mueve" : "Sacudida en golpes, sellos y muros", GameSettings.Shake, "temblor");
+            y += rowH + gap;
+            DifficultyRow(2, new Rect(x, y, pw, diffH));
+            y += diffH + gap;
+            float bw = (pw - gap) / 2;
+            ActionButton(3, new Rect(x, y, bw, 62), "Restaurar valores originales", GameSettings.AreDefaults ? "Ya están los originales" : "Volumen 100 % · temblor 100 % · Normal", "ajustes.restaurar");
+            ActionButton(4, new Rect(x + bw + gap, y, bw, 62), "Volver", session.MenuOpen ? "Al menú de modos" : "A la pausa", "ajustes.volver");
+            y += 62 + 14;
+            Text(new Rect(0, y, w, 22), "Teclado: ↑ / ↓ elegir · ← / → cambiar · Enter aceptar · Esc volver", 14, Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, y + 24, w, 22), "Mando: cruceta o stick para elegir y cambiar · A / Cruz aceptar · B / Círculo volver · Ratón: clic", 14, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
+        }
+
+        void RowFrame(int row, Rect rect)
+        {
+            bool selected = session.SettingsSelection == row;
+            Box(rect, selected ? new Color(.1f, .14f, .2f, .98f) : new Color(.05f, .07f, .1f, .95f));
+            Box(new Rect(rect.x, rect.y, 5, rect.height), selected ? SettingsAccent : new Color(.3f, .32f, .36f));
+            if (selected) Text(new Rect(rect.x - 24, rect.y + rect.height / 2 - 14, 20, 28), "›", 24, Color.white, TextAnchor.MiddleCenter, true);
+        }
+
+        /// <summary>Botón pequeño (flechas). Devuelve verdadero al pulsarlo.</summary>
+        bool SmallButton(Rect rect, string text, string key)
+        {
+            Mark(key, rect);
+            bool hover = AcceptMouse && rect.Contains(Event.current.mousePosition);
+            Box(rect, hover ? new Color(.22f, .27f, .35f) : new Color(.14f, .17f, .23f));
+            Text(rect, text, 18, Color.white, TextAnchor.MiddleCenter, true);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse;
+        }
+
+        void SliderRow(int row, Rect rect, string title, string detail, float value, string key)
+        {
+            RowFrame(row, rect);
+            Text(new Rect(rect.x + 20, rect.y + 12, 300, 28), title, 21, Color.white, TextAnchor.UpperLeft, true);
+            Text(new Rect(rect.x + 20, rect.y + 42, 300, 22), detail, 13, new Color(.72f, .78f, .84f));
+            float ax = rect.xMax - 382, cy = rect.y + rect.height / 2;
+            if (SmallButton(new Rect(ax, cy - 18, 38, 36), "◄", key + ".menos")) session.ChangeSetting(row, -1);
+            int filled = Mathf.RoundToInt(value * 10);
+            for (int i = 0; i < 10; i++)
+            {
+                var seg = new Rect(ax + 46 + i * 22, cy - 13, 19, 26);
+                Box(seg, i < filled ? SettingsAccent : new Color(.2f, .23f, .29f));
+                if (GUI.Button(seg, GUIContent.none, GUIStyle.none) && AcceptMouse) session.SetSetting(row, (i + 1) / 10f);
+            }
+            if (SmallButton(new Rect(ax + 270, cy - 18, 38, 36), "►", key + ".mas")) session.ChangeSetting(row, 1);
+            Text(new Rect(ax + 312, cy - 14, 66, 28), GameSettings.Percent(value), 20, value == 0 ? new Color(1, .6f, .5f) : Color.white, TextAnchor.MiddleRight, true);
+            if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse) session.SelectSettingsRow(row);
+        }
+
+        void DifficultyRow(int row, Rect rect)
+        {
+            RowFrame(row, rect);
+            var current = GameSettings.Difficulty;
+            Text(new Rect(rect.x + 20, rect.y + 12, 300, 28), "Dificultad del rival", 21, Color.white, TextAnchor.UpperLeft, true);
+            Text(new Rect(rect.x + 20, rect.y + 40, 300, 22), "Solo en el duelo de práctica", 13, new Color(.72f, .78f, .84f));
+            float ax = rect.xMax - 382, cw = (378 - 16) / 3f;
+            for (int i = 0; i < 3; i++)
+            {
+                var d = (AIDifficulty)i;
+                var chip = new Rect(ax + i * (cw + 8), rect.y + 12, cw, 36);
+                Mark("dificultad." + i, chip);
+                bool on = d == current;
+                bool hover = AcceptMouse && chip.Contains(Event.current.mousePosition);
+                Box(chip, on ? SettingsAccent : hover ? new Color(.22f, .27f, .35f) : new Color(.14f, .17f, .23f));
+                Text(chip, GameSettings.Name(d), 17, on ? new Color(.08f, .06f, .03f) : Color.white, TextAnchor.MiddleCenter, true);
+                if (GUI.Button(chip, GUIContent.none, GUIStyle.none) && AcceptMouse) session.SetSetting(row, i);
+            }
+            Text(new Rect(rect.x + 20, rect.y + 66, rect.width - 40, 22), GameSettings.Describe(current) + " · mismo daño, vida y recargas que tú", 14, new Color(.85f, .88f, .92f));
+            if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse) session.SelectSettingsRow(row);
+        }
+
+        void ActionButton(int row, Rect rect, string title, string detail, string key)
+        {
+            Mark(key, rect);
+            bool selected = session.SettingsSelection == row;
+            bool hover = AcceptMouse && rect.Contains(Event.current.mousePosition);
+            Box(rect, selected ? new Color(.1f, .14f, .2f, .98f) : hover ? new Color(.08f, .1f, .15f, .97f) : new Color(.05f, .07f, .1f, .95f));
+            Box(new Rect(rect.x, rect.y, 5, rect.height), selected ? SettingsAccent : new Color(.3f, .32f, .36f));
+            if (selected)
+            {
+                Box(new Rect(rect.x, rect.y, rect.width, 2), SettingsAccent);
+                Box(new Rect(rect.x, rect.yMax - 2, rect.width, 2), SettingsAccent);
+            }
+            Text(new Rect(rect.x + 18, rect.y + 9, rect.width - 24, 26), title, 18, Color.white, TextAnchor.UpperLeft, true);
+            Text(new Rect(rect.x + 18, rect.y + 36, rect.width - 24, 20), detail, 13, new Color(.72f, .78f, .84f));
+            if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse) session.ActivateSetting(row);
         }
 
         void DrawTrainingDeath()

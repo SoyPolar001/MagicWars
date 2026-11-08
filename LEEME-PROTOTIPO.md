@@ -1,13 +1,16 @@
 # Magic Wars — Patio de las brasas
 
-Abre el proyecto en Unity y pulsa **Play** en `MagicArena` (o en `SampleScene`). La arena se construye al iniciar y aparece el **menú de modos**:
+**Jugar sin Unity:** abre `Builds\Windows\MagicWars.exe` (ruta completa: `C:\Users\Manuel_Rosado\MagicWars\Builds\Windows\MagicWars.exe`). Se abre en una ventana de 1280×720 que puedes cambiar de tamaño.
+
+**En Unity:** abre el proyecto y pulsa **Play** en `MagicArena` (o en `SampleScene`). La arena se construye al iniciar y aparece el **menú de modos**:
 
 - **1 · Arena de entrenamiento**: muñecos y centinelas para practicar.
 - **2 · Duelo de práctica**: uno contra uno ante un mago de fuego controlado por la computadora.
 - **3 · Duelo local**: dos personas, teclado y ratón contra un mando o dos mandos.
-- **4 · Salir** (solo en el ejecutable).
+- **4 · Ajustes**: volumen general, temblor de cámara y dificultad del rival.
+- **5 · Salir** (solo en el ejecutable).
 
-Puedes elegir con el ratón o con las teclas 1, 2, 3 y 4. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
+Puedes elegir con el ratón, con las teclas 1 a 5 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
 
 ## Elegir elemento: fuego o hielo
 
@@ -34,11 +37,47 @@ En el **duelo local** cada jugador elige en la sala **con su propio dispositivo*
 | Hechizo secundario (sello o muro) | Clic derecho o Q | LT / L2 (la inclinación del stick derecho marca la distancia) |
 | Esquivar | Espacio + dirección; sin dirección avanza hacia el apuntado | A / Cruz |
 | Pausar | Esc (muestra los controles) | Start / Options |
+| Ajustes (en pausa) | O o el botón «Ajustes» | Y / Triángulo |
 | Reiniciar | R (en el duelo: repetir la ronda; al terminar: revancha) | — |
 | Revancha | Enter, R o el botón «Revancha» | A / Cruz |
 | Cambiar de modo | M (en pausa, al terminar una ronda o tras caer) | Select / View / Share en pausa |
 
 Las pulsaciones de esquiva, disparo y hechizo se recuerdan 0,15 s: si pulsas un poco antes de que termine la recarga, la acción sale igual.
+
+## Ajustes
+
+Se abren desde el **menú de modos** (**4 · Ajustes**) o desde la **pausa** (**O**, el botón «Ajustes» o **Y / Triángulo** en el mando). Abrirlos durante una partida no quita la pausa; al cerrarlos vuelves a la pausa.
+
+| Ajuste | Valores | Original |
+|---|---|---|
+| **Volumen general** | 0 % (silencio) a 100 %, en pasos del 10 %. Baja toda la mezcla a la vez. | 100 % |
+| **Temblor de cámara** | 0 % (la cámara no se mueve nunca) a 100 %, en pasos del 10 % | 100 % |
+| **Dificultad del rival** | Fácil · Normal · Difícil (solo el duelo de práctica) | Normal |
+
+| Teclado | Mando | Ratón |
+|---|---|---|
+| ↑ / ↓ (o W / S): elegir fila | Cruceta o stick ▲ ▼ | Clic en la fila |
+| ← / → (o A / D): cambiar | Cruceta o stick ◄ ► | Clic en ◄ ►, en la barra o en la dificultad |
+| Enter: restaurar / volver | A / Cruz | Clic en el botón |
+| Esc o Retroceso: volver | B / Círculo o Start | «Volver» |
+
+- Al cambiar el volumen suena un aviso corto (también en pausa) para oír el nivel elegido; al cambiar el temblor la cámara da una sacudida de muestra.
+- **Restaurar valores originales** vuelve a 100 %, 100 % y Normal.
+- **Se guardan al momento** y se conservan al cerrar y volver a abrir el juego. En Windows se guardan en el registro de tu usuario (`HKEY_CURRENT_USER\Software\DefaultCompany\Magic Wars`, claves `MagicWars.Volumen`, `MagicWars.TemblorCamara` y `MagicWars.DificultadRival`). El editor de Unity guarda los suyos aparte. Las pruebas automáticas usan claves propias y no tocan las tuyas.
+
+**Dificultad del rival.** Solo cambia **cómo decide** la IA. Vida, daño, recargas, esquiva y velocidad máxima son las mismas reglas para los dos magos en cualquier dificultad. Normal usa los valores de **Ajustes del rival** sin cambios; Fácil y Difícil los multiplican:
+
+| Valor | Fácil | Normal | Difícil |
+|---|---|---|---|
+| Ataca cada (media) | 1,92 s | 1,2 s | 0,84 s |
+| Aviso antes de disparar | 0,6 s | 0,4 s | 0,3 s |
+| Error de puntería | 16° | 8° | 4° |
+| Tiempo de reacción | 0,4 s | 0,25 s | 0,15 s |
+| Probabilidad de esquivar | 0,14 | 0,35 | 0,63 |
+| Probabilidad de sello | 0,18 | 0,35 | 0,53 |
+| Velocidad (fracción de la tuya) | 0,72 | 0,85 | 0,95 |
+
+Los multiplicadores se editan en **Magic Wars → Ajustes del rival** (apartados *Facil* y *Dificil*). Cambiar la dificultad en la pausa afecta ya a la ronda en curso.
 
 ## Reglas comunes de los magos
 
@@ -106,9 +145,9 @@ Cuando el fuego lo alcanza, el muro suelta **vapor y gotas**, muestra «-70 ¡SE
 - A veces esquiva los proyectiles que ve venir (bolas de fuego o esquirlas) y, de vez en cuando, lanza el sello donde te vio.
 - El muro de hielo no le impide verte: si te escondes detrás, dispara contra el muro y lo derrite.
 
-**Ajustar al rival:** **Magic Wars → Ajustes del rival** (`Assets/MagicWars/Resources/DuelAISettings.asset`), o selecciona «Rival de fuego (IA)» durante el juego (componente *Duel AI*). Los cambios se aplican al momento y se guardan.
+**Ajustar al rival:** **Magic Wars → Ajustes del rival** (`Assets/MagicWars/Resources/DuelAISettings.asset`), o selecciona «Rival de fuego (IA)» durante el juego (componente *Duel AI*, que también muestra la dificultad elegida y los valores con los que decide). Los cambios se aplican al momento y se guardan. La tabla es el nivel **Normal**; Fácil y Difícil se calculan a partir de ella (ver «Ajustes»).
 
-| Ajuste | Qué hace | Por defecto |
+| Ajuste | Qué hace | Por defecto (Normal) |
 |---|---|---|
 | Velocidad | Fracción de la velocidad máxima común (nunca la supera) | 0,85 |
 | Distancia preferida | Metros a los que intenta mantenerse | 6 |
@@ -147,20 +186,23 @@ En `Assets/MagicWars/Scripts`:
 - `PlayerWizardInput.cs` y `LocalPlayers.cs`: control humano (teclado, ratón y mandos asignados).
 - `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes.
 - `DuelMatch.cs`: rondas (cuenta atrás, combate, resultado, revancha; limpia proyectiles, sellos y muros).
-- `ArenaWorld.cs`: construcción de la arena y de cada mago según su elemento. `ArenaSession.cs`: menú, elección de elemento, sala local, pausa y reinicio. `ArenaHud.cs`: interfaz.
+- `ArenaWorld.cs`: construcción de la arena y de cada mago según su elemento. `ArenaSession.cs`: menú, elección de elemento, sala local, ajustes, pausa y reinicio. `ArenaHud.cs`: interfaz.
+- `GameSettings.cs`: ajustes del jugador (volumen, temblor, dificultad), su guardado y «Restaurar».
 - `PracticeTarget.cs`, `ArenaCamera.cs`, `Fx.cs`, `ArenaAudio.cs`, `ArenaAssets.cs`: muñecos, cámara, efectos, sonidos provisionales y materiales guardados.
-- `Testing/AutoPilot.cs` y `Testing/LocalAutoPilot.cs`: pruebas automáticas que juegan solas (solo se activan al pedirlas).
+- `Testing/AutoPilot.cs`, `Testing/LocalAutoPilot.cs` y `Testing/SettingsAutoPilot.cs`: pruebas automáticas que juegan solas (solo se activan al pedirlas).
+- `Herramientas/probar-ajustes-exe.ps1` (fuera de `Assets`): prueba de guardado de los ajustes en el ejecutable.
 
 ## Exportar el juego
 
-**Magic Wars → Exportar ejecutable de Windows** genera `Builds/Windows/MagicWars.exe`. Antes guarda los materiales como archivos (**Magic Wars → Generar recursos del prototipo**), porque sin ellos el ejecutable podría quedarse sin shaders. La exportación configura una ventana redimensionable de 1280×720 en *Player Settings*.
+**Magic Wars → Exportar ejecutable de Windows** genera `Builds/Windows/MagicWars.exe` (necesita la carpeta `MagicWars_Data` y los demás archivos que la acompañan: copia la carpeta `Builds/Windows` entera si lo mueves). Antes guarda los materiales como archivos (**Magic Wars → Generar recursos del prototipo**), porque sin ellos el ejecutable podría quedarse sin shaders. La exportación configura una ventana redimensionable de 1280×720 en *Player Settings*.
 
 ## Comprobaciones automáticas
 
-- **Magic Wars → Validar y preparar prototipo**: genera los recursos, recrea la escena y comprueba casi 100 reglas: daño, coberturas, esquiva y sellos de ambos bandos, recargas iguales, combate desactivado, reinicios sin duplicados y, del hielo, daño y ralentización (sin acumularse y con recuperación), colocación del muro (columnas, braseros, muñecos, personajes, fuera de la arena, otros muros), bloqueo de movimiento, proyectiles y sello, derretido por fuego frente a hielo, duración, muro bloqueado si alguien entra en el aviso y combinaciones de elementos en el duelo local. Guarda capturas del encuadre en `PrototypeChecks`.
-- **Magic Wars → Prueba automática en Play**: juega sola en el editor con teclado y ratón simulados (entrenamiento y duelo con fuego, duelo y entrenamiento con hielo, pausa, menú, victoria, derrota, revanchas). Informe en `PrototypeChecks/editor/informe.txt`.
-- **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento y elección con mando en el modo de una persona. Informe en `PrototypeChecks/local/informe.txt`.
+- **Magic Wars → Validar y preparar prototipo**: genera los recursos, recrea la escena y comprueba 104 reglas: daño, coberturas, esquiva y sellos de ambos bandos, recargas iguales, combate desactivado, reinicios sin duplicados y, del hielo, daño y ralentización (sin acumularse y con recuperación), colocación del muro (columnas, braseros, muñecos, personajes, fuera de la arena, otros muros), bloqueo de movimiento, proyectiles y sello, derretido por fuego frente a hielo, duración, muro bloqueado si alguien entra en el aviso, combinaciones de elementos en el duelo local y, de los ajustes, límites, guardado, «Restaurar», valores de cada dificultad y mismo daño y recargas para los dos magos en Fácil y Difícil. Guarda capturas del encuadre en `PrototypeChecks`.
+- **Magic Wars → Prueba automática en Play**: juega sola en el editor con teclado y ratón simulados (entrenamiento y duelo con fuego, duelo y entrenamiento con hielo, pausa, menú, victoria, derrota, revanchas; ajustes desde el menú y la pausa, temblor al 0 % y al 50 %, y cómo juega el rival en Fácil y en Difícil). Informe en `PrototypeChecks/editor/informe.txt`.
+- **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento, elección con mando en el modo de una persona y ajustes solo con mando (menú y pausa). Informe en `PrototypeChecks/local/informe.txt`.
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local. No toques el ratón ni el teclado mientras se ejecuta.
+- **Ajustes guardados en el ejecutable**: en PowerShell, desde la carpeta del proyecto, `.\Herramientas\probar-ajustes-exe.ps1`. Abre el juego tres veces: cambia los ajustes (teclado, mando virtual y un clic de ratón real enviado a la ventana) y sale por el menú; al reabrir comprueba que siguen igual y que se aplican (volumen, rival en Difícil, cámara quieta) y restaura con un clic; al abrir por tercera vez comprueba los originales y borra su perfil de prueba. Informes y capturas en `PrototypeChecks/ejecutable/ajustes/`; `registro.txt` muestra lo que quedó en el registro de Windows tras cada arranque.
 
 Desde la línea de comandos (con el proyecto cerrado en el editor):
 
@@ -171,6 +213,27 @@ Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.LocalPl
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
-En el editor en modo batch, el paquete URP de Unity escribe a veces «Host type is not matching any asset type … TraceRenderingLayerMask.urtshader». No viene del juego (ya ocurría antes de esta etapa); la prueba en Play lo anota como aviso del editor y no lo cuenta como fallo.
+**Ruta del proyecto corta.** Si la carpeta del proyecto tiene una ruta muy larga, Unity no puede importar un archivo de su paquete de gráficos y escribe: «Host type is not matching any asset type at Path Packages/com.unity.render-pipelines.core/Editor/Lighting/ProbeVolume/RenderingLayerMask/TraceRenderingLayerMask.urtshader.». La causa es el límite de 260 caracteres de Windows: la ruta completa de ese archivo dentro de `Library\PackageCache` mide unos 147 caracteres más la ruta del proyecto. En `C:\Users\Manuel_Rosado\MagicWars` mide unos 180 y no pasa nada. Ese archivo solo sirve para calcular iluminación en el editor (sondas de luz) y no entra en el ejecutable: no cambia la imagen del juego. Si alguna vez aparece, mueve el proyecto a una carpeta más corta. La prueba en Play lo cuenta como error y añade esta pista.
 
-La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal. Esta versión incluye entrenamiento, duelo contra la computadora y duelo local con magos de fuego y de hielo, con formas, materiales y sonidos provisionales. La clase de agua, los charcos con efecto, nuevos mapas y la conexión por internet quedan para etapas siguientes.
+## Recuperar una versión (Git)
+
+El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `.meta`, `Packages`, `ProjectSettings`, esta guía y `Herramientas`. No guarda lo que Unity o las pruebas regeneran: `Library`, `Temp`, `Logs`, `UserSettings`, `Builds`, `PrototypeChecks` ni `Copias de seguridad`.
+
+| Etiqueta | Qué contiene |
+|---|---|
+| `etapa3-fuego-hielo` | Fuego y hielo listos, antes de los ajustes |
+| `etapa3b-ajustes` | Esta versión: fuego, hielo y ajustes |
+
+Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
+
+## Prueba personal de cinco minutos
+
+Abre `MagicWars.exe`. En **4 · Ajustes** deja el volumen al 100 % y la dificultad en Normal (el temblor, como prefieras). Usa auriculares o altavoces a un volumen cómodo.
+
+1. **¿Oyes a tiempo el aviso de un ataque? (2 min)** **2 · Duelo de práctica**, elige fuego. Durante un minuto **mira solo a tu mago, no al rival**, y esquiva (Espacio o A) en cuanto oigas la carga. Cuenta las bolas que te alcanzan. Luego **Esc → O → Dificultad: Difícil** (el aviso baja de 0,4 a 0,3 s), vuelve y repite otro minuto. Anota si la carga se distingue entre los demás sonidos y si te da tiempo a esquivar al oírla en cada dificultad.
+2. **¿Apuntas el muro cómodamente con mando? (1,5 min)** Con el mando: cruceta hasta **1 · Arena de entrenamiento**, **A**, cruceta ► (hielo), **A**. Coloca seis muros con **LT**: dos lejos (stick derecho a fondo), dos cerca (stick derecho a medias) y dos pegados a una columna (la silueta debe ponerse roja: «No cabe»). La recarga es de 7 s. Anota si el muro sale donde querías a la primera, si la silueta azul o roja se lee bien y si la distancia con el stick a medias es cómoda.
+3. **¿La ralentización te deja margen para responder? (1,5 min)** **3 · Duelo local**: tú J1 con teclado y ratón y fuego; otra persona J2 con mando y hielo, disparando esquirlas con **RT**. Si estás solo, deja el mando de J2 en la mesa: al empezar la ronda apunta hacia ti; pulsa **RT** con una mano y reacciona con el teclado sin moverte antes. Cuando veas «LENTO», intenta salir de la línea de tiro, esquivar (la esquiva no se frena) o devolver el golpe. Anota si te da tiempo a reaccionar, si 1,5 s se hace largo o corto y si el 40 % se nota demasiado o poco.
+
+Los valores de los hechizos no cambian hasta tener estas impresiones.
+
+La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local con magos de fuego y de hielo y ajustes guardados, con formas, materiales y sonidos provisionales. La clase de agua, los charcos con efecto, nuevos mapas y la conexión por internet quedan para etapas siguientes.
