@@ -298,7 +298,196 @@ namespace MagicWars.Testing
             GameSettings.UseProfile(null);
             LocalPlayers.SoloUsesPad = false;
             LocalPlayers.SoloPad = null;
+
+            for (var step = WaterCombo(); step.MoveNext();) yield return step.Current;
+            for (var step = WaterPadPreview(); step.MoveNext();) yield return step.Current;
             ArenaWorld.Session.OpenMenu();
+        }
+
+        // ---------- Agua ----------
+
+        static Vector3 Ground(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        void PointMouse(Vector3 world, bool click)
+        {
+            var state = new MouseState { position = Camera.main.WorldToScreenPoint(world) };
+            mouseState = click ? state.WithButton(MouseButton.Left) : state;
+        }
+
+        /// <summary>Lleva a un mago con el stick izquierdo de su mando hasta un punto (entrada real del mando virtual).</summary>
+        IEnumerator DriveTo(Wizard wizard, Vector3 goal, float timeout)
+        {
+            float start = Time.realtimeSinceStartup, end = start + timeout;
+            while (Time.realtimeSinceStartup < end)
+            {
+                Vector3 d = Ground(goal - wizard.transform.position);
+                if (d.magnitude < .15f) break;
+                padState = new GamepadState { leftStick = new Vector2(d.x, d.z).normalized * Mathf.Clamp01(d.magnitude * 1.5f + .25f) };
+                yield return null;
+            }
+            padState = default;
+            lines.Add($"  {wizard.name} llega a ({goal.x:0.0}, {goal.z:0.0}) en {Time.realtimeSinceStartup - start:0.00} s (queda a {(Ground(goal - wizard.transform.position)).magnitude:0.00} m)");
+            yield return new WaitForSecondsRealtime(.2f);
+        }
+
+        /// <summary>
+        /// Prueba principal del agua: ronda local agua (J1, teclado y ratón) contra hielo (J2, mando).
+        /// 1) J1 pone un charco entre las dos columnas delanteras; 2) J2 lo congela con una esquirla;
+        /// 3) J2 se acerca rodeándolo y J1 lo empuja hacia el hielo, donde resbala; al salir recupera el control.
+        /// </summary>
+        IEnumerator WaterCombo()
+        {
+            var session = ArenaWorld.Session;
+            LocalPlayers.Reset();
+            session.OpenLocalLobby();
+            yield return PadTap(GamepadButton.South); // J2 se une con su mando
+            ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
+            yield return KeyTap(Key.D);
+            yield return KeyTap(Key.D);
+            yield return PadTap(GamepadButton.DpadRight);
+            Check(ArenaWorld.ChosenElements[0] == Element.Water && ArenaWorld.ChosenElements[1] == Element.Ice, "Sala local: J1 elige agua (D dos veces) y J2 hielo (cruceta)");
+            Screenshot("09-sala-agua-hielo");
+            yield return KeyTap(Key.Enter);
+            var p1 = ArenaWorld.Player;
+            var p2 = ArenaWorld.Rival;
+            Check(p1.Kit is WaterSpells && p2.Kit is IceSpells && p1.Look.Marker == WizardLook.FirstMarker && p2.Look.Marker == WizardLook.SecondMarker,
+                "Agua contra hielo con marcadores naranja (J1) y violeta (J2)");
+            yield return new WaitForSecondsRealtime(3.2f);
+            session = ArenaWorld.Session;
+            Check(session.Duel.State == RoundState.Fight, "La ronda de agua contra hielo empieza");
+
+            // J2 se acerca a J1 por el centro.
+            yield return DriveTo(p2, new Vector3(0, 0, -4.4f), 4);
+            Check((Ground(p2.transform.position) - new Vector3(0, 0, -4.4f)).magnitude < .4f, "J2 se acerca a J1 con el stick izquierdo");
+
+            // 1) J1 apunta al hueco entre las dos columnas delanteras (detrás de J2): ve dónde caerá y cuánto cubrirá; Q lo lanza.
+            Vector3 gap = new Vector3(0, 0, -1);
+            PointMouse(gap, false);
+            yield return new WaitForSecondsRealtime(.25f);
+            var kit = (WaterSpells)p1.Kit;
+            Check(kit.PreviewVisible && (kit.PreviewCenter - gap).magnitude < .2f && Mathf.Abs(kit.PreviewRadius - ElementSettings.Water.RadioCharco) < .01f,
+                "Ratón: la vista previa muestra dónde caerá el charco y su radio antes de lanzarlo");
+            Screenshot("10-combo-1-vista-previa");
+            yield return KeyTap(Key.Q);
+            Check(WaterPuddle.Active.Count == 1 && (WaterPuddle.Active[0].Center - gap).magnitude < .2f && p1.SecondaryWait > 0, "Paso 1: J1 coloca el charco entre las dos columnas");
+            var puddle = WaterPuddle.Active[0];
+            yield return new WaitForSecondsRealtime(.3f);
+            Screenshot("11-combo-1-charco");
+
+            // 2) J2 dispara una esquirla hacia el charco que tiene detrás: se congela.
+            padState = new GamepadState { rightStick = Vector2.up, rightTrigger = 1 };
+            yield return new WaitForSecondsRealtime(.1f);
+            padState = default;
+            yield return new WaitForSecondsRealtime(.6f);
+            Check(puddle.Frozen && puddle.Freezes == 1 && p2.PrimaryCasts > 0, "Paso 2: la esquirla de J2 congela el charco de J1");
+            Screenshot("12-combo-2-congelado");
+
+            padState = new GamepadState { rightStick = Vector2.down };
+            yield return new WaitForSecondsRealtime(.1f);
+            padState = default; // J2 vuelve a mirar a J1 y se queda quieto
+            yield return new WaitForSecondsRealtime(.2f);
+            Check(!p2.OnIce && (Ground(p2.transform.position) - new Vector3(0, 0, -4.4f)).magnitude < .5f, "J2 sigue delante de J1, fuera del hielo");
+
+            // 3) J1 empuja a J2 hacia el hielo que acaba de crearse.
+            Vector3 before = Ground(p2.transform.position);
+            int pushes = p2.PushesReceived;
+            bool reachedIce = false;
+            PointMouse(p2.transform.position + Vector3.up * ArenaWorld.ShotHeight, true);
+            yield return new WaitForSecondsRealtime(.06f);
+            PointMouse(p2.transform.position + Vector3.up * ArenaWorld.ShotHeight, false);
+            for (float end = Time.realtimeSinceStartup + 1.2f; Time.realtimeSinceStartup < end;)
+            {
+                reachedIce |= p2.OnIce;
+                yield return null;
+            }
+            float slid = (Ground(p2.transform.position) - before).z;
+            Check(p2.PushesReceived == pushes + 1 && reachedIce && p2.OnIce && slid > ElementSettings.Water.Empuje + .3f,
+                $"Paso 3: el pulso de J1 empuja a J2 sobre el hielo y resbala más ({slid:0.00} m; en piedra serían {ElementSettings.Water.Empuje:0.0} m) " +
+                $"[empujones +{p2.PushesReceived - pushes}, pisó hielo {reachedIce}, en hielo {p2.OnIce}, desde z {before.z:0.00} hasta {p2.transform.position.z:0.00}, charco {(puddle ? puddle.State.ToString() + " " + puddle.Remaining.ToString("0.0") + " s" : "ninguno")}, choques {p2.PushesStopped}]");
+            Screenshot("13-combo-3-empujado-al-hielo");
+
+            // Sobre el hielo J2 arranca muy despacio; al salir recupera el control habitual.
+            Vector3 onIce = Ground(p2.transform.position);
+            padState = new GamepadState { leftStick = Vector2.right };
+            float simulated = 0;
+            int frames = 0;
+            for (float end = Time.realtimeSinceStartup + .3f; Time.realtimeSinceStartup < end;)
+            {
+                yield return null;
+                simulated += Time.deltaTime;
+                frames++;
+            }
+            float iceMove = (Ground(p2.transform.position) - onIce).magnitude;
+            lines.Add($"  Sobre el hielo: {frames} fotogramas, {simulated:0.00} s de juego, velocidad {p2.Velocity.magnitude:0.00} m/s, agarre {p2.Grip:0.00}, retroceso {p2.Knockback.magnitude:0.00}, en hielo {p2.OnIce}");
+            bool leftIce = false;
+            for (float end = Time.realtimeSinceStartup + 2f; Time.realtimeSinceStartup < end && !leftIce;)
+            {
+                leftIce = !p2.OnIce;
+                yield return null;
+            }
+            yield return new WaitForSecondsRealtime(.25f);
+            float speedAfter = p2.Velocity.magnitude;
+            padState = default;
+            Check(iceMove < .9f && leftIce && !p2.OnIce && p2.Grip == 1 && speedAfter > Wizard.MoveSpeed * .95f,
+                $"J2 arranca despacio sobre el hielo ({iceMove:0.00} m en 0,3 s) y al salir vuelve a su velocidad normal ({speedAfter:0.0} m/s)");
+
+            // El terreno es de todos: J1 también resbala en su propio charco congelado.
+            bool p1OnIce = false;
+            keyState = new KeyboardState(Key.W);
+            for (float end = Time.realtimeSinceStartup + 1.6f; Time.realtimeSinceStartup < end && !p1OnIce;)
+            {
+                p1OnIce = p1.OnIce;
+                yield return null;
+            }
+            keyState = default;
+            Check(p1OnIce, "J1 también resbala en el charco que creó (el terreno no tiene dueño)");
+            yield return new WaitForSecondsRealtime(.3f);
+
+            // Reinicio de ronda: no queda terreno ni nadie resbalando.
+            session.RestartCurrent();
+            yield return new WaitForSecondsRealtime(.2f);
+            Check(WaterPuddle.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<WaterPuddle>().Length == 0 && !p1.OnIce && !p2.OnIce && p1.Grip == 1 && p2.Grip == 1,
+                "Reiniciar la ronda limpia el charco y el hielo");
+            // Revancha tras una victoria: tampoco queda nada.
+            yield return new WaitForSecondsRealtime(3.2f);
+            p1.SetTarget(new Vector3(0, 0, -3));
+            p1.TrySecondary();
+            p2.TakeDamage(10000, Vector3.forward, Teams.Player);
+            yield return new WaitForSecondsRealtime(1f);
+            yield return PadTap(GamepadButton.South);
+            Check(session.Duel.State == RoundState.Countdown && WaterPuddle.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<WaterPuddle>().Length == 0,
+                "La revancha empieza sin charcos");
+        }
+
+        /// <summary>Vista previa del charco con mando: el stick derecho a medias lo acerca; LT lo coloca donde se ve.</summary>
+        IEnumerator WaterPadPreview()
+        {
+            LocalPlayers.Reset();
+            LocalPlayers.SoloPad = pad;
+            LocalPlayers.SoloUsesPad = true;
+            ArenaWorld.ChosenElements[0] = Element.Water;
+            ArenaWorld.Session.ChooseMode(ArenaMode.Training);
+            yield return new WaitForSecondsRealtime(.4f);
+            var wizard = ArenaWorld.Player;
+            var kit = (WaterSpells)wizard.Kit;
+            padState = new GamepadState { rightStick = new Vector2(0, 1) };
+            yield return new WaitForSecondsRealtime(.15f);
+            float far = (kit.PreviewCenter - Ground(wizard.transform.position)).magnitude;
+            padState = new GamepadState { rightStick = new Vector2(0, .55f) };
+            yield return new WaitForSecondsRealtime(.15f);
+            float near = (kit.PreviewCenter - Ground(wizard.transform.position)).magnitude;
+            Vector3 shown = kit.PreviewCenter;
+            Screenshot("14-agua-vista-previa-mando");
+            Check(kit.PreviewVisible && Mathf.Abs(far - ElementSettings.Water.AlcanceCharco) < .2f && near < far - 1.5f && Mathf.Abs(kit.PreviewRadius - ElementSettings.Water.RadioCharco) < .01f,
+                $"Mando: la vista previa sigue al stick derecho (a fondo {far:0.0} m, a medias {near:0.0} m) con el radio del charco");
+            padState = new GamepadState { rightStick = new Vector2(0, .55f), leftTrigger = 1 };
+            yield return new WaitForSecondsRealtime(.1f);
+            padState = default;
+            yield return new WaitForSecondsRealtime(.1f);
+            Check(WaterPuddle.Active.Count == 1 && (WaterPuddle.Active[0].Center - shown).magnitude < .3f, "LT coloca el charco justo donde mostraba la vista previa");
+            LocalPlayers.SoloUsesPad = false;
+            LocalPlayers.SoloPad = null;
+            ArenaWorld.ChosenElements[0] = Element.Fire;
         }
 
         IEnumerator PadTap(GamepadButton button)

@@ -22,6 +22,15 @@ MonoBehaviour:
   Red: {fileID: 2100000, guid: dbd47a1e7fd2af644b3bd6778cf93ca1, type: 2}
   RivalRobe: {fileID: 2100000, guid: de55cc7b5bf91e34690b7f9a5d4c6b74, type: 2}
   RivalFire: {fileID: 2100000, guid: 0944ddc8b3e3ef448bd50074dc1070b5, type: 2}
+  IceRobe: {fileID: 2100000, guid: dfd1e544891500b4dbf90e55452ca585, type: 2}
+  IceCrystal: {fileID: 2100000, guid: 1f2e6bf2a2348f340a992ccbf9ce99ee, type: 2}
+  IceRobe2: {fileID: 2100000, guid: fe3709e7c49bcdb469b68078d8e215cf, type: 2}
+  IceCrystal2: {fileID: 2100000, guid: 8336e8698895e9b4ea292309b9f07cbc, type: 2}
+  WallIce: {fileID: 2100000, guid: 1c65c1acb5d27004c9335a2ea433903a, type: 2}
+  WaterRobe: {fileID: 2100000, guid: 8a414fc669affac4c9b22bbe8021298e, type: 2}
+  WaterOrb: {fileID: 2100000, guid: 5519a1ee0e2883141b2c378187b21d8a, type: 2}
+  WaterRobe2: {fileID: 2100000, guid: 13abef2f74491fe41ada1dee1506516b, type: 2}
+  WaterOrb2: {fileID: 2100000, guid: 2f3de674ebd494f47973b2c71753ea25, type: 2}
   FxSolid: {fileID: 2100000, guid: 7e9838bb11ae774478ae3ae32e25623d, type: 2}
   FxSoft: {fileID: 2100000, guid: 3cf8e474ec66ba34eada76b61a948c50, type: 2}
   SoftGlow: {fileID: 2800000, guid: 0fdef3e194edd2b4a974e61c23a4a9e8, type: 2}

@@ -42,6 +42,7 @@ namespace MagicWars.Editor
                 ValidateIce();
                 ValidateSelections();
                 ValidateSettings();
+                ValidateWater();
                 ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
                 ArenaWorld.Restart(ArenaMode.Training);
                 foreach (var (width, height) in new[] { (1280, 720), (1920, 1080), (1024, 768), (2560, 1080), (720, 1280) })
@@ -434,6 +435,254 @@ namespace MagicWars.Editor
             ArenaWorld.Restart(ArenaMode.Duel);
             Require(ArenaWorld.Player.Element == Element.Ice && ArenaWorld.Rival.Element == Element.Fire && ArenaWorld.Rival.Look == WizardLook.Rival, "The computer rival stays a fire wizard whatever the player picks");
             Capture(1280, 720, "PrototypeChecks/arena-hielo-vs-fuego-1280x720.png");
+        }
+
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>Deja que el mago se mueva solo con lo que le quede de impulso (sin órdenes).</summary>
+        static Vector3 Settle(Wizard wizard, float seconds)
+        {
+            Vector3 start = Flat(wizard.transform.position);
+            for (float t = 0; t < seconds; t += .02f)
+            {
+                wizard.Apply(new WizardCommand(), .02f);
+                Physics.SyncTransforms();
+            }
+            return Flat(wizard.transform.position) - start;
+        }
+
+        static void Put(Wizard wizard, Vector3 position, Vector3 facing)
+        {
+            wizard.ResetForRound(position, facing);
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>Lanza un proyectil sin dueño desde <paramref name="from"/> y lo hace avanzar.</summary>
+        static MagicProjectile Fly(ProjectileKind kind, Vector3 from, Vector3 direction, int team, float seconds)
+        {
+            var shot = MagicProjectile.Launch(kind, from + Vector3.up * ArenaWorld.ShotHeight, direction, team, null, 0, null);
+            for (float t = 0; t < seconds && shot && !shot.Spent; t += .02f) shot.Simulate(.02f);
+            return shot;
+        }
+
+        /// <summary>Mago de agua: pulso, empuje contra obstáculos, charco, hielo, deshielo, sello apagado y limpieza.</summary>
+        static void ValidateWater()
+        {
+            var water = ElementSettings.Water;
+            Require(JsonUtility.ToJson(ElementSettings.Fire) == JsonUtility.ToJson(new FireValues()) &&
+                    JsonUtility.ToJson(ElementSettings.Ice) == JsonUtility.ToJson(new IceValues()),
+                "Fire and ice keep their current values");
+            Require(ArenaSession.Selectable.Length == 3 && ArenaSession.Selectable[2] == Element.Water &&
+                    ArenaSession.Step(Element.Fire, 1) == Element.Ice && ArenaSession.Step(Element.Ice, 1) == Element.Water && ArenaSession.Step(Element.Water, 1) == Element.Water,
+                "Water is the third selectable element (right arrow: fire → ice → water)");
+
+            ArenaWorld.ChosenElements[0] = Element.Water;
+            ArenaWorld.Restart(ArenaMode.Training);
+            var trainee = ArenaWorld.Player;
+            Require(trainee.Element == Element.Water && trainee.Kit is WaterSpells && trainee.Look == WizardLook.WaterPlayer &&
+                    trainee.Look.RobeMaterial == ArenaWorld.WaterRobe && UnityEngine.Object.FindObjectsByType<PracticeTarget>().Length == 5,
+                "Training works with the water wizard (own robe and staff orb)");
+            Require(trainee.PrimaryCooldown == water.RecargaPulso && trainee.SecondaryCooldown == water.RecargaCharco && trainee.SecondaryRange == water.AlcanceCharco,
+                "Water cooldowns and range come from the settings");
+
+            ArenaWorld.ChosenElements[0] = Element.Water;
+            ArenaWorld.Restart(ArenaMode.Duel);
+            var player = ArenaWorld.Player;
+            var rival = ArenaWorld.Rival;
+            Require(player.Element == Element.Water && rival.Element == Element.Fire && rival.Brain is DuelAI, "Duel: water player against the fire AI");
+
+            // Pulso en campo abierto: poco daño y empuje en la dirección del impacto.
+            Place(player, new Vector3(0, 0, -6.5f), rival, new Vector3(0, 0, -2.5f));
+            Shoot(player, rival, .6f, ProjectileKind.WaterPulse);
+            int pulseDamage = Wizard.MaxHealth - rival.Health;
+            Vector3 moved = Settle(rival, 1f);
+            Require(pulseDamage == water.DanoPulso && pulseDamage < ElementSettings.Fire.DanoBola && pulseDamage < ElementSettings.Ice.DanoEsquirla,
+                $"Water pulse deals little damage ({pulseDamage})");
+            Require(Mathf.Abs(moved.z - water.Empuje) < .35f && Mathf.Abs(moved.x) < .1f && rival.PushesReceived == 1 && rival.PushesStopped == 0,
+                $"Pulse pushes the rival {moved.z:0.00} m along the shot (setting {water.Empuje:0.0} m)");
+            // También empuja al jugador desde el otro bando (mismas reglas).
+            Place(player, new Vector3(0, 0, -4.5f), rival, new Vector3(0, 0, -.5f));
+            var shotBack = MagicProjectile.Launch(ProjectileKind.WaterPulse, rival.transform.position + Vector3.up * ArenaWorld.ShotHeight, Vector3.back, rival.Team, rival.Motor, Wizard.MuzzleDistance, WizardLook.WaterRival);
+            for (int i = 0; i < 40 && shotBack && !shotBack.Spent; i++) shotBack.Simulate(.02f);
+            Vector3 back = Settle(player, 1f);
+            Require(back.z < -water.Empuje + .5f && player.Health == Wizard.MaxHealth - water.DanoPulso, "The push works the same on either team");
+
+            // Contra una columna: se detiene al chocar, sin atravesarla ni deslizarse.
+            Place(player, new Vector3(4, 0, -7), rival, new Vector3(4, 0, -3.2f));
+            Shoot(player, rival, .6f, ProjectileKind.WaterPulse);
+            Vector3 column = Settle(rival, 1f);
+            float columnFront = -1 - .9f; // base de la columna (1,8 m de lado)
+            Require(rival.PushesStopped == 1 && rival.transform.position.z < columnFront - Wizard.BodyRadius + .05f && column.z > .3f && Mathf.Abs(column.x) < .15f && rival.Knockback == Vector3.zero,
+                $"Push stops against a column (moved {column.z:0.00} m, stays at z {rival.transform.position.z:0.00})");
+
+            // Contra un muro de hielo.
+            Place(player, new Vector3(0, 0, -7.5f), rival, new Vector3(0, 0, -5));
+            var wall = StandingWall(player, new Vector3(0, 0, -3.1f));
+            Require(wall.Alive, "Ice wall stands for the push test");
+            float wallFront = wall.transform.position.z - wall.Size.z * .5f;
+            int stops = rival.PushesStopped;
+            Shoot(player, rival, .4f, ProjectileKind.WaterPulse);
+            Vector3 atWall = Settle(rival, 1f);
+            Require(rival.PushesStopped == stops + 1 && rival.transform.position.z < wallFront - Wizard.BodyRadius + .05f && atWall.z > .3f,
+                $"Push stops against an ice wall (moved {atWall.z:0.00} m, wall face at z {wallFront:0.00})");
+            DuelMatch.ClearCombat(false);
+
+            // Contra el borde de la arena.
+            Place(player, new Vector3(6.5f, 0, 1.5f), rival, new Vector3(9.4f, 0, 1.5f));
+            stops = rival.PushesStopped;
+            Shoot(player, rival, .5f, ProjectileKind.WaterPulse);
+            Vector3 atEdge = Settle(rival, 1f);
+            Require(rival.PushesStopped == stops + 1 && rival.transform.position.x < 11 - .325f - Wizard.BodyRadius + .05f && atEdge.x > .3f,
+                $"Push stops at the arena edge (x {rival.transform.position.x:0.00})");
+
+            // Durante la esquiva no hay empuje.
+            Place(player, new Vector3(0, 0, -6.5f), rival, new Vector3(0, 0, -2.5f));
+            rival.BeginDash(Vector3.left);
+            int received = rival.PushesReceived;
+            Require(!rival.Push(Vector3.forward, water.Empuje) && rival.PushesReceived == received, "No push while dodging");
+            Place(player, new Vector3(0, 0, -6.5f), rival, new Vector3(0, 0, -2.5f));
+
+            // Charco: cae donde apunta, con su radio, recarga y alcance.
+            player.SetTarget(new Vector3(0, 0, -3.5f));
+            Require(player.TrySecondary() && WaterPuddle.Active.Count == 1, "Secondary spell places a puddle");
+            var puddle = WaterPuddle.Active[0];
+            Require((puddle.Center - new Vector3(0, 0, -3.5f)).magnitude < .01f && puddle.Radius == water.RadioCharco && puddle.Duration == water.DuracionCharco &&
+                    player.SecondaryWait == water.RecargaCharco && !puddle.Frozen,
+                $"Puddle lands on the target point (radius {puddle.Radius} m, {puddle.Duration} s, cooldown {water.RecargaCharco} s)");
+            player.SetTarget(new Vector3(0, 0, 8));
+            Require((player.TargetPoint - player.transform.position).magnitude <= water.AlcanceCharco + .01f, "Puddle range is limited to the setting");
+
+            // Una esquirla que pasa por encima lo congela; una que pasa lejos, no.
+            var spare = WaterPuddle.Cast(new Vector3(-7, 0, -6), player);
+            Fly(ProjectileKind.IceShard, new Vector3(-3, 0, -3.5f), Vector3.right, Teams.Rival, .5f);
+            Require(puddle.Frozen && puddle.Freezes == 1 && !spare.Frozen, "An ice shard crossing the puddle freezes it (and not a puddle it does not cross)");
+            Require(WaterPuddle.FrozenAt(puddle.Center) && !WaterPuddle.FrozenAt(puddle.Center + Vector3.right * (puddle.Radius + .3f)), "Frozen ground covers only the puddle");
+            spare.Fizzle();
+
+            // Sobre el hielo: arranca y frena peor. Al salir, recupera el control normal.
+            Put(rival, new Vector3(0, 0, 3), Vector3.back); // lejos, sin estorbar
+            Put(player, new Vector3(-6, 0, -6), Vector3.forward);
+            float normalStart = Walk(player, Vector3.forward, .12f);
+            Put(player, puddle.Center + Vector3.left * .3f, Vector3.forward);
+            float iceStart = Walk(player, Vector3.right, .12f);
+            Require(player.OnIce && player.Grip < .5f && iceStart < normalStart * .6f,
+                $"On ice the wizard accelerates much slower ({iceStart:0.00} m vs {normalStart:0.00} m in 0.12 s)");
+            // Frenado: entra corriendo y suelta el mando sobre el hielo.
+            Put(player, puddle.Center + Vector3.left * (puddle.Radius + 1.2f), Vector3.right);
+            Walk(player, Vector3.right, .32f);
+            bool enteredIce = player.OnIce;
+            float slideIce = Settle(player, 1f).magnitude;
+            Put(player, new Vector3(-6, 0, -6), Vector3.right);
+            Walk(player, Vector3.right, .32f);
+            float slideNormal = Settle(player, 1f).magnitude;
+            Require(enteredIce && slideIce > slideNormal * 3 && slideIce > .5f,
+                $"On ice it takes longer to stop ({slideIce:0.00} m sliding vs {slideNormal:0.00} m on stone)");
+            // Cambio de dirección sobre el hielo: tarda más en invertir el sentido.
+            Put(player, puddle.Center + Vector3.left * .4f, Vector3.right);
+            Walk(player, Vector3.right, .5f);
+            Vector3 turnIce = Flat(player.transform.position);
+            Walk(player, Vector3.left, .15f);
+            float driftIce = Flat(player.transform.position).x - turnIce.x;
+            Put(player, new Vector3(-6, 0, -6), Vector3.right);
+            Walk(player, Vector3.right, .5f);
+            Vector3 turnNormal = Flat(player.transform.position);
+            Walk(player, Vector3.left, .15f);
+            float driftNormal = Flat(player.transform.position).x - turnNormal.x;
+            Require(driftIce > driftNormal + .2f, $"On ice a turn keeps drifting the old way ({driftIce:0.00} m vs {driftNormal:0.00} m)");
+            // Al salir: control normal.
+            Put(player, puddle.Center + Vector3.right * (puddle.Radius + .6f), Vector3.right);
+            float afterIce = Walk(player, Vector3.right, .12f);
+            Require(!player.OnIce && player.Grip == 1 && Mathf.Abs(afterIce - normalStart) < .03f, $"Leaving the ice restores normal control ({afterIce:0.00} m vs {normalStart:0.00} m)");
+
+            // Empujado hacia el hielo: resbala más lejos que en suelo normal.
+            Put(player, new Vector3(0, 0, -7.5f), Vector3.forward);
+            Put(rival, puddle.Center + Vector3.back * (puddle.Radius - .2f), Vector3.back);
+            rival.Push(Vector3.forward, water.Empuje);
+            float slidePush = Settle(rival, 1.2f).z;
+            Require(slidePush > water.Empuje + .4f, $"A push onto the frozen puddle slides further ({slidePush:0.00} m vs {water.Empuje:0.0} m)");
+
+            // Una bola de fuego que pasa por encima lo vuelve agua; sobre agua no hace nada.
+            Fly(ProjectileKind.Fireball, new Vector3(-3, 0, -3.5f), Vector3.right, Teams.Rival, .5f);
+            Require(!puddle.Frozen && puddle.Thaws == 1, "A fireball crossing the frozen puddle turns it back into water");
+            Fly(ProjectileKind.Fireball, new Vector3(-3, 0, -3.5f), Vector3.right, Teams.Rival, .5f);
+            Require(!puddle.Frozen && puddle.Thaws == 1 && puddle.Freezes == 1, "Fire over liquid water changes nothing");
+            Require(!WaterPuddle.FrozenAt(puddle.Center), "Thawed puddle no longer slips");
+
+            // Duración máxima: congelar y descongelar no la alarga.
+            var timed = WaterPuddle.Cast(new Vector3(7, 0, -6), player);
+            timed.Tick(3);
+            timed.Freeze(timed.Center);
+            float afterFreeze = timed.Remaining;
+            timed.Tick(3);
+            timed.Thaw(timed.Center);
+            timed.Tick(water.DuracionCharco - 6 - .1f);
+            bool stillThere = timed && timed.State != WaterPuddle.Phase.Gone;
+            timed.Tick(.2f);
+            Require(Mathf.Abs(afterFreeze - (water.DuracionCharco - 3)) < .01f && stillThere && timed.State == WaterPuddle.Phase.Gone && !WaterPuddle.Active.Contains(timed),
+                $"Freezing and thawing never extend the puddle's {water.DuracionCharco} s");
+            var frozenEnd = WaterPuddle.Cast(new Vector3(7, 0, -6), player);
+            frozenEnd.Freeze(frozenEnd.Center);
+            frozenEnd.Tick(water.DuracionCharco + .1f);
+            Require(frozenEnd.State == WaterPuddle.Phase.Gone && !WaterPuddle.FrozenAt(new Vector3(7, 0, -6)), "A frozen puddle also disappears at its maximum duration");
+
+            // Sello de brasas: un charco sobre su centro durante el aviso lo apaga; solo en el borde, no.
+            var sealPoint = new Vector3(-6, 0, 1.5f);
+            var seal = EmberSeal.Cast(sealPoint, rival.Team, rival.Look);
+            int extinguished = WaterPuddle.SealsExtinguished;
+            WaterPuddle.Cast(sealPoint + Vector3.right * (water.RadioCharco - .3f), player);
+            Require(seal.Extinguished && !seal.Exploded && !seal.IsWarning && WaterPuddle.SealsExtinguished == extinguished + 1,
+                "A puddle over the centre of a warning seal puts it out");
+            var edgeSeal = EmberSeal.Cast(new Vector3(6, 0, 1.5f), rival.Team, rival.Look);
+            WaterPuddle.Cast(new Vector3(6, 0, 1.5f) + Vector3.left * (water.RadioCharco + .6f), player);
+            Require(!edgeSeal.Extinguished && edgeSeal.IsWarning, "A puddle that only touches the edge of the seal does not put it out");
+            UnityEngine.Object.DestroyImmediate(edgeSeal.gameObject);
+            // La explosión de un sello deshiela un charco congelado.
+            var thawTarget = WaterPuddle.Cast(new Vector3(-7, 0, 6), player);
+            thawTarget.Freeze(thawTarget.Center);
+            EmberSeal.Detonate(thawTarget.Center + Vector3.right * .5f, rival.Team);
+            Require(!thawTarget.Frozen && thawTarget.Thaws == 1, "A seal explosion thaws a frozen puddle it touches");
+
+            // Captura: agua líquida (redonda), suelo congelado (hexágono con grietas) y muro de hielo, uno al lado del otro.
+            DuelMatch.ClearCombat(false);
+            Put(player, new Vector3(0, 0, -7), Vector3.forward);
+            Put(rival, new Vector3(0, 0, 7), Vector3.back);
+            var liquid = WaterPuddle.Cast(new Vector3(-6.5f, 0, -3), player);
+            var frozen = WaterPuddle.Cast(new Vector3(-1.5f, 0, -3), player);
+            frozen.Freeze(frozen.Center);
+            StandingWall(player, new Vector3(3.5f, 0, -3));
+            Require(!liquid.Frozen && frozen.Frozen, "Liquid and frozen puddles can coexist");
+            Capture(1280, 720, "PrototypeChecks/arena-agua-terreno-1280x720.png");
+
+            // Limpieza del terreno al reiniciar la ronda (con y sin efecto).
+            int before = WaterPuddle.Active.Count;
+            DuelMatch.ClearCombat(true);
+            Require(before > 0 && WaterPuddle.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<WaterPuddle>().Length == 0,
+                $"Ending a round removes every puddle ({before} before)");
+            player.SetTarget(new Vector3(0, 0, -3.5f));
+            player.ResetForRound(new Vector3(0, 0, -6.5f), Vector3.forward);
+            player.SetTarget(new Vector3(0, 0, -3.5f));
+            player.TrySecondary();
+            WaterPuddle.Active[0].Freeze(WaterPuddle.Active[0].Center);
+            DuelMatch.ClearCombat(false);
+            Require(WaterPuddle.Active.Count == 0 && UnityEngine.Object.FindObjectsByType<WaterPuddle>().Length == 0 && !WaterPuddle.FrozenAt(new Vector3(0, 0, -3.5f)),
+                "Restarting a round also removes frozen ground");
+            ArenaWorld.Restart(ArenaMode.Duel);
+            Require(WaterPuddle.Active.Count == 0, "Rebuilding the arena starts without puddles");
+
+            // Duelo local agua contra hielo (y agua contra agua): marcadores naranja y violeta.
+            foreach (var (a, b) in new[] { (Element.Water, Element.Ice), (Element.Ice, Element.Water), (Element.Water, Element.Water), (Element.Water, Element.Fire) })
+            {
+                ArenaWorld.ChosenElements[0] = a;
+                ArenaWorld.ChosenElements[1] = b;
+                ArenaWorld.Restart(ArenaMode.LocalDuel);
+                var p1 = ArenaWorld.Player;
+                var p2 = ArenaWorld.Rival;
+                Require(p1.Element == a && p2.Element == b && p1.Look.Marker == WizardLook.FirstMarker && p2.Look.Marker == WizardLook.SecondMarker &&
+                        p1.Look.RobeMaterial != p2.Look.RobeMaterial && p2.Brain is PlayerWizardInput,
+                    $"Local duel {ElementSettings.Name(a)} vs {ElementSettings.Name(b)}: each player keeps the orange / violet markers and a different robe");
+            }
+            Capture(1280, 720, "PrototypeChecks/arena-agua-vs-agua-1280x720.png");
+            ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
         }
 
         /// <summary>Ajustes del jugador: guardado, límites, restaurar y dificultad del rival.</summary>

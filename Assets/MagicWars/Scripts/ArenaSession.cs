@@ -22,7 +22,7 @@ namespace MagicWars
         public bool ClassSelectOpen { get; private set; }
         /// <summary>Modo que empezará al confirmar el elemento.</summary>
         public ArenaMode PendingMode { get; private set; }
-        /// <summary>Elemento resaltado en la selección (0 = fuego, 1 = hielo).</summary>
+        /// <summary>Elemento resaltado en la selección (fuego, hielo o agua).</summary>
         public Element ClassSelection { get; private set; }
         /// <summary>Panel de ajustes (volumen, temblor de cámara, dificultad), abierto desde el menú o la pausa.</summary>
         public bool SettingsOpen { get; private set; }
@@ -33,7 +33,21 @@ namespace MagicWars
         /// <summary>Falso durante la prueba automática con teclado: los mandos reales no tocan el menú.</summary>
         public static bool PadsInMenu = true;
 
-        public static readonly Element[] Selectable = { Element.Fire, Element.Ice };
+        public static readonly Element[] Selectable = { Element.Fire, Element.Ice, Element.Water };
+
+        /// <summary>Elemento anterior (-1) o siguiente (+1) de la lista, sin dar la vuelta.</summary>
+        public static Element Step(Element element, int direction)
+        {
+            int i = System.Array.IndexOf(Selectable, element);
+            return Selectable[Mathf.Clamp((i < 0 ? 0 : i) + direction, 0, Selectable.Length - 1)];
+        }
+
+        /// <summary>Siguiente elemento dando la vuelta (cruceta arriba / abajo en la sala local).</summary>
+        static Element Cycle(Element element)
+        {
+            int i = System.Array.IndexOf(Selectable, element);
+            return Selectable[(i + 1) % Selectable.Length];
+        }
 
         /// <summary>Filas del panel de ajustes, en orden.</summary>
         public enum SettingsRow { Volume, Shake, Difficulty, Restore, Back }
@@ -165,7 +179,6 @@ namespace MagicWars
             ArenaWorld.ChosenElements[slot - 1] = element;
         }
 
-        static Element Other(Element element) => element == Element.Ice ? Element.Fire : Element.Ice;
 
         public void OpenLocalLobby()
         {
@@ -283,7 +296,7 @@ namespace MagicWars
         }
 
         /// <summary>
-        /// Selección de elemento de una persona: teclado (←/→ o A/D, Enter; 1 = fuego, 2 = hielo; Esc vuelve)
+        /// Selección de elemento de una persona: teclado (←/→ o A/D, Enter; 1 = fuego, 2 = hielo, 3 = agua; Esc vuelve)
         /// y, si el modo se eligió con un mando, ese mando (cruceta o stick, A confirma, B vuelve).
         /// </summary>
         void HandleClassSelect(Keyboard keys)
@@ -293,6 +306,7 @@ namespace MagicWars
             {
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) { ConfirmClass(Element.Fire); return; }
                 if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) { ConfirmClass(Element.Ice); return; }
+                if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) { ConfirmClass(Element.Water); return; }
                 left = keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame;
                 right = keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame;
                 confirm = keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame;
@@ -307,8 +321,8 @@ namespace MagicWars
                 back |= pad.buttonEast.wasPressedThisFrame;
             }
             if (back) { OpenMenu(); return; }
-            if (left) ClassSelection = Element.Fire;
-            if (right) ClassSelection = Element.Ice;
+            if (left) ClassSelection = Step(ClassSelection, -1);
+            if (right) ClassSelection = Step(ClassSelection, 1);
             if (confirm) ConfirmClass(ClassSelection);
         }
 
@@ -323,16 +337,16 @@ namespace MagicWars
                 (keys.aKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame))
             {
                 bool left = keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame;
-                SetLocalElement(1, left ? Element.Fire : Element.Ice);
+                SetLocalElement(1, Step(ArenaWorld.ChosenElements[0], left ? -1 : 1));
             }
             for (int slot = 1; slot <= 2; slot++)
             {
                 if (slot == 1 && !LocalPlayers.TwoPads) continue;
                 var pad = LocalPlayers.GetPad(slot);
                 if (!LocalPlayers.Connected(pad)) continue;
-                if (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame) SetLocalElement(slot, Element.Fire);
-                if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame) SetLocalElement(slot, Element.Ice);
-                if (pad.dpad.up.wasPressedThisFrame || pad.dpad.down.wasPressedThisFrame) SetLocalElement(slot, Other(ArenaWorld.ChosenElements[slot - 1]));
+                if (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame) SetLocalElement(slot, Step(ArenaWorld.ChosenElements[slot - 1], -1));
+                if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame) SetLocalElement(slot, Step(ArenaWorld.ChosenElements[slot - 1], 1));
+                if (pad.dpad.up.wasPressedThisFrame || pad.dpad.down.wasPressedThisFrame) SetLocalElement(slot, Cycle(ArenaWorld.ChosenElements[slot - 1]));
             }
         }
 

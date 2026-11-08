@@ -31,13 +31,16 @@ namespace MagicWars
         /// Aplica un golpe: el muro de hielo recibe daño según el elemento (el fuego lo derrite más rápido);
         /// los magos pueden quedar ralentizados si el golpe entra. Devuelve si hubo daño.
         /// </summary>
-        public static bool Hit(IDamageable target, int damage, Vector3 direction, int sourceTeam, Element element, float slow = 0, float slowTime = 0)
+        public static bool Hit(IDamageable target, int damage, Vector3 direction, int sourceTeam, Element element, float slow = 0, float slowTime = 0, float push = 0)
         {
             if (target == null || !target.Alive) return false;
             if (target is IceWall wall) return wall.TakeHit(damage, element, direction);
             if (target.Team == sourceTeam) return false;
             bool damaged = target.TakeDamage(damage, direction, sourceTeam);
             if (damaged && slow > 0 && target is Wizard wizard) wizard.ApplySlow(slow, slowTime);
+            // El empuje del agua entra aunque el golpe no haga daño por la protección tras otro golpe
+            // (pero no si esquiva, ni fuera del combate).
+            if (push > 0 && target is Wizard pushed && pushed.Push(direction, push)) damaged = true;
             return damaged;
         }
     }
@@ -110,6 +113,34 @@ namespace MagicWars
             Pitch = .98f,
         };
 
+        /// <summary>Agua para quien juega (o J1): azul marino profundo con marcas naranjas.</summary>
+        public static readonly WizardLook WaterPlayer = new WizardLook
+        {
+            Name = "TÚ",
+            Element = Element.Water,
+            Robe = new Color(.1f, .36f, .72f),
+            Flame = new Color(.25f, .68f, 1),
+            Trail = new Color(.2f, .62f, 1),
+            Hud = new Color(.25f, .6f, 1),
+            Light = new Color(.6f, .86f, 1),
+            Marker = FirstMarker,
+            Pitch = .92f,
+        };
+
+        /// <summary>Agua para J2: azul índigo con marcas violetas.</summary>
+        public static readonly WizardLook WaterRival = new WizardLook
+        {
+            Name = "J2",
+            Element = Element.Water,
+            Robe = new Color(.2f, .25f, .66f),
+            Flame = new Color(.42f, .55f, 1),
+            Trail = new Color(.4f, .5f, 1),
+            Hud = new Color(.45f, .52f, 1),
+            Light = new Color(.72f, .78f, 1),
+            Marker = SecondMarker,
+            Pitch = .84f,
+        };
+
         public static readonly WizardLook Sentinel = new WizardLook
         {
             Name = "CENTINELA",
@@ -127,6 +158,7 @@ namespace MagicWars
         public static WizardLook For(Element element, bool second)
         {
             if (element == Element.Ice) return second ? IceRival : IcePlayer;
+            if (element == Element.Water) return second ? WaterRival : WaterPlayer;
             return second ? Rival : Player;
         }
     }

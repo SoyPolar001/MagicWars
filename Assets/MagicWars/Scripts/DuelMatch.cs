@@ -124,6 +124,13 @@ namespace MagicWars
                 if (fizzle) wall.Fizzle(); else ArenaWorld.Dispose(wall.gameObject);
             }
             IceWall.Active.Clear();
+            // Terreno: los charcos (líquidos o congelados) desaparecen al terminar o reiniciar la ronda.
+            foreach (var puddle in WaterPuddle.Active.ToArray())
+            {
+                if (!puddle) continue;
+                if (fizzle) puddle.Fizzle(); else ArenaWorld.Dispose(puddle.gameObject);
+            }
+            WaterPuddle.Active.Clear();
         }
     }
 }

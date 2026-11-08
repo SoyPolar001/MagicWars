@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MagicWars
 {
     /// <summary>Elemento de un mago o de un hechizo. <c>Neutral</c> se usa para los centinelas y las pruebas.</summary>
-    public enum Element { Fire, Ice, Neutral }
+    public enum Element { Fire, Ice, Neutral, Water }
 
     /// <summary>Muestra un campo en el Inspector con una etiqueta en español (y deslizador si se indica un rango).</summary>
     public sealed class EtiquetaAttribute : PropertyAttribute
@@ -65,6 +65,32 @@ namespace MagicWars
         [Etiqueta("Multiplicador del hielo", 0, 2)] public float MultiplicadorHielo = .5f;
     }
 
+    /// <summary>Valores del mago de agua.</summary>
+    [Serializable]
+    public sealed class WaterValues
+    {
+        [Header("Pulso de agua")]
+        [Etiqueta("Daño", 0, 120)] public int DanoPulso = 12;
+        [Etiqueta("Velocidad (m/s)", 4, 30)] public float VelocidadPulso = 15;
+        [Etiqueta("Recarga (s)", .1f, 2)] public float RecargaPulso = .6f;
+        [Etiqueta("Alcance (m)", 2, 20)] public float AlcancePulso = 9;
+        [Tooltip("Metros que retrocede el mago alcanzado en suelo normal (se detiene antes si choca con algo).")]
+        [Etiqueta("Empuje (m)", 0, 6)] public float Empuje = 2.4f;
+
+        [Header("Charco")]
+        [Etiqueta("Radio (m)", .5f, 3)] public float RadioCharco = 1.5f;
+        [Tooltip("Vida total del charco desde que cae. Congelarlo o descongelarlo no la alarga.")]
+        [Etiqueta("Duración máxima (s)", 1, 30)] public float DuracionCharco = 9;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaCharco = 6;
+        [Etiqueta("Alcance (m)", 1, 10)] public float AlcanceCharco = 6;
+
+        [Header("Suelo congelado")]
+        [Tooltip("Agarre sobre el charco congelado: 1 = normal, 0,15 = acelera, frena y gira con el 15 % de la fuerza.")]
+        [Etiqueta("Agarre sobre el hielo", .02f, 1)] public float AgarreHielo = .15f;
+        [Tooltip("Cuánto frena el empuje sobre el hielo: 1 = igual que en suelo normal, 0,4 = desliza más del doble.")]
+        [Etiqueta("Frenado del empuje sobre el hielo", .1f, 1)] public float FrenadoEmpujeHielo = .4f;
+    }
+
     /// <summary>
     /// Habilidades de cada elemento, ajustables en el Inspector (incluso durante el juego).
     /// Archivo: <c>Assets/MagicWars/Resources/ElementSettings.asset</c> · menú <b>Magic Wars → Ajustes de los elementos</b>.
@@ -75,6 +101,7 @@ namespace MagicWars
     {
         public FireValues Fuego = new FireValues();
         public IceValues Hielo = new IceValues();
+        public WaterValues Agua = new WaterValues();
 
         static ElementSettings cached;
 
@@ -91,7 +118,9 @@ namespace MagicWars
 
         public static FireValues Fire => Current.Fuego;
         public static IceValues Ice => Current.Hielo;
+        public static WaterValues Water => Current.Agua ??= new WaterValues();
 
-        public static string Name(Element element) => element == Element.Ice ? "Hielo" : element == Element.Fire ? "Fuego" : "Neutro";
+        public static string Name(Element element) =>
+            element == Element.Ice ? "Hielo" : element == Element.Fire ? "Fuego" : element == Element.Water ? "Agua" : "Neutro";
     }
 }

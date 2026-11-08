@@ -70,8 +70,9 @@ namespace MagicWars.Editor
                 AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<DuelAISettings>(), settingsPath);
             // Ajustes de fuego y hielo: igual, solo si no existen.
             string elementsPath = ResourcesFolder + "/ElementSettings.asset";
-            if (!AssetDatabase.LoadAssetAtPath<ElementSettings>(elementsPath))
-                AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<ElementSettings>(), elementsPath);
+            var elements = AssetDatabase.LoadAssetAtPath<ElementSettings>(elementsPath);
+            if (!elements) AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<ElementSettings>(), elementsPath);
+            else EditorUtility.SetDirty(elements); // vuelve a guardarlo con los apartados nuevos (agua) sin cambiar fuego ni hielo
 
             AssetDatabase.SaveAssets();
             ArenaAssets.Forget();

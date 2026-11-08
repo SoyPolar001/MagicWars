@@ -154,7 +154,7 @@ namespace MagicWars
             float cardW = Mathf.Min(600, w - 40);
             float x = (w - cardW) / 2, y = Mathf.Max(30, h / 2 - 245);
             Text(new Rect(0, y, w, 56), "MAGIC WARS", 46, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, y + 56, w, 26), "Elige un modo; después elegirás tu elemento: fuego o hielo", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
+            Text(new Rect(0, y + 56, w, 26), "Elige un modo; después elegirás tu elemento: fuego, hielo o agua", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
             if (Button(new Rect(x, y + 100, cardW, 78), "1 · Arena de entrenamiento", "Muñecos y centinelas para practicar los hechizos", new Color(.98f, .55f, .16f)))
                 session.SelectMenu(0);
             if (Button(new Rect(x, y + 192, cardW, 78), "2 · Duelo de práctica", "Uno contra uno ante un mago de fuego controlado por la computadora", WizardLook.Rival.Hud))
@@ -179,9 +179,10 @@ namespace MagicWars
 
         // ---------- Elementos ----------
 
-        static Color ElementColor(Element element) => element == Element.Ice ? new Color(.45f, .85f, 1) : new Color(.98f, .55f, .16f);
+        static Color ElementColor(Element element) =>
+            element == Element.Ice ? new Color(.55f, .9f, 1) : element == Element.Water ? new Color(.3f, .55f, 1) : new Color(.98f, .55f, .16f);
 
-        static string ElementTitle(Element element) => element == Element.Ice ? "HIELO" : "FUEGO";
+        static string ElementTitle(Element element) => element == Element.Ice ? "HIELO" : element == Element.Water ? "AGUA" : "FUEGO";
 
         static (string name, string info)[] ElementSkills(Element element)
         {
@@ -191,7 +192,16 @@ namespace MagicWars
                 return new[]
                 {
                     ("Esquirla de hielo", $"{v.DanoEsquirla} de daño · ralentiza {v.Ralentizacion * 100:0} % durante {v.DuracionRalentizacion:0.0} s"),
-                    ("Muro de hielo", $"Cobertura de {v.VidaMuro} de vida · {v.DuracionMuro:0} s · alcance {v.AlcanceMuro:0} m · el fuego lo derrite"),
+                    ("Muro de hielo", $"{v.VidaMuro} de vida · {v.DuracionMuro:0} s · alcance {v.AlcanceMuro:0} m · el fuego lo derrite"),
+                };
+            }
+            if (element == Element.Water)
+            {
+                var a = ElementSettings.Water;
+                return new[]
+                {
+                    ("Pulso de agua", $"{a.DanoPulso} de daño · empuja {a.Empuje:0.0} m · alcance {a.AlcancePulso:0} m"),
+                    ("Charco", $"Radio {a.RadioCharco:0.0} m · {a.DuracionCharco:0} s · se congela · apaga sellos"),
                 };
             }
             var f = ElementSettings.Fire;
@@ -231,25 +241,26 @@ namespace MagicWars
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .9f));
             bool duel = session.PendingMode == ArenaMode.Duel;
-            float gap = 16, cardW = Mathf.Min(420, (w - 40 - gap) / 2), cardH = 160;
+            int count = ArenaSession.Selectable.Length;
+            float gap = 16, cardW = Mathf.Min(370, (w - 40 - gap * (count - 1)) / count), cardH = 160;
             bool stacked = cardW < 300;
             if (stacked) cardW = Mathf.Min(460, w - 40);
-            float total = stacked ? cardH * 2 + gap : cardH;
+            float total = stacked ? cardH * count + gap * (count - 1) : cardH;
             float y = Mathf.Max(20, h / 2 - (total + 150) / 2);
             Text(new Rect(0, y, w, 46), "ELIGE TU ELEMENTO", 36, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             Text(new Rect(0, y + 46, w, 24), duel ? "Duelo de práctica · el rival de la computadora es siempre un mago de fuego" : "Arena de entrenamiento", 15, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < count; i++)
             {
                 var element = ArenaSession.Selectable[i];
                 var rect = stacked
                     ? new Rect((w - cardW) / 2, y + 86 + i * (cardH + gap), cardW, cardH)
-                    : new Rect((w - cardW * 2 - gap) / 2 + i * (cardW + gap), y + 86, cardW, cardH);
+                    : new Rect((w - cardW * count - gap * (count - 1)) / 2 + i * (cardW + gap), y + 86, cardW, cardH);
                 if (ElementCard(rect, element, session.ClassSelection == element, (i + 1).ToString(), true)) session.ConfirmClass(element);
             }
             float fy = y + 86 + total + 16;
             bool pad = LocalPlayers.SoloUsesPad;
-            Text(new Rect(0, fy, w, 22), pad ? "Cruceta ◄ ►: elegir · A / Cruz: confirmar · B / Círculo: volver" : "1: Fuego · 2: Hielo · ← / → y Enter · clic en una tarjeta · Esc: volver", 15, Color.white, TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, fy + 26, w, 20), "Los dos elementos comparten vida, velocidad y esquiva; cambian sus hechizos.", 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
+            Text(new Rect(0, fy, w, 22), pad ? "Cruceta ◄ ►: elegir · A / Cruz: confirmar · B / Círculo: volver" : "1: Fuego · 2: Hielo · 3: Agua · ← / → y Enter · clic en una tarjeta · Esc: volver", 15, Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, fy + 26, w, 20), "Los tres elementos comparten vida, velocidad y esquiva; cambian sus hechizos.", 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
         }
 
         void DrawLocalLobby()
@@ -268,19 +279,20 @@ namespace MagicWars
                 var row = new Rect(x, sy, cw, 98);
                 Box(row, new Color(.06f, .08f, .12f));
                 Box(new Rect(x, sy, 4, row.height), color);
-                Text(new Rect(x + 15, sy + 6, cw * .55f, 23), "JUGADOR " + i + (connected ? " · LISTO" : " · SIN MANDO"), 17, color, TextAnchor.UpperLeft, true);
-                Text(new Rect(x + 15, sy + 30, cw * .55f, 22), LocalPlayers.Label(i), 14, Color.white);
+                Text(new Rect(x + 15, sy + 6, cw * .45f, 23), "JUGADOR " + i + (connected ? " · LISTO" : " · SIN MANDO"), 17, color, TextAnchor.UpperLeft, true);
+                Text(new Rect(x + 15, sy + 30, cw * .45f, 22), LocalPlayers.Label(i), 14, Color.white);
                 bool keyboardPlayer = i == 1 && !LocalPlayers.TwoPads;
                 string how = keyboardPlayer ? "A / D o ← / → (o clic)" : connected ? "Cruceta ◄ ► de su mando" : "Únete para elegir";
-                Text(new Rect(x + 15, sy + 54, cw * .55f, 20), "Elemento: " + how, 12, new Color(.7f, .78f, .86f));
+                Text(new Rect(x + 15, sy + 54, cw * .45f, 20), "Elemento: " + how, 12, new Color(.7f, .78f, .86f));
                 var skills = ElementSkills(element);
                 Text(new Rect(x + 15, sy + 74, cw - 30, 20), skills[0].name + " · " + skills[1].name, 12, ElementColor(element));
                 // Selector de elemento: el ratón solo vale para J1 cuando juega con teclado y ratón.
-                float bw = Mathf.Min(120, cw * .2f);
-                for (int e = 0; e < 2; e++)
+                int options = ArenaSession.Selectable.Length;
+                float bw = Mathf.Min(100, cw * .16f);
+                for (int e = 0; e < options; e++)
                 {
                     var option = ArenaSession.Selectable[e];
-                    var r = new Rect(x + cw - 15 - (2 - e) * (bw + 8) + 8, sy + 10, bw, 40);
+                    var r = new Rect(x + cw - 15 - (options - e) * (bw + 8) + 8, sy + 10, bw, 40);
                     bool on = element == option;
                     Color c = ElementColor(option);
                     Box(r, on ? A(c, .9f) : new Color(.1f, .12f, .16f));
@@ -304,11 +316,11 @@ namespace MagicWars
                 float x = i == 0 ? 15 : w - cw - 15;
                 Box(new Rect(x, h - 82, cw, 62), new Color(.025f, .04f, .065f, .95f));
                 bool pad = LocalPlayers.UsesPad(i + 1);
-                bool ice = wizard.Element == Element.Ice;
-                string first = ice ? "esquirla" : "fuego", second = ice ? "muro" : "sello";
+                bool ice = wizard.Element == Element.Ice, water = wizard.Element == Element.Water;
+                string first = ice ? "esquirla" : water ? "pulso" : "fuego", second = ice ? "muro" : water ? "charco" : "sello";
                 Text(new Rect(x + 10, h - 78, cw - 20, 22), "J" + (i + 1) + " · " + ElementTitle(wizard.Element) + " · " + (pad ? $"RT: {first}  LT: {second}  A: esquiva" : $"Clic izq.: {first}  Q: {second}  Espacio: esquiva"), 13, wizard.Look.Marker, TextAnchor.UpperLeft, true);
                 float[] waits = { wizard.PrimaryWait, wizard.SecondaryWait, wizard.DashWait };
-                string[] names = { ice ? "Esquirla" : "Fuego", ice ? "Muro" : "Sello", "Esquiva" };
+                string[] names = { ice ? "Esquirla" : water ? "Pulso" : "Fuego", ice ? "Muro" : water ? "Charco" : "Sello", "Esquiva" };
                 for (int j = 0; j < 3; j++)
                     Text(new Rect(x + 10 + j * (cw - 20) / 3, h - 50, (cw - 20) / 3, 25), names[j] + ": " + (waits[j] <= 0 ? "LISTO" : waits[j].ToString("0.0") + " s"), 13, Color.white);
             }
@@ -330,8 +342,9 @@ namespace MagicWars
             Box(panel, new Color(.035f, .055f, .08f, .9f));
             Box(new Rect(alignRight ? panel.xMax - 4 : panel.x, panel.y, 4, panel.height), look.Marker);
             Text(new Rect(panel.x + 14, panel.y + 3, panel.width - 28, 22), title, 13, Color.Lerp(look.Marker, Color.white, .35f), alignRight ? TextAnchor.UpperRight : TextAnchor.UpperLeft, true);
-            if (wizard.IsSlowed)
-                Text(new Rect(panel.x + 14, panel.y + 3, panel.width - 28, 22), "LENTO " + wizard.SlowRemaining.ToString("0.0") + " s", 12, new Color(.7f, .92f, 1), alignRight ? TextAnchor.UpperLeft : TextAnchor.UpperRight, true);
+            string status = (wizard.IsSlowed ? "LENTO " + wizard.SlowRemaining.ToString("0.0") + " s" : "") + (wizard.OnIce ? (wizard.IsSlowed ? " · " : "") + "RESBALA" : "");
+            if (status.Length > 0)
+                Text(new Rect(panel.x + 14, panel.y + 3, panel.width - 28, 22), status, 12, new Color(.7f, .92f, 1), alignRight ? TextAnchor.UpperLeft : TextAnchor.UpperRight, true);
             float barW = panel.width - 120;
             var bar = new Rect(alignRight ? panel.xMax - 14 - barW : panel.x + 14, panel.y + 30, barW, 16);
             float health = wizard.Health / (float)Wizard.MaxHealth;
@@ -475,8 +488,14 @@ namespace MagicWars
                 Box(new Rect(head.x - barW / 2, head.y + 7, barW * dash, 2), wizard.DashWait <= 0 ? look.Light : new Color(.6f, .6f, .65f));
                 string tag = session.IsLocal ? (wizard == session.Player ? "▼ JUGADOR 1" : "▼ JUGADOR 2") : wizard.IsLocalPlayer ? "▼ TÚ" : "▼ RIVAL";
                 Text(new Rect(head.x - 60, head.y - 22, 120, 20), tag, 13, look.Marker, TextAnchor.MiddleCenter, true);
-                if (wizard.IsSlowed)
-                    Text(new Rect(head.x - 50, head.y + 10, 100, 18), "LENTO", 12, new Color(.7f, .92f, 1), TextAnchor.MiddleCenter, true);
+                if (wizard.IsSlowed || wizard.OnIce)
+                    Text(new Rect(head.x - 70, head.y + 10, 140, 18), wizard.IsSlowed && wizard.OnIce ? "LENTO · RESBALA" : wizard.OnIce ? "RESBALA" : "LENTO", 12, new Color(.7f, .92f, 1), TextAnchor.MiddleCenter, true);
+                // La vista previa del charco cubre el centro de un sello: lo apagaría.
+                if (wizard.IsLocalPlayer && wizard.Kit is WaterSpells water && water.PreviewCoversSeal && ToGui(wizard.TargetPoint + Vector3.up * .8f, out var target))
+                {
+                    float blink = Mathf.Sin(Time.time * 20) > 0 ? 1 : .6f;
+                    Text(new Rect(target.x - 90, target.y - 12, 180, 22), "¡APAGA EL SELLO!", 14, new Color(.85f, .95f, 1, blink), TextAnchor.MiddleCenter, true);
+                }
                 if (!wizard.IsLocalPlayer && wizard.Telegraph > 0)
                 {
                     float blink = wizard.Telegraph > .65f && Mathf.Sin(Time.time * 40) < 0 ? .5f : 1;
@@ -537,18 +556,18 @@ namespace MagicWars
             float y = h / 2 - 170;
             Text(new Rect(0, y, w, 50), session.InputLost ? "MANDO DESCONECTADO" : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             var player = session.Player;
-            bool ice = player && player.Element == Element.Ice;
-            string primary = ice ? "Esquirla de hielo" : "Bola de fuego", secondary = ice ? "Muro de hielo" : "Sello de brasas";
+            bool ice = player && player.Element == Element.Ice, water = player && player.Element == Element.Water;
+            string primary = ice ? "Esquirla de hielo" : water ? "Pulso de agua" : "Bola de fuego", secondary = ice ? "Muro de hielo" : water ? "Charco" : "Sello de brasas";
             string[] lines =
             {
                 "Mover: WASD o flechas",
                 "Apuntar: ratón (la línea muestra la trayectoria)",
-                primary + ": clic izquierdo (mantener para repetir)" + (ice ? " · ralentiza" : ""),
-                secondary + ": clic derecho o Q (alcance " + (player ? player.SecondaryRange : 6).ToString("0") + " m)" + (ice ? " · el fuego lo derrite" : ""),
+                primary + ": clic izquierdo (mantener para repetir)" + (ice ? " · ralentiza" : water ? " · empuja" : ""),
+                secondary + ": clic derecho o Q (alcance " + (player ? player.SecondaryRange : 6).ToString("0") + " m)" + (ice ? " · el fuego lo derrite" : water ? " · el hielo lo congela · apaga sellos" : ""),
                 "Esquiva: Espacio (eres intocable durante el recorrido)",
             };
             if (session.IsLocal || LocalPlayers.SoloUsesPad)
-                lines = new[] { "Stick izquierdo: mover · Stick derecho: apuntar", "RT / R2: disparo (bola de fuego o esquirla) · LT / L2: sello o muro", "A / Cruz: esquiva · Start / Options: pausa", "Inclina el stick derecho a medias para acercar el sello o el muro", "Teclado: WASD + ratón · Q: sello o muro · Espacio: esquiva" };
+                lines = new[] { "Stick izquierdo: mover · Stick derecho: apuntar", "RT / R2: disparo (bola de fuego, esquirla o pulso) · LT / L2: sello, muro o charco", "A / Cruz: esquiva · Start / Options: pausa", "Inclina el stick derecho a medias para acercar el sello, el muro o el charco", "Teclado: WASD + ratón · Q: sello, muro o charco · Espacio: esquiva" };
             if (session.InputLost)
                 lines = new[] { "La ronda está detenida y nadie recibe daño.", "Reconecta el mando o pulsa A / Cruz en uno de reemplazo.", "Cada mando conserva su jugador asignado.", "Después pulsa Start / Options o Esc para continuar.", "M: volver al menú de modos" };
             for (int i = 0; i < lines.Length; i++)

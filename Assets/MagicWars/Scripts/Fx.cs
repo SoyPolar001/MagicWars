@@ -93,6 +93,10 @@ namespace MagicWars
         public static Mesh Disc { get { if (!disc) disc = BuildRing(0, 48, 0, .6f, 1); return disc; } }
         public static Mesh Ring { get { if (!ring) ring = BuildRing(.88f, 64, 0, 1, 1); return ring; } }
         public static Mesh DashedRing { get { if (!dashedRing) dashedRing = BuildRing(.9f, 72, 12, 1, 1); return dashedRing; } }
+        /// <summary>Hexágono relleno y su borde: el suelo congelado (forma facetada, distinta del agua redonda).</summary>
+        public static Mesh Hexagon { get { if (!hexagon) hexagon = BuildRing(0, 6, 0, .75f, 1); return hexagon; } }
+        public static Mesh HexRing { get { if (!hexRing) hexRing = BuildRing(.86f, 6, 0, 1, 1); return hexRing; } }
+        static Mesh hexagon, hexRing;
 
         /// <summary>Malla plana (plano XZ) de radio 1. inner = 0 crea un disco.</summary>
         static Mesh BuildRing(float inner, int segments, int dashes, float innerAlpha, float outerAlpha)

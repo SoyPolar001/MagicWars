@@ -8,6 +8,8 @@ namespace MagicWars
         Fire, Impact, HitTarget, SealCast, SealBoom, Dash, Hurt, Defeat, Respawn, SentinelCharge, SentinelShot, Death, Ready, Windup, Countdown, Go, Victory, Loss,
         // Hielo
         IceCast, IceHit, Slowed, WallRise, WallHit, WallMelt, WallShatter, WallFade, Denied,
+        // Agua
+        WaterCast, WaterHit, PuddleSplash, Freeze, Thaw, Extinguish, Bump,
     }
 
     /// <summary>
@@ -108,7 +110,9 @@ namespace MagicWars
                 Sfx.SentinelShot => .18f, Sfx.Death => 1.1f, Sfx.Windup => .4f, Sfx.Countdown => .14f, Sfx.Go => .45f,
                 Sfx.Victory => 1.1f, Sfx.Loss => 1.2f,
                 Sfx.IceCast => .2f, Sfx.IceHit => .3f, Sfx.Slowed => .45f, Sfx.WallRise => .45f, Sfx.WallHit => .22f,
-                Sfx.WallMelt => .55f, Sfx.WallShatter => .75f, Sfx.WallFade => .45f, Sfx.Denied => .22f, _ => .18f
+                Sfx.WallMelt => .55f, Sfx.WallShatter => .75f, Sfx.WallFade => .45f, Sfx.Denied => .22f,
+                Sfx.WaterCast => .24f, Sfx.WaterHit => .3f, Sfx.PuddleSplash => .5f, Sfx.Freeze => .5f, Sfx.Thaw => .55f,
+                Sfx.Extinguish => .85f, Sfx.Bump => .2f, _ => .18f
             };
             int count = (int)(duration * Rate);
             var data = new float[count];
@@ -300,6 +304,64 @@ namespace MagicWars
                         phase += 185f / Rate;
                         float gate = u < .4f || (u > .55f && u < .95f) ? 1 : 0;
                         s = (Square(phase) * .25f + Tri(phase * 2) * .2f) * gate * Env(u, .01f, .8f);
+                        break;
+                    }
+                    case Sfx.WaterCast:
+                    {
+                        // «Blup»: tono que sube rápido (burbuja) con un soplo húmedo.
+                        phase += Mathf.Lerp(260, 720, Mathf.Sqrt(u)) / Rate;
+                        low += (noise - low) * .18f;
+                        s = Mathf.Sin(phase * Mathf.PI * 2) * Env(u, .01f, 3.5f) * .6f + low * Env(u, .02f, 2.5f) * .5f;
+                        break;
+                    }
+                    case Sfx.WaterHit:
+                    case Sfx.PuddleSplash:
+                    {
+                        // Salpicadura: ruido que se cierra, gotas sueltas y un golpe grave (más grande en el charco).
+                        bool big = sound == Sfx.PuddleSplash;
+                        low += (noise - low) * Mathf.Lerp(.5f, .08f, u);
+                        phase += Mathf.Lerp(big ? 150 : 420, big ? 55 : 160, u) / Rate;
+                        phase2 += (900 + 600 * Mathf.Sin(t * 37)) / Rate;
+                        float drops = Mathf.Repeat(t * (big ? 19 : 26), 1) < .08f ? Mathf.Sin(phase2 * Mathf.PI * 2) * .25f : 0;
+                        s = low * Env(u, .005f, 2.2f) * .8f + Mathf.Sin(phase * Mathf.PI * 2) * Env(u, .005f, 4) * .55f + drops * (1 - u);
+                        break;
+                    }
+                    case Sfx.Freeze:
+                    {
+                        // Crujido de escarcha: chasquidos agudos que se apagan y un tono que sube.
+                        low += (noise - low) * .9f;
+                        low2 += (low - low2) * .3f;
+                        float crackle = Mathf.Repeat(t * 61 + Mathf.Sin(t * 13) * 3, 1) < .18f ? 1 : .15f;
+                        phase += Mathf.Lerp(1100, 2300, u) / Rate;
+                        s = (low - low2) * crackle * Env(u, .005f, 1.6f) * 1.3f + Mathf.Sin(phase * Mathf.PI * 2) * Env(u, .05f, 2.2f) * .2f;
+                        break;
+                    }
+                    case Sfx.Thaw:
+                    {
+                        // Siseo con goteo: el hielo vuelve a ser agua.
+                        low += (noise - low) * .8f;
+                        low2 += (low - low2) * .15f;
+                        phase += Mathf.Lerp(700, 380, u) / Rate;
+                        float drip = Mathf.Repeat(t * 9, 1) < .06f ? Mathf.Sin(phase * Mathf.PI * 2) : 0;
+                        s = (low - low2) * Env(u, .03f, 1.4f) * .9f + drip * .45f;
+                        break;
+                    }
+                    case Sfx.Extinguish:
+                    {
+                        // Vapor: siseo largo y fuerte que tiembla, con un soplo grave al principio.
+                        low += (noise - low) * .9f;
+                        low2 += (low - low2) * .1f;
+                        float flutter = .7f + .3f * Mathf.Sin(t * 31 * Mathf.PI * 2);
+                        phase += Mathf.Lerp(120, 70, u) / Rate;
+                        s = (low - low2) * flutter * Env(u, .04f, .9f) * 1.1f + Mathf.Sin(phase * Mathf.PI * 2) * Env(u, .01f, 5) * .5f;
+                        break;
+                    }
+                    case Sfx.Bump:
+                    {
+                        // Choque sordo contra un obstáculo.
+                        phase += Mathf.Lerp(150, 55, u) / Rate;
+                        low += (noise - low) * .2f;
+                        s = Mathf.Sin(phase * Mathf.PI * 2) * Env(u, .003f, 5) * .9f + low * Env(u, .002f, 8) * .6f;
                         break;
                     }
                 }

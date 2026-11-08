@@ -13,6 +13,7 @@ namespace MagicWars
     {
         public Material Stone, DarkStone, Gold, Fire, Robe, Skin, Teal, Red, RivalRobe, RivalFire;
         public Material IceRobe, IceCrystal, IceRobe2, IceCrystal2, WallIce;
+        public Material WaterRobe, WaterOrb, WaterRobe2, WaterOrb2;
         public Material FxSolid, FxSoft;
         public Texture2D SoftGlow;
 
@@ -32,6 +33,7 @@ namespace MagicWars
 
         public bool Complete =>
             Stone && DarkStone && Gold && Fire && Robe && Skin && Teal && Red && RivalRobe && RivalFire &&
-            IceRobe && IceCrystal && IceRobe2 && IceCrystal2 && WallIce && FxSolid && FxSoft && SoftGlow;
+            IceRobe && IceCrystal && IceRobe2 && IceCrystal2 && WallIce && WaterRobe && WaterOrb && WaterRobe2 && WaterOrb2 &&
+            FxSolid && FxSoft && SoftGlow;
     }
 }

@@ -12,6 +12,7 @@ namespace MagicWars
     {
         public static Material Stone, DarkStone, Gold, Fire, Robe, Skin, Teal, Red, RivalRobe, RivalFire;
         public static Material IceRobe, IceCrystal, IceRobe2, IceCrystal2, WallIce;
+        public static Material WaterRobe, WaterOrb, WaterRobe2, WaterOrb2;
         public static readonly Vector3 Spawn = new Vector3(0, 0, -4);
         public static readonly Vector3 DuelPlayerSpawn = new Vector3(0, 0, -6.5f);
         public static readonly Vector3 DuelRivalSpawn = new Vector3(0, 0, 6.5f);
@@ -34,7 +35,12 @@ namespace MagicWars
             ["IceCrystal"] = (new Color(.62f, .92f, 1), true),
             ["IceRobe2"] = (new Color(.62f, .7f, .98f), false),
             ["IceCrystal2"] = (new Color(.76f, .8f, 1), true),
-            ["WallIce"] = (new Color(.5f, .78f, .98f), false),
+            // Con emisión activada, como el muro que ya se probó: su brillo real lo fija el tinte del muro (IceWall.ApplyShape).
+            ["WallIce"] = (new Color(.5f, .78f, .98f), true),
+            ["WaterRobe"] = (new Color(.1f, .36f, .72f), false),
+            ["WaterOrb"] = (new Color(.25f, .68f, 1), true),
+            ["WaterRobe2"] = (new Color(.2f, .25f, .66f), false),
+            ["WaterOrb2"] = (new Color(.42f, .55f, 1), true),
         };
 
         /// <summary>
@@ -70,6 +76,7 @@ namespace MagicWars
             MagicProjectile.Active.Clear();
             EmberSeal.Active.Clear();
             IceWall.Active.Clear();
+            WaterPuddle.Active.Clear();
             ChosenElements[0] = ChosenElements[1] = Element.Fire;
             ShowMenuOnStart = true;
             ArenaSession.MenuPadOnly = null;
@@ -115,6 +122,7 @@ namespace MagicWars
             MagicProjectile.Active.Clear();
             EmberSeal.Active.Clear();
             IceWall.Active.Clear();
+            WaterPuddle.Active.Clear();
             Fx.Reset();
             ArenaAudio.Reset();
             Build(mode);
@@ -150,6 +158,12 @@ namespace MagicWars
             // El cinturón marca al jugador en los magos de hielo (dorado = tú o J1, violeta = J2).
             WizardLook.IcePlayer.BeltMaterial = Gold;
             WizardLook.IceRival.BeltMaterial = RivalRobe;
+            WizardLook.WaterPlayer.RobeMaterial = WaterRobe;
+            WizardLook.WaterPlayer.FlameMaterial = WaterOrb;
+            WizardLook.WaterRival.RobeMaterial = WaterRobe2;
+            WizardLook.WaterRival.FlameMaterial = WaterOrb2;
+            WizardLook.WaterPlayer.BeltMaterial = Gold;
+            WizardLook.WaterRival.BeltMaterial = RivalRobe;
         }
 
         public static GameObject Build() => Build(ArenaMode.Training);
@@ -203,7 +217,7 @@ namespace MagicWars
             }
 
             Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : Element.Fire;
-            string firstName = first == Element.Ice ? "Aprendiz de hielo" : "Aprendiz de fuego";
+            string firstName = "Aprendiz de " + ElementSettings.Name(first).ToLowerInvariant();
             if (mode == ArenaMode.Training)
             {
                 Player = SpawnWizard(root.transform, firstName, Spawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
@@ -252,7 +266,7 @@ namespace MagicWars
         /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>
         static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
         {
-            bool ice = element == Element.Ice;
+            bool ice = element == Element.Ice, water = element == Element.Water;
             var obj = new GameObject(name);
             obj.transform.SetParent(root);
             obj.transform.position = position;
@@ -263,6 +277,9 @@ namespace MagicWars
             controller.radius = Wizard.BodyRadius;
             controller.stepOffset = .25f;
             controller.skinWidth = .03f;
+            // Sin mínimo: con muchos fotogramas por segundo, los arranques lentos sobre el hielo son pasos de menos de 1 mm
+            // y el valor por defecto (0,001 m) los descartaría.
+            controller.minMoveDistance = 0;
             var wizard = obj.AddComponent<Wizard>();
             wizard.Look = look;
             wizard.Team = team;
@@ -274,7 +291,7 @@ namespace MagicWars
             Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
             Cone("Sombrero", .38f, 0, .8f, new Vector3(0, 1.55f, 0), look.RobeMaterial, wizard.Body);
             Shape("Cinturón", PrimitiveType.Cylinder, new Vector3(0, .66f, 0), new Vector3(.78f, .055f, .78f), look.BeltMaterial ? look.BeltMaterial : Gold, wizard.Body, false);
-            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice ? Stone : Gold, wizard.Body, false);
+            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice || water ? Stone : Gold, wizard.Body, false);
             // El tamaño del ascua lo anima Wizard (crece cuando el mago avisa de un ataque). En el hielo es un cristal.
             var ember = Shape("Ascua del bastón", ice ? PrimitiveType.Cube : PrimitiveType.Sphere, new Vector3(.48f, 1.48f, .3f), Vector3.one * .24f, look.FlameMaterial, wizard.Body, false);
             if (ice)
@@ -289,7 +306,17 @@ namespace MagicWars
                     crystal.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 20, 0, -Mathf.Cos(a) * 20);
                 }
             }
-            wizard.Kit = ice ? obj.AddComponent<IceSpells>() : obj.AddComponent<FireSpells>();
+            if (water)
+            {
+                // Agua: orbe que flota sobre el bastón, cuello de olas y gotas en el sombrero (redondo, no facetado como el hielo).
+                Shape("Cuello de agua", PrimitiveType.Sphere, new Vector3(0, 1.05f, 0), new Vector3(.66f, .1f, .66f), look.FlameMaterial, wizard.Body, false);
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = (i * 120 + 60) * Mathf.Deg2Rad;
+                    Shape("Gota del sombrero", PrimitiveType.Sphere, new Vector3(Mathf.Cos(a) * .27f, 1.6f, Mathf.Sin(a) * .27f), new Vector3(.1f, .14f, .1f), look.FlameMaterial, wizard.Body, false);
+                }
+            }
+            wizard.Kit = ice ? obj.AddComponent<IceSpells>() : water ? obj.AddComponent<WaterSpells>() : obj.AddComponent<FireSpells>();
             wizard.Kit.Settings = ElementSettings.Current;
             if (human) wizard.Brain = obj.AddComponent<PlayerWizardInput>();
             else

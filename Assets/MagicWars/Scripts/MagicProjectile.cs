@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MagicWars
 {
-    public enum ProjectileKind { Fireball, SentinelShot, IceShard }
+    public enum ProjectileKind { Fireball, SentinelShot, IceShard, WaterPulse }
 
     public sealed class MagicProjectile : MonoBehaviour
     {
@@ -23,6 +23,8 @@ namespace MagicWars
         public Element Element { get; private set; }
         public float SlowAmount { get; private set; }
         public float SlowDuration { get; private set; }
+        /// <summary>Metros que empuja al mago alcanzado (pulso de agua).</summary>
+        public float PushDistance { get; private set; }
         public WizardLook Look { get; private set; }
         Vector3 direction, baseScale;
         Collider owner;
@@ -44,15 +46,17 @@ namespace MagicWars
         /// </summary>
         public static MagicProjectile Launch(ProjectileKind kind, Vector3 position, Vector3 direction, int team, Collider owner, float muzzle, WizardLook look)
         {
-            look ??= kind == ProjectileKind.Fireball ? WizardLook.Player : kind == ProjectileKind.IceShard ? WizardLook.IcePlayer : WizardLook.Sentinel;
-            bool fireball = kind == ProjectileKind.Fireball, shard = kind == ProjectileKind.IceShard;
-            var material = look.FlameMaterial ? look.FlameMaterial : (fireball ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : ArenaWorld.Red);
+            look ??= kind == ProjectileKind.Fireball ? WizardLook.Player : kind == ProjectileKind.IceShard ? WizardLook.IcePlayer : kind == ProjectileKind.WaterPulse ? WizardLook.WaterPlayer : WizardLook.Sentinel;
+            bool fireball = kind == ProjectileKind.Fireball, shard = kind == ProjectileKind.IceShard, pulse = kind == ProjectileKind.WaterPulse;
+            var material = look.FlameMaterial ? look.FlameMaterial : (fireball ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : pulse ? ArenaWorld.WaterOrb : ArenaWorld.Red);
             direction.y = 0;
             direction = direction.sqrMagnitude > 0 ? direction.normalized : Vector3.forward;
-            // La esquirla es un cristal alargado que gira; la bola de fuego y el pulso, esferas.
-            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : Vector3.one * (fireball ? .4f : .3f);
-            var obj = ArenaWorld.Shape(fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : "Pulso del centinela", shard ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
+            // La esquirla es un cristal alargado que gira; el pulso de agua, una gota ancha y aplastada que ondula.
+            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : pulse ? new Vector3(.5f, .26f, .36f) : Vector3.one * (fireball ? .4f : .3f);
+            string label = fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : pulse ? "Pulso de agua" : "Pulso del centinela";
+            var obj = ArenaWorld.Shape(label, shard ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
             if (shard) obj.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0, 0, 45);
+            if (pulse) obj.transform.rotation = Quaternion.LookRotation(direction);
             obj.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var projectile = obj.AddComponent<MagicProjectile>();
             projectile.direction = direction;
@@ -68,6 +72,12 @@ namespace MagicWars
                     var ice = ElementSettings.Ice;
                     projectile.Speed = ice.VelocidadEsquirla; projectile.Damage = ice.DanoEsquirla; projectile.Element = Element.Ice;
                     projectile.SlowAmount = ice.Ralentizacion; projectile.SlowDuration = ice.DuracionRalentizacion;
+                    break;
+                case ProjectileKind.WaterPulse:
+                    var water = ElementSettings.Water;
+                    projectile.Speed = water.VelocidadPulso; projectile.Damage = water.DanoPulso; projectile.Element = Element.Water;
+                    projectile.PushDistance = water.Empuje;
+                    projectile.remaining = water.AlcancePulso / Mathf.Max(.1f, water.VelocidadPulso);
                     break;
                 default:
                     projectile.Speed = HostileSpeed; projectile.Damage = HostileDamage; projectile.Element = Element.Neutral;
@@ -88,10 +98,10 @@ namespace MagicWars
         {
             var trail = gameObject.AddComponent<TrailRenderer>();
             trail.sharedMaterial = Fx.Soft;
-            bool shard = Kind == ProjectileKind.IceShard;
-            trail.time = Hostile ? .22f : shard ? .2f : .16f;
+            bool shard = Kind == ProjectileKind.IceShard, pulse = Kind == ProjectileKind.WaterPulse;
+            trail.time = Hostile ? .22f : shard ? .2f : pulse ? .25f : .16f;
             trail.minVertexDistance = .05f;
-            trail.widthMultiplier = Hostile ? .26f : shard ? .22f : .38f;
+            trail.widthMultiplier = Hostile ? .26f : shard ? .22f : pulse ? .45f : .38f;
             trail.widthCurve = AnimationCurve.Linear(0, 1, 1, 0);
             var color = Look.Trail;
             var gradient = new Gradient();
@@ -114,6 +124,13 @@ namespace MagicWars
                     transform.Rotate(0, 0, Time.deltaTime * 900, Space.Self);
                     if (Random.value < .3f) Fx.Sparks(transform.position, Look.Light, 1, .4f, .06f, .3f);
                 }
+                else if (Kind == ProjectileKind.WaterPulse)
+                {
+                    // Ondula (se ensancha y se estrecha) y deja caer gotas.
+                    float wave = Mathf.Sin(Time.time * 22);
+                    transform.localScale = new Vector3(baseScale.x * (1 + wave * .18f), baseScale.y * (1 - wave * .12f), baseScale.z);
+                    if (Random.value < .4f) Fx.Sparks(transform.position, Look.Light, 1, .5f, .07f, .35f, Vector3.down);
+                }
                 else if (!Hostile && Random.value < .35f) Fx.Embers(transform.position, Look.Trail, 1, .05f, .14f, .35f);
             }
         }
@@ -134,6 +151,7 @@ namespace MagicWars
         void Advance(float distance)
         {
             if (spent) return;
+            Vector3 from = transform.position;
             var hits = Physics.SphereCastAll(transform.position, Radius, direction, distance, ~0, QueryTriggerInteraction.Ignore);
             int best = -1;
             float bestDistance = float.MaxValue;
@@ -155,17 +173,20 @@ namespace MagicWars
             if (best < 0)
             {
                 transform.position += direction * distance;
+                // Al pasar por encima de un charco: el hielo lo congela y el fuego lo deshiela (y sigue de largo).
+                WaterPuddle.ProjectileCrossed(from, transform.position, Element);
                 return;
             }
             var hit = hits[best];
             // Un choque con distancia 0 significa que ya estaba dentro de ese collider.
             Vector3 point = hit.distance <= 0 && hit.point == Vector3.zero ? transform.position : hit.point;
             transform.position += direction * hit.distance;
+            WaterPuddle.ProjectileCrossed(from, transform.position, Element);
             spent = true;
             bool damaged = false;
             var target = hit.collider.GetComponentInParent<IDamageable>();
             if (target != null && (target is IceWall || target.Team != Team))
-                damaged = CombatRules.Hit(target, Damage, direction, Team, Element, SlowAmount, SlowDuration);
+                damaged = CombatRules.Hit(target, Damage, direction, Team, Element, SlowAmount, SlowDuration, PushDistance);
             // Los golpes a magos y muros ya suenan en su propio código.
             ImpactEffect(point, damaged, target is Wizard || target is IceWall);
             Remove();
@@ -175,6 +196,16 @@ namespace MagicWars
         {
             if (!Fx.Active) return;
             var color = Look.Trail;
+            if (Kind == ProjectileKind.WaterPulse)
+            {
+                // Salpicadura: gotas que caen y una onda en el suelo.
+                Fx.Flash(point, new Color(.6f, .85f, 1, .8f), damaged ? 1 : .7f, .12f);
+                Fx.Sparks(point, Look.Light, damaged ? 18 : 12, damaged ? 4.5f : 3.5f, .09f, .45f, Vector3.down * .3f - direction * .5f);
+                Fx.Pulse(new Vector3(point.x, .05f, point.z), Fx.Ring, .2f, damaged ? 1.1f : .8f, new Color(.6f, .85f, 1, .8f), new Color(.3f, .6f, 1, 0), .3f);
+                ArenaAudio.Play(Sfx.WaterHit, point, damaged ? .9f : .6f, .1f, Look.Pitch);
+                if (damaged && !hitWizard) ArenaCamera.Shake(.08f);
+                return;
+            }
             if (Kind == ProjectileKind.IceShard)
             {
                 Fx.Flash(point, Color.Lerp(Look.Light, Color.white, .5f), damaged ? .9f : .6f, .12f);
@@ -226,6 +257,13 @@ namespace MagicWars
         bool exploded;
         MeshRenderer outline, dashes, fill, core;
 
+        /// <summary>Todavía avisando (no ha explotado ni se ha apagado).</summary>
+        public bool IsWarning => !exploded;
+        /// <summary>Fracción del aviso transcurrida (0..1).</summary>
+        public float Progress => Mathf.Clamp01(timer / Warning);
+        public bool Extinguished { get; private set; }
+        public bool Exploded { get; private set; }
+
         public static EmberSeal Cast(Vector3 point) => Cast(point, Teams.Player, WizardLook.Player);
 
         public static EmberSeal Cast(Vector3 point, int team, WizardLook look)
@@ -274,6 +312,7 @@ namespace MagicWars
         void Explode()
         {
             exploded = true;
+            Exploded = true;
             int hits = Detonate(transform.position, Team);
             outline.enabled = dashes.enabled = fill.enabled = core.enabled = false;
             Vector3 p = transform.position;
@@ -286,6 +325,26 @@ namespace MagicWars
             Fx.Embers(p, Look.Flame, 22, Radius * .8f, .3f, 1f);
             ArenaAudio.Play(Sfx.SealBoom, p, 1, .05f, Look.Pitch);
             ArenaCamera.Shake(hits > 0 ? .45f : .3f);
+        }
+
+        /// <summary>
+        /// Un charco ha caído sobre su centro durante el aviso: se apaga sin explotar, con vapor y siseo.
+        /// </summary>
+        public void Extinguish()
+        {
+            if (exploded) return;
+            exploded = true;
+            Extinguished = true;
+            timer = Warning; // se destruye en el siguiente fotograma
+            if (outline) outline.enabled = dashes.enabled = fill.enabled = core.enabled = false;
+            if (!Fx.Active) { ArenaWorld.Dispose(gameObject); return; }
+            Vector3 p = transform.position;
+            // Columna de vapor blanco: se distingue de la explosión naranja.
+            Fx.Embers(p, new Color(.95f, .97f, 1, .9f), 40, Radius * .7f, .55f, 1.5f);
+            Fx.Embers(p, new Color(.75f, .8f, .85f, .7f), 16, Radius * .4f, .7f, 2f);
+            Fx.Pulse(p + Vector3.up * .02f, Fx.Ring, Radius, Radius * .2f, new Color(1, 1, 1, .9f), new Color(.6f, .85f, 1, 0), .4f);
+            Fx.Text(p + Vector3.up * 1.8f, "¡SELLO APAGADO!", new Color(.7f, .9f, 1), 1.25f);
+            ArenaAudio.Play(Sfx.Extinguish, p, 1, .03f);
         }
 
         /// <summary>Apaga el sello sin explotar (fin de ronda).</summary>
@@ -329,6 +388,8 @@ namespace MagicWars
                 push.y = 0;
                 CombatRules.Hit(wall, Damage, push.sqrMagnitude > .01f ? push.normalized : Vector3.forward, team, Element.Fire);
             }
+            // El fuego del sello también deshiela los charcos congelados que toca.
+            WaterPuddle.SealExploded(center, Radius);
             return count;
         }
 

@@ -12,20 +12,20 @@
 
 Puedes elegir con el ratón, con las teclas 1 a 5 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
 
-## Elegir elemento: fuego o hielo
+## Elegir elemento: fuego, hielo o agua
 
 Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige tu elemento»**:
 
 | Teclado y ratón | Mando (el que eligió el modo) |
 |---|---|
-| **1** = fuego · **2** = hielo (directo) | Cruceta o stick ◄ ► para elegir |
+| **1** = fuego · **2** = hielo · **3** = agua (directo) | Cruceta o stick ◄ ► para elegir |
 | ← / → (o A / D) y **Enter** | **A / Cruz** para confirmar |
 | Clic en una tarjeta | **B / Círculo** para volver |
 | **Esc** para volver al menú | |
 
-Cada tarjeta muestra las dos habilidades del elemento y sus valores. El **rival de la computadora es siempre un mago de fuego**: puedes enfrentarlo con cualquiera de los dos elementos.
+Cada tarjeta muestra las dos habilidades del elemento y sus valores. El **rival de la computadora es siempre un mago de fuego**: puedes enfrentarlo con cualquiera de los tres elementos.
 
-En el **duelo local** cada jugador elige en la sala **con su propio dispositivo**: J1 con **A / D** o **← / →** (o clic) si juega con teclado y ratón; con mando, cada uno con la **cruceta ◄ ►** de su mando. Ambos pueden elegir el mismo elemento. Un mando sin asignar no cambia nada. La elección se recuerda para la siguiente partida.
+En el **duelo local** cada jugador elige en la sala **con su propio dispositivo**: J1 con **A / D** o **← / →** (o clic) si juega con teclado y ratón; con mando, cada uno con la **cruceta ◄ ►** de su mando (fuego ← hielo → agua; ▲ ▼ van pasando por los tres). Ambos pueden elegir el mismo elemento. Un mando sin asignar no cambia nada. La elección se recuerda para la siguiente partida.
 
 ## Controles
 
@@ -33,8 +33,8 @@ En el **duelo local** cada jugador elige en la sala **con su propio dispositivo*
 |---|---|---|
 | Moverse | WASD o flechas | Stick izquierdo |
 | Apuntar | Ratón | Stick derecho (al soltar conserva la dirección) |
-| Disparo principal (bola de fuego o esquirla) | Clic izquierdo (mantener para repetir) | RT / R2 |
-| Hechizo secundario (sello o muro) | Clic derecho o Q | LT / L2 (la inclinación del stick derecho marca la distancia) |
+| Disparo principal (bola de fuego, esquirla o pulso de agua) | Clic izquierdo (mantener para repetir) | RT / R2 |
+| Hechizo secundario (sello, muro o charco) | Clic derecho o Q | LT / L2 (la inclinación del stick derecho marca la distancia) |
 | Esquivar | Espacio + dirección; sin dirección avanza hacia el apuntado | A / Cruz |
 | Pausar | Esc (muestra los controles) | Start / Options |
 | Ajustes (en pausa) | O o el botón «Ajustes» | Y / Triángulo |
@@ -81,12 +81,13 @@ Los multiplicadores se editan en **Magic Wars → Ajustes del rival** (apartados
 
 ## Reglas comunes de los magos
 
-Las reglas son **las mismas para todos los magos, sean de fuego o de hielo y los controle quien los controle** (están en `Wizard.cs`):
+Las reglas son **las mismas para todos los magos, sean de fuego, hielo o agua y los controle quien los controle** (están en `Wizard.cs`):
 
 - **Vida**: 200. Tras un golpe, 0,5 s de protección (parpadeo).
 - **Esquiva**: 0,16 s de recorrido más 0,06 s de protección; los proyectiles te atraviesan. Recarga 1,25 s. **La ralentización no afecta a la esquiva.**
 - **Velocidad**: 5,5 m/s como máximo (menos si estás ralentizado).
 - **Bandos**: nadie daña a su propio bando ni a sí mismo. Las columnas bloquean los proyectiles de todos.
+- **Empuje y hielo**: cualquier mago puede ser empujado por un pulso de agua y resbala sobre cualquier charco congelado, sea de quien sea (ver «Mago de agua»).
 
 ## Mago de fuego (igual que antes)
 
@@ -127,7 +128,50 @@ Aspecto: **túnica azul clara**, cristal en el bastón, cuello de escarcha, cris
 | Esquirla de hielo | ×0,5 | 10 | 16 |
 | Disparo de centinela | ×1 | 25 | 7 |
 
-Cuando el fuego lo alcanza, el muro suelta **vapor y gotas**, muestra «-70 ¡SE DERRITE!», aparece «¡SE DERRITE!» sobre su barra y suena un siseo. Si lo destruye el fuego se ve «¡MURO DERRETIDO!» con una nube de vapor y un charco que se desvanece (solo visual: aún no hay charcos con efecto).
+Cuando el fuego lo alcanza, el muro suelta **vapor y gotas**, muestra «-70 ¡SE DERRITE!», aparece «¡SE DERRITE!» sobre su barra y suena un siseo. Si lo destruye el fuego se ve «¡MURO DERRETIDO!» con una nube de vapor y una mancha de agua que se desvanece (solo visual: no es un charco del mago de agua). El pulso de agua le hace su daño normal (×1).
+
+## Mago de agua
+
+Aspecto: **túnica azul marino** (J1) o **índigo** (J2), orbe de agua sobre el bastón, cuello de agua y gotas en el sombrero; caen gotas del orbe aunque esté quieto. Las marcas de jugador no cambian: **naranja para ti o J1 y violeta para J2**.
+
+| Habilidad | Valores |
+|---|---|
+| **Pulso de agua** (principal) | **12 de daño** (menos que la esquirla y la bola de fuego) · 15 m/s · alcance 9 m · recarga 0,6 s · **empuja 2,4 m** en la dirección del disparo |
+| **Charco** (secundario) | Alcance 6 m · **radio 1,5 m** · **dura 9 s** como máximo · recarga 6 s |
+
+**Empuje:** el mago alcanzado retrocede 2,4 m en suelo normal («¡EMPUJÓN!»). Si choca con una columna, un muro de hielo o el borde de la arena, **se detiene en seco** («¡CHOCA!» y un golpe sordo): no atraviesa ni se desliza a lo largo del obstáculo. No empuja si esquiva ni fuera del combate. Empuja aunque el golpe no haga daño por la protección de medio segundo tras otro golpe.
+
+**Antes de lanzar el charco** ves dónde caerá y cuánto suelo cubrirá: un **arco** desde el bastón, el **círculo discontinuo** del borde, el **área** sombreada y el **centro**. Con ratón sigue al puntero; con mando, la inclinación del stick derecho (a fondo = 6 m, a medias = más cerca). Gris = en recarga. Si el centro de un sello de brasas queda dentro, el borde se pone **blanco** y aparece «¡APAGA EL SELLO!».
+
+**Agua, suelo congelado y muro de hielo se distinguen por su forma y su movimiento:**
+
+| | Forma | Movimiento | Color |
+|---|---|---|---|
+| Agua (charco) | Redonda, plana | El borde ondula y salen ondas del centro | Azul intenso, translúcido |
+| Suelo congelado | **Hexágono** plano con grietas | Quieto; solo destellos | Blanco azulado, borde blanco |
+| Muro de hielo | Bloque alto con picos | Se alza, se agrieta y se encoge | Azul claro sólido |
+
+**Interacciones** (el terreno es de todos: afecta igual a quien lo creó y al rival):
+
+| Qué pasa | Resultado |
+|---|---|
+| Una **esquirla de hielo** pasa por encima de un charco | Se **congela** («¡CONGELADO!», crujido). La esquirla sigue su camino. |
+| Un mago pisa el **suelo congelado** | Acelera, frena y gira con el **15 % del agarre** («RESBALA» sobre su cabeza y en su panel). Un empuje sobre el hielo frena menos y lo lleva más lejos. Al salir del hexágono recupera **al instante** su control normal. |
+| Una **bola de fuego** pasa por encima del suelo congelado (o explota encima un sello) | Vuelve a ser **agua** («¡SE DESHIELA!», vapor y goteo). Sobre agua, el fuego no hace nada. |
+| Un charco cae sobre el **centro** de un sello de brasas que aún avisa | El sello **se apaga sin explotar**: columna de **vapor blanco** (no la explosión naranja), «¡SELLO APAGADO!» y siseo. Si el charco solo toca el borde: «¡No cubre el centro!» y el sello explota. Si llega cuando ya explotó, no pasa nada. |
+| Se acaba la duración del charco | Desaparece a los 9 s desde que cayó: **congelarlo o deshelarlo no la alarga**. En su último segundo se encoge. |
+| Termina, se repite o se revancha la ronda, o cambias de modo | Todos los charcos (líquidos o congelados) desaparecen. |
+
+## Combo agua + hielo en menos de dos minutos
+
+1. Abre `MagicWars.exe` → **3 · Duelo local**. Conecta un mando y pulsa **A** en él (J2). J1 pulsa **D dos veces** (AGUA); J2, la **cruceta ► una vez** (HIELO). **Enter**.
+2. Tras la cuenta atrás, J1 (WASD) rodea a J2 por un lado y se coloca **detrás** de él, entre J2 y el muro del fondo. J2 no se mueve (si juegas solo, deja el mando en la mesa: J2 apunta hacia el centro de la arena).
+3. **Paso 1 · charco:** J1 apunta con el ratón unos 2,5 m **delante de J2**, en el hueco entre las dos columnas de arriba. Mira la vista previa azul y pulsa **Q**: el agua redonda ondula.
+4. **Paso 2 · hielo:** pulsa **RT** en el mando de J2. La esquirla cruza el charco: «¡CONGELADO!», se vuelve un hexágono blanco y quieto.
+5. **Paso 3 · empujón:** J1 hace **clic izquierdo sobre J2**. «¡EMPUJÓN!»: J2 resbala sobre el hielo más de lo normal y aparece «RESBALA». Mueve el stick izquierdo de J2: arranca y frena despacio; al salir del hexágono vuelve a responder como siempre.
+6. Pulsa **R**: la ronda se repite sin charcos.
+
+Para ver el **sello apagado**: **2 · Duelo de práctica** → **3** (agua). Cuando el rival lance su sello (círculo naranja que se llena), apunta a su centro (el borde de tu vista previa se pone blanco: «¡APAGA EL SELLO!») y pulsa **Q** antes de que se llene.
 
 ## Duelo de práctica
 
@@ -158,9 +202,9 @@ Cuando el fuego lo alcanza, el muro suelta **vapor y gotas**, muestra «-70 ¡SE
 | Probabilidad de esquiva | Al ver venir un proyectil | 0,35 |
 | Usar sello / Probabilidad de sello | Si usa el sello y con qué frecuencia | sí / 0,35 |
 
-## Ajustar fuego y hielo
+## Ajustar fuego, hielo y agua
 
-**Magic Wars → Ajustes de los elementos** abre `Assets/MagicWars/Resources/ElementSettings.asset`. También aparecen dentro del componente *Fire Spells* o *Ice Spells* de cada mago durante el juego. Puedes cambiar daño, velocidad y recarga de cada disparo; daño, radio, aviso, recarga y alcance del sello; ralentización (fuerza, duración y tope); vida, duración, recarga, alcance, aviso y medidas del muro; y los multiplicadores del fuego y del hielo contra el muro. Los valores de las tablas de arriba son los iniciales.
+**Magic Wars → Ajustes de los elementos** abre `Assets/MagicWars/Resources/ElementSettings.asset`. También aparecen dentro del componente *Fire Spells*, *Ice Spells* o *Water Spells* de cada mago durante el juego. Del **agua** puedes cambiar daño, velocidad, recarga, alcance y **empuje** del pulso; **radio, duración máxima, recarga y alcance** del charco; el **agarre sobre el hielo** y cuánto frena un empuje sobre el hielo. Puedes cambiar daño, velocidad y recarga de cada disparo; daño, radio, aviso, recarga y alcance del sello; ralentización (fuerza, duración y tope); vida, duración, recarga, alcance, aviso y medidas del muro; y los multiplicadores del fuego y del hielo contra el muro. Los valores de las tablas de arriba son los iniciales.
 
 ## Duelo local y mandos
 
@@ -179,10 +223,11 @@ Si se desconecta un mando asignado, el juego se pausa. Reconecta el mismo o puls
 En `Assets/MagicWars/Scripts`:
 
 - `Wizard.cs`: **reglas comunes** del mago (movimiento, esquiva, vida, daño, bandos, ralentización, recargas). No sabe quién lo controla ni qué elemento es.
-- `SpellKit.cs`: base de las habilidades de un elemento. `FireSpells.cs` (bola de fuego y sello) e `IceSpells.cs` (esquirla y muro).
+- `SpellKit.cs`: base de las habilidades de un elemento. `FireSpells.cs` (bola de fuego y sello), `IceSpells.cs` (esquirla y muro) y `WaterSpells.cs` (pulso, charco y su vista previa).
+- `WaterPuddle.cs`: el charco (agua, hielo, deshielo, duración máxima, sellos apagados). El empuje y el agarre sobre el hielo están en `Wizard.cs`.
 - `ElementSettings.cs`: valores de fuego y hielo editables en el Inspector.
 - `IceWall.cs`: el muro de hielo (colocación, aviso, vida, duración, derretido).
-- `MagicProjectile.cs`: bola de fuego, esquirla, disparo de centinela y sello de brasas. `Combat.cs`: bandos, aspecto de cada mago y regla de impacto (el fuego multiplica su daño contra el muro).
+- `MagicProjectile.cs`: bola de fuego, esquirla, pulso de agua, disparo de centinela y sello de brasas (que el agua puede apagar). `Combat.cs`: bandos, aspecto de cada mago y regla de impacto (el fuego multiplica su daño contra el muro).
 - `PlayerWizardInput.cs` y `LocalPlayers.cs`: control humano (teclado, ratón y mandos asignados).
 - `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes.
 - `DuelMatch.cs`: rondas (cuenta atrás, combate, resultado, revancha; limpia proyectiles, sellos y muros).
@@ -198,9 +243,9 @@ En `Assets/MagicWars/Scripts`:
 
 ## Comprobaciones automáticas
 
-- **Magic Wars → Validar y preparar prototipo**: genera los recursos, recrea la escena y comprueba 104 reglas: daño, coberturas, esquiva y sellos de ambos bandos, recargas iguales, combate desactivado, reinicios sin duplicados y, del hielo, daño y ralentización (sin acumularse y con recuperación), colocación del muro (columnas, braseros, muñecos, personajes, fuera de la arena, otros muros), bloqueo de movimiento, proyectiles y sello, derretido por fuego frente a hielo, duración, muro bloqueado si alguien entra en el aviso, combinaciones de elementos en el duelo local y, de los ajustes, límites, guardado, «Restaurar», valores de cada dificultad y mismo daño y recargas para los dos magos en Fácil y Difícil. Guarda capturas del encuadre en `PrototypeChecks`.
-- **Magic Wars → Prueba automática en Play**: juega sola en el editor con teclado y ratón simulados (entrenamiento y duelo con fuego, duelo y entrenamiento con hielo, pausa, menú, victoria, derrota, revanchas; ajustes desde el menú y la pausa, temblor al 0 % y al 50 %, y cómo juega el rival en Fácil y en Difícil). Informe en `PrototypeChecks/editor/informe.txt`.
-- **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento, elección con mando en el modo de una persona y ajustes solo con mando (menú y pausa). Informe en `PrototypeChecks/local/informe.txt`.
+- **Magic Wars → Validar y preparar prototipo**: genera los recursos, recrea la escena y comprueba 143 reglas: daño, coberturas, esquiva y sellos de ambos bandos, recargas iguales, combate desactivado, reinicios sin duplicados y, del hielo, daño y ralentización (sin acumularse y con recuperación), colocación del muro (columnas, braseros, muñecos, personajes, fuera de la arena, otros muros), bloqueo de movimiento, proyectiles y sello, derretido por fuego frente a hielo, duración, muro bloqueado si alguien entra en el aviso, combinaciones de elementos en el duelo local y, de los ajustes, límites, guardado, «Restaurar», valores de cada dificultad y mismo daño y recargas para los dos magos en Fácil y Difícil; y, del agua, daño y empuje del pulso (en campo abierto y detenido por columna, muro de hielo y borde de la arena), charco donde se apunta, congelado por esquirla, peor arranque, frenado y giro sobre el hielo y recuperación al salir, empuje más largo sobre hielo, deshielo por fuego y por sello, duración máxima, sello apagado (y no si solo toca el borde), limpieza al terminar o reiniciar la ronda y combinaciones con agua en el duelo local. Guarda capturas del encuadre en `PrototypeChecks` (también `arena-agua-terreno-1280x720.png`: agua, hielo y muro uno al lado del otro).
+- **Magic Wars → Prueba automática en Play**: juega sola en el editor con teclado y ratón simulados (entrenamiento y duelo con fuego, duelo y entrenamiento con hielo, pausa, menú, victoria, derrota, revanchas; ajustes desde el menú y la pausa, temblor al 0 % y al 50 %, cómo juega el rival en Fácil y en Difícil; y el agua: entrenamiento, vista previa con ratón, congelar, resbalar, deshielar, duración máxima, sello apagado a tiempo y tarde, duelo contra la IA con empujones, pausa y R sin charcos). Informe en `PrototypeChecks/editor/informe.txt`.
+- **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento, elección con mando en el modo de una persona, ajustes solo con mando (menú y pausa) y **la ronda de agua contra hielo**: J1 pone el charco entre dos columnas, J2 lo congela con RT, J1 empuja a J2 al hielo, J2 arranca despacio y recupera el control al salir, J1 también resbala en su propio charco, y reinicio y revancha sin charcos; además, la vista previa del charco con el stick derecho y LT. Informe en `PrototypeChecks/local/informe.txt`.
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local. No toques el ratón ni el teclado mientras se ejecuta.
 - **Ajustes guardados en el ejecutable**: en PowerShell, desde la carpeta del proyecto, `.\Herramientas\probar-ajustes-exe.ps1`. Abre el juego tres veces: cambia los ajustes (teclado, mando virtual y un clic de ratón real enviado a la ventana) y sale por el menú; al reabrir comprueba que siguen igual y que se aplican (volumen, rival en Difícil, cámara quieta) y restaura con un clic; al abrir por tercera vez comprueba los originales y borra su perfil de prueba. Informes y capturas en `PrototypeChecks/ejecutable/ajustes/`; `registro.txt` muestra lo que quedó en el registro de Windows tras cada arranque.
 
@@ -222,7 +267,8 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | Etiqueta | Qué contiene |
 |---|---|
 | `etapa3-fuego-hielo` | Fuego y hielo listos, antes de los ajustes |
-| `etapa3b-ajustes` | Esta versión: fuego, hielo y ajustes |
+| `etapa3b-ajustes` | Fuego, hielo y ajustes |
+| `etapa4-agua` | Esta versión: fuego, hielo, agua y ajustes |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 
@@ -236,4 +282,4 @@ Abre `MagicWars.exe`. En **4 · Ajustes** deja el volumen al 100 % y la dificult
 
 Los valores de los hechizos no cambian hasta tener estas impresiones.
 
-La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local con magos de fuego y de hielo y ajustes guardados, con formas, materiales y sonidos provisionales. La clase de agua, los charcos con efecto, nuevos mapas y la conexión por internet quedan para etapas siguientes.
+La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local con magos de fuego, hielo y agua y ajustes guardados, con formas, materiales y sonidos provisionales. El rival de la computadora solo juega con fuego y no aprovecha el terreno a propósito. Nuevos mapas y la conexión por internet quedan para etapas siguientes.

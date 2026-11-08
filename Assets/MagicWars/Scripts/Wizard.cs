@@ -43,6 +43,8 @@ namespace MagicWars
         public const float MoveSpeed = 5.5f;
         public const float BodyRadius = .34f, MuzzleDistance = .75f;
         const float Acceleration = 65f, Deceleration = 85f;
+        /// <summary>Frenado de los retrocesos (golpes y empujes), en m/s².</summary>
+        public const float KnockbackDecay = 40f;
         const float DashSpeed = 19f, DashDuration = .16f, DashGrace = .06f;
         const float InputBuffer = .15f, HurtProtection = .5f;
 
@@ -93,12 +95,26 @@ namespace MagicWars
         /// <summary>Velocidad máxima ahora mismo (con ralentización). La esquiva no se ralentiza.</summary>
         public float CurrentMaxSpeed => MoveSpeed * (1 - (IsSlowed ? SlowAmount : 0));
         public int TimesSlowed { get; private set; }
+
+        /// <summary>Sobre un charco congelado: acelera, frena y gira con mucho menos agarre.</summary>
+        public bool OnIce { get; private set; }
+        /// <summary>Agarre actual (1 = normal). Lo usan la aceleración y el frenado.</summary>
+        public float Grip => OnIce ? ElementSettings.Water.AgarreHielo : 1;
+        /// <summary>Retroceso que le queda (golpes y empujes del agua).</summary>
+        public Vector3 Knockback => knockback;
+        public bool IsBeingPushed => pushing;
+        public float LastPushTime { get; private set; } = -10;
+        public float LastPushStopTime { get; private set; } = -10;
+        public int PushesReceived { get; private set; }
+        /// <summary>Empujes que terminaron contra una columna, un muro de hielo o el borde de la arena.</summary>
+        public int PushesStopped { get; private set; }
         public event Action<Wizard> Died;
 
         CharacterController motor;
         Vector3 velocity, knockback, dashDirection;
         float dashTime, dodgeTime, hurtWait, flashTime, recoil, telegraph;
         float primaryPressed = -10, secondaryPressed = -10, dashPressed = -10, nextAfterimage, lastSecondaryWait;
+        bool pushing;
         Renderer[] bodyRenderers;
         Transform staffEmber;
         LineRenderer aimLine;
@@ -238,9 +254,13 @@ namespace MagicWars
 
         void Move(Vector3 input, float dt)
         {
+            bool wasOnIce = OnIce;
+            OnIce = WaterPuddle.FrozenAt(transform.position);
+            if (OnIce != wasOnIce && Application.isPlaying && !IsDead)
+                Fx.Pulse(transform.position + Vector3.up * .04f, Fx.Ring, .3f, .9f, new Color(.85f, .97f, 1, OnIce ? .9f : .5f), new Color(.85f, .97f, 1, 0), .25f);
             Vector3 desired = input * CurrentMaxSpeed;
-            // Acelera rápido, frena aún más rápido; cambiar de sentido usa el frenado.
-            float rate = input.sqrMagnitude < .01f || Vector3.Dot(desired, velocity) < 0 ? Deceleration : Acceleration;
+            // Acelera rápido, frena aún más rápido; cambiar de sentido usa el frenado. Sobre hielo, con menos agarre.
+            float rate = (input.sqrMagnitude < .01f || Vector3.Dot(desired, velocity) < 0 ? Deceleration : Acceleration) * Grip;
             velocity = Vector3.MoveTowards(velocity, desired, rate * dt);
             // Si la ralentización llega con el mago ya en marcha, la velocidad baja al nuevo tope enseguida.
             velocity = Vector3.ClampMagnitude(velocity, Mathf.Max(CurrentMaxSpeed, desired.magnitude));
@@ -262,9 +282,60 @@ namespace MagicWars
                     if (dashTrail) dashTrail.emitting = false;
                 }
             }
-            step += knockback;
-            knockback = Vector3.MoveTowards(knockback, Vector3.zero, 40 * dt);
+            Vector3 push = knockback;
+            step += push;
+            // Sobre hielo el retroceso frena menos: el empujado resbala más lejos.
+            float decay = KnockbackDecay * (OnIce ? ElementSettings.Water.FrenadoEmpujeHielo : 1);
+            knockback = Vector3.MoveTowards(knockback, Vector3.zero, decay * dt);
+            Vector3 before = transform.position;
             if (Motor.enabled) Motor.Move((step + Vector3.down * 5) * dt);
+            if (pushing) CheckPushBlocked(push, step, transform.position - before, dt);
+            if (OnIce && Application.isPlaying && (velocity + knockback).sqrMagnitude > 4 && UnityEngine.Random.value < .5f)
+                Fx.Sparks(transform.position + Vector3.up * .05f, new Color(.85f, .97f, 1), 1, 1.2f, .07f, .25f, -(velocity + knockback).normalized);
+        }
+
+        /// <summary>
+        /// Un empuje se detiene en seco si el mago apenas avanza en esa dirección: chocó con una columna,
+        /// un muro de hielo o el borde de la arena (también otro mago). No se desliza a lo largo del obstáculo.
+        /// </summary>
+        void CheckPushBlocked(Vector3 push, Vector3 step, Vector3 moved, float dt)
+        {
+            if (push.sqrMagnitude < .25f) { pushing = false; return; }
+            Vector3 dir = push.normalized;
+            float wanted = Vector3.Dot(step, dir) * dt, got = Vector3.Dot(new Vector3(moved.x, 0, moved.z), dir);
+            if (wanted < .02f || got >= wanted * .35f) return;
+            knockback = Vector3.zero;
+            pushing = false;
+            PushesStopped++;
+            LastPushStopTime = Time.time;
+            if (!Application.isPlaying) return;
+            Vector3 face = transform.position + Vector3.up * .8f + dir * BodyRadius;
+            Fx.Text(transform.position + Vector3.up * 2.2f, "¡CHOCA!", new Color(.75f, .9f, 1), .9f);
+            Fx.Sparks(face, new Color(.75f, .9f, 1), 12, 3, .1f, .35f, -dir);
+            Fx.Pulse(transform.position + Vector3.up * .05f, Fx.Ring, .3f, 1.1f, new Color(.6f, .85f, 1, .9f), new Color(.6f, .85f, 1, 0), .25f);
+            ArenaAudio.Play(Sfx.Bump, transform.position, .8f, .06f);
+            ArenaCamera.Shake(.18f);
+        }
+
+        /// <summary>
+        /// Empuje del agua: el mago retrocede <paramref name="distance"/> metros en suelo normal (más sobre hielo)
+        /// en esa dirección. No entra si esquiva, si está caído o fuera del combate.
+        /// </summary>
+        public bool Push(Vector3 direction, float distance)
+        {
+            direction.y = 0;
+            if (IsDead || IsDodging || !CombatActive || distance <= 0 || direction.sqrMagnitude < .001f) return false;
+            // Velocidad inicial que, frenando a KnockbackDecay, recorre justo 'distance' metros.
+            knockback = direction.normalized * Mathf.Sqrt(2 * KnockbackDecay * distance);
+            pushing = true;
+            LastPushTime = Time.time;
+            PushesReceived++;
+            if (Application.isPlaying)
+            {
+                Fx.Pulse(transform.position + Vector3.up * .05f, Fx.Ring, .4f, 1.2f, new Color(.4f, .75f, 1, .8f), new Color(.4f, .75f, 1, 0), .3f);
+                Fx.Text(transform.position + Vector3.up * 2.6f, "¡EMPUJÓN!", new Color(.5f, .8f, 1), .85f);
+            }
+            return true;
         }
 
         // ---------- Acciones (mismas reglas para cualquier controlador y elemento) ----------
@@ -487,6 +558,8 @@ namespace MagicWars
             dashTime = dodgeTime = hurtWait = flashTime = recoil = telegraph = 0;
             SlowAmount = SlowRemaining = 0;
             velocity = knockback = Vector3.zero;
+            pushing = OnIce = false;
+            LastPushTime = LastPushStopTime = -10;
             primaryPressed = secondaryPressed = dashPressed = -10;
             lastSecondaryWait = 0;
             LastHurtTime = -10;

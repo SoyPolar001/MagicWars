@@ -39,3 +39,15 @@ MonoBehaviour:
     GrosorMuro: 0.45
     MultiplicadorFuego: 2
     MultiplicadorHielo: 0.5
+  Agua:
+    DanoPulso: 12
+    VelocidadPulso: 15
+    RecargaPulso: 0.6
+    AlcancePulso: 9
+    Empuje: 2.4
+    RadioCharco: 1.5
+    DuracionCharco: 9
+    RecargaCharco: 6
+    AlcanceCharco: 6
+    AgarreHielo: 0.15
+    FrenadoEmpujeHielo: 0.4

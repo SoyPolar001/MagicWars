@@ -320,6 +320,7 @@ namespace MagicWars.Testing
             for (var step = IceDuel(); step.MoveNext();) yield return step.Current;
             for (var step = IceTraining(); step.MoveNext();) yield return step.Current;
             for (var step = ShakeAndDifficulty(); step.MoveNext();) yield return step.Current;
+            for (var step = WaterSolo(); step.MoveNext();) yield return step.Current;
 
             CheckAudio();
             Check("Sin errores en la consola", errors == 0, errors + " errores");
@@ -437,6 +438,131 @@ namespace MagicWars.Testing
             yield return Wait(.3f);
             Check("La dificultad cambiada en la pausa se aplica al reanudar", !Session.Paused && GameSettings.Difficulty == AIDifficulty.Normal && ((DuelAI)Rival.Brain).Tuning.Difficulty == AIDifficulty.Normal);
             GameSettings.RestoreDefaults();
+        }
+
+        // ---------- Agua ----------
+
+        static Vector3 Ground(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>Agua con teclado y ratón: entrenamiento, vista previa, hielo, deshielo, duración, sellos, duelo y pausa.</summary>
+        IEnumerator WaterSolo()
+        {
+            var water = ElementSettings.Water;
+            Session.OpenMenu();
+            yield return Wait(.3f);
+            Tap(Key.Digit1);
+            yield return Until(() => Session.ClassSelectOpen, 2);
+            yield return Wait(.2f);
+            Shot("17-elegir-agua");
+            Tap(Key.Digit3);
+            yield return Until(() => !Session.ClassSelectOpen && Session.Mode == ArenaMode.Training, 2);
+            yield return Wait(.5f);
+            Check("Tecla 3: entrenamiento con el mago de agua", Player.Element == Element.Water && Player.Kit is WaterSpells && Targets().Length == 5);
+
+            Aim(Center().transform.position + Vector3.up * ArenaWorld.ShotHeight);
+            yield return Wait(.15f);
+            leftButton = true;
+            yield return Wait(.1f);
+            leftButton = false;
+            yield return Wait(.6f);
+            Check("El pulso de agua hace poco daño al muñeco", Center().Health == PracticeTarget.MaxHealth - water.DanoPulso, "vida " + Center().Health);
+
+            // Vista previa con ratón y charco.
+            Vector3 spot = new Vector3(0, 0, -1);
+            Aim(spot);
+            yield return Wait(.2f);
+            var kit = (WaterSpells)Player.Kit;
+            Check("Ratón: la vista previa marca dónde caerá el charco y cuánto cubre", kit.PreviewVisible && (kit.PreviewCenter - spot).magnitude < .2f && Mathf.Abs(kit.PreviewRadius - water.RadioCharco) < .01f,
+                $"centro {kit.PreviewCenter}, radio {kit.PreviewRadius:0.00}");
+            Shot("18-agua-vista-previa");
+            Tap(Key.Q);
+            yield return Wait(.3f);
+            Check("Q coloca el charco donde se veía", WaterPuddle.Active.Count == 1 && (WaterPuddle.Active[0].Center - spot).magnitude < .2f);
+            var puddle = WaterPuddle.Active[0];
+            float created = Time.time;
+            Shot("19-agua-charco");
+
+            // Una esquirla que pasa por encima lo congela; el mago resbala al pisarlo.
+            MagicProjectile.Launch(ProjectileKind.IceShard, new Vector3(-2.6f, ArenaWorld.ShotHeight, -1), Vector3.right, Teams.Practice, null, 0, WizardLook.IceRival);
+            yield return Wait(.4f);
+            Check("Una esquirla congela el charco (en juego)", puddle && puddle.Frozen);
+            Shot("20-agua-congelado");
+            bool slipped = false;
+            Press(Key.W);
+            for (float end = Time.realtimeSinceStartup + 1.2f; Time.realtimeSinceStartup < end && !slipped;) { slipped = Player.OnIce; yield return null; }
+            yield return Wait(.15f);
+            Shot("21-agua-resbala");
+            Release(Key.W);
+            yield return Wait(1f);
+            Check("El mago resbala sobre el charco congelado", slipped);
+
+            // Una bola de fuego lo vuelve agua.
+            MagicProjectile.Launch(ProjectileKind.Fireball, new Vector3(-2.6f, ArenaWorld.ShotHeight, -1), Vector3.right, Teams.Practice, null, 0, WizardLook.Sentinel);
+            yield return Wait(.35f);
+            Check("Una bola de fuego deshiela el charco (en juego)", puddle && !puddle.Frozen && puddle.Thaws == 1);
+            Shot("22-agua-deshielo");
+            yield return Until(() => !Player.OnIce, 2);
+            Check("Sin hielo, el mago recupera el control", !Player.OnIce && Player.Grip == 1);
+            Player.Teleport(ArenaWorld.Spawn);
+
+            // Duración máxima: congelarlo y descongelarlo no la alarga.
+            yield return Until(() => !puddle, water.DuracionCharco + 2);
+            float lived = Time.time - created;
+            Check("El charco desaparece a su duración máxima pese a congelarse y deshelarse", !puddle && Mathf.Abs(lived - water.DuracionCharco) < .35f, $"{lived:0.00} s de {water.DuracionCharco} s");
+
+            // Sello de brasas apagado a tiempo (el centro queda dentro de la vista previa).
+            Vector3 sealPoint = new Vector3(2.6f, 0, -2.5f);
+            int extinguished = WaterPuddle.SealsExtinguished;
+            var seal = EmberSeal.Cast(sealPoint, Teams.Practice, WizardLook.Sentinel);
+            Aim(sealPoint);
+            yield return Wait(.15f);
+            Check("La vista previa avisa de que el charco apagará el sello", kit.PreviewCoversSeal);
+            Shot("23-agua-apuntando-al-sello");
+            Tap(Key.Q);
+            yield return Wait(.12f);
+            Check("A tiempo: el charco sobre el centro apaga el sello sin explosión", seal.Extinguished && !seal.Exploded && WaterPuddle.SealsExtinguished == extinguished + 1);
+            Shot("24-agua-sello-apagado");
+            yield return Wait(1f);
+            Check("El sello apagado no hace daño", Player.Health == Wizard.MaxHealth);
+            // Demasiado tarde: el sello ya explotó; el charco no cambia nada.
+            var late = EmberSeal.Cast(new Vector3(-2.6f, 0, -2.5f), Teams.Practice, WizardLook.Sentinel);
+            yield return Wait(EmberSeal.Warning + .05f);
+            WaterPuddle.Cast(new Vector3(-2.6f, 0, -2.5f), Player);
+            Check("Tarde: un sello que ya explotó no se «apaga»", late.Exploded && !late.Extinguished && WaterPuddle.SealsExtinguished == extinguished + 1);
+
+            // Duelo contra la IA (sigue siendo de fuego): el pulso la empuja.
+            Tap(Key.Escape);
+            yield return Wait(.3f);
+            Tap(Key.M);
+            yield return Wait(.3f);
+            Tap(Key.Digit2);
+            yield return Until(() => Session.ClassSelectOpen, 2);
+            yield return Wait(.2f);
+            Tap(Key.Digit3);
+            yield return Until(() => !Session.ClassSelectOpen && Session.Mode == ArenaMode.Duel, 2);
+            Check("Duelo: tú de agua contra el rival de fuego de la computadora", Player.Element == Element.Water && Rival.Element == Element.Fire && Rival.Brain is DuelAI);
+            yield return Until(() => Duel.State == RoundState.Fight, 5);
+            track = () => Rival ? Rival.transform.position + Vector3.up * ArenaWorld.ShotHeight : Vector3.zero;
+            leftButton = true;
+            Press(Key.W); // se acerca para no fallar tanto contra un rival que se mueve de lado
+            yield return Wait(1.2f);
+            Release(Key.W);
+            yield return Until(() => Rival.PushesReceived > 0, 15);
+            yield return Wait(.2f);
+            Shot("25-agua-duelo-empujon");
+            leftButton = false;
+            track = null;
+            Check("El pulso empuja al rival de la computadora", Rival.PushesReceived > 0, $"{Rival.PushesReceived} empujones");
+            Tap(Key.Q);
+            yield return Wait(.2f);
+            Tap(Key.Escape);
+            yield return Wait(.3f);
+            Shot("26-agua-pausa");
+            Tap(Key.Escape);
+            yield return Wait(.2f);
+            Tap(Key.R);
+            yield return Wait(.3f);
+            Check("R reinicia la ronda sin charcos", Duel.State == RoundState.Countdown && WaterPuddle.Active.Count == 0 && FindObjectsByType<WaterPuddle>().Length == 0);
         }
 
         // ---------- Hielo ----------
@@ -618,7 +744,7 @@ namespace MagicWars.Testing
                    $"fuentes de sonido {FindObjectsByType<AudioSource>().Length}, sistemas de partículas {FindObjectsByType<ParticleSystem>().Length}, " +
                    $"líneas {FindObjectsByType<LineRenderer>().Length}, estelas {FindObjectsByType<TrailRenderer>().Length}, " +
                    $"proyectiles {MagicProjectile.Active.Count + FindObjectsByType<MagicProjectile>().Length}, sellos {FindObjectsByType<EmberSeal>().Length}, " +
-                   $"muros {IceWall.Active.Count + FindObjectsByType<IceWall>().Length}, " +
+                   $"muros {IceWall.Active.Count + FindObjectsByType<IceWall>().Length}, charcos {WaterPuddle.Active.Count + FindObjectsByType<WaterPuddle>().Length}, " +
                    $"luces {FindObjectsByType<Light>().Length}, cámaras {FindObjectsByType<Camera>().Length}";
         }
 
