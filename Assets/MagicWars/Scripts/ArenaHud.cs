@@ -140,6 +140,10 @@ namespace MagicWars
             w = Screen.width / scale;
             h = Screen.height / scale;
 
+            // Ventanas pequeñas (por ejemplo 800×600): la elección de clase, la sala local y la pausa se dibujan a tamaño real (texto más grande,
+            // menos detalle en cada tarjeta y la descripción completa solo del hechizo que se edita); la sala de la batalla, algo más grande.
+            if (scale < .8f && (session.ClassSelectOpen || session.LobbyOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
+            else if (scale < .8f && session.BattleLobbyOpen) Rescale(Mathf.Min(Screen.width / 1080f, Screen.height / 810f));
             if (session.SettingsOpen) { DrawSettings(); return; }
             if (session.MenuOpen) { DrawMenu(); return; }
             if (session.ClassSelectOpen) { DrawClassSelect(); return; }
@@ -267,6 +271,7 @@ namespace MagicWars
         bool ClassCard(Rect rect, Element element, bool selected, string caption)
         {
             Color color = ElementColor(element);
+            bool low = rect.height < 60;
             bool hover = AcceptMouse && rect.Contains(Event.current.mousePosition);
             Box(rect, selected ? new Color(.1f, .14f, .2f, .98f) : hover ? new Color(.08f, .1f, .15f, .97f) : new Color(.05f, .07f, .1f, .95f));
             Box(new Rect(rect.x, rect.y, rect.width, 4), selected ? color : A(color, .35f));
@@ -276,27 +281,35 @@ namespace MagicWars
                 Box(new Rect(rect.xMax - 3, rect.y, 3, rect.height), color);
                 Box(new Rect(rect.x, rect.yMax - 3, rect.width, 3), color);
             }
-            Text(new Rect(rect.x + 8, rect.y + 8, rect.width - 16, 26), ElementTitle(element), rect.width < 150 ? 17 : 21, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
-            Text(new Rect(rect.x + 8, rect.y + 10, rect.width - 14, 20), caption, 12, Muted, TextAnchor.UpperRight, true);
+            string title = ElementTitle(element);
+            int titleSize = low ? 15 : rect.width < 150 ? (title.Length > 7 ? 14 : 17) : 21;
+            Text(new Rect(rect.x + 8, rect.y + (low ? 5 : 8), rect.width - 30, 24), title, titleSize, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
+            Text(new Rect(rect.x + 8, rect.y + 6, rect.width - 14, 20), caption, 12, Muted, TextAnchor.UpperRight, true);
             // Los iconos de sus hechizos en fila: se reconoce la clase sin leer.
             var spells = SpellBook.ForElement(element);
-            float size = Mathf.Min(22, (rect.width - 16) / spells.Length - 3);
+            float size = Mathf.Min(low ? 16 : 22, (rect.width - 16) / spells.Length - 3);
             for (int i = 0; i < spells.Length; i++)
-                SpellIcon(new Rect(rect.x + 8 + i * (size + 3), rect.y + 40, size, size), SpellBook.Get(spells[i]), color, 0, !selected);
+                SpellIcon(new Rect(rect.x + 8 + i * (size + 3), rect.y + (low ? 26 : 40), size, size), SpellBook.Get(spells[i]), color, 0, !selected);
             return GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse;
         }
 
+        /// <summary>Tecla corta (huecos estrechos en ventanas pequeñas).</summary>
+        static string KeyShort(int slot, bool pad) => pad ? (slot == 0 ? "RT" : slot == 1 ? "LT" : slot == 2 ? "RB" : "A") : (slot == 0 ? "CLIC" : slot == 1 ? "Q" : slot == 2 ? "E" : "ESP.");
+
         /// <summary>
         /// Editor del trío de hechizos (selección de clase y duelo local): tres huecos en el orden de sus botones y, debajo,
-        /// los hechizos de la clase. Clic en un hueco: editarlo. Clic izquierdo en un hechizo: ponerlo en el hueco editado.
+        /// los hechizos de la clase. Clic en un hueco: editarlo. Clic en un hechizo: ponerlo en el hueco editado.
+        /// Abajo, el detalle completo del hechizo del hueco editado (en lugar de encoger el texto de todas las tarjetas).
+        /// Con <paramref name="compact"/> las tarjetas no llevan la frase (solo icono, nombre y recarga). Devuelve el alto usado.
         /// </summary>
-        void TrioEditor(Rect area, Element element, int[] trio, int editing, bool pad, string keyPrefix,
+        float TrioEditor(Rect area, Element element, int[] trio, int editing, bool pad, string keyPrefix,
             System.Action<int> selectSlot, System.Action<int, int> setSpell, bool compact)
         {
             Color accent = ElementColor(element);
             var spells = SpellBook.ForElement(element);
             var loadout = SpellBook.Normalize(element, trio);
             float gap = 8, slotW = (area.width - gap * 2) / 3, slotH = compact ? 52 : 58;
+            bool narrowSlots = slotW < 170;
             for (int s = 0; s < SpellBook.Slots; s++)
             {
                 var r = new Rect(area.x + s * (slotW + gap), area.y, slotW, slotH);
@@ -305,15 +318,19 @@ namespace MagicWars
                 var info = SpellBook.Get(spells[loadout[s]]);
                 Box(r, edit ? new Color(.12f, .16f, .23f, .98f) : new Color(.06f, .08f, .12f, .95f));
                 if (edit) { Box(new Rect(r.x, r.y, r.width, 3), accent); Box(new Rect(r.x, r.yMax - 3, r.width, 3), accent); }
-                SpellIcon(new Rect(r.x + 8, r.y + 8, slotH - 16, slotH - 16), info, accent);
-                Text(new Rect(r.x + slotH, r.y + 5, r.width - slotH - 6, 18), (s + 1) + " · " + KeyLabel(s, pad) + (edit ? "   ◄ EDITANDO" : ""), 11, edit ? accent : Muted, TextAnchor.UpperLeft, true);
-                Text(new Rect(r.x + slotH, r.y + 22, r.width - slotH - 6, 22), info.Name, compact ? 14 : 16, Color.white, TextAnchor.UpperLeft, true);
+                float icon = slotH - 18;
+                SpellIcon(new Rect(r.x + 7, r.y + 9, icon, icon), info, accent);
+                float tx = r.x + icon + 14;
+                string slotLabel = narrowSlots ? (s + 1) + " · " + KeyShort(s, pad) : (s + 1) + " · " + KeyLabel(s, pad) + (edit ? "   ◄ EDITANDO" : "");
+                Text(new Rect(tx, r.y + 5, r.xMax - tx - 4, 18), slotLabel, narrowSlots ? 12 : 11, edit ? accent : Muted, TextAnchor.UpperLeft, true);
+                Text(new Rect(tx, r.y + 22, r.xMax - tx - 4, 22), narrowSlots ? info.Short : info.Name, compact ? 15 : 16, Color.white, TextAnchor.UpperLeft, true);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse) selectSlot(s);
             }
-            // Los hechizos de la clase: icono, nombre, recarga y una frase (la del hueco editado se ve completa abajo).
+            // Los hechizos de la clase: icono, nombre y recarga (y la frase de su efecto si cabe).
             float top = area.y + slotH + 10;
             int n = spells.Length;
-            float cw = (area.width - gap * (n - 1)) / n, ch = compact ? 64 : 92;
+            float cw = (area.width - gap * (n - 1)) / n, ch = compact ? 64 : 104;
+            bool tiny = cw < 160;
             for (int i = 0; i < n; i++)
             {
                 var info = SpellBook.Get(spells[i]);
@@ -323,58 +340,81 @@ namespace MagicWars
                 bool hover = AcceptMouse && r.Contains(Event.current.mousePosition);
                 Box(r, inSlot >= 0 ? new Color(.1f, .14f, .2f, .97f) : hover ? new Color(.09f, .11f, .16f, .95f) : new Color(.05f, .07f, .1f, .92f));
                 Box(new Rect(r.x, r.y, 3, r.height), inSlot >= 0 ? accent : A(accent, .25f));
-                SpellIcon(new Rect(r.x + 8, r.y + 8, 28, 28), info, accent, 0, inSlot < 0);
-                Text(new Rect(r.x + 42, r.y + 6, r.width - 46, 18), info.Name, 13, Color.white, TextAnchor.UpperLeft, true);
-                Text(new Rect(r.x + 42, r.y + 23, r.width - 46, 16), (inSlot >= 0 ? "en el botón " + (inSlot + 1) + " · " : "") + info.Cooldown().ToString("0.0#") + " s", 11, inSlot >= 0 ? accent : Muted, TextAnchor.UpperLeft, inSlot >= 0);
-                if (!compact)
+                if (tiny)
                 {
-                    var style = new GUIStyle(label) { wordWrap = true, fontSize = 11, alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Normal };
-                    style.normal.textColor = new Color(.78f, .82f, .88f);
-                    GUI.Label(new Rect(r.x + 8, r.y + 42, r.width - 12, r.height - 44), info.Short + ": " + info.AimLabel, style);
+                    // Tarjeta estrecha: icono arriba, nombre corto y botón (o recarga) debajo, todo centrado.
+                    SpellIcon(new Rect(r.center.x - 13, r.y + 5, 26, 26), info, accent, 0, inSlot < 0);
+                    Text(new Rect(r.x + 2, r.y + 32, r.width - 4, 16), info.Short, 13, Color.white, TextAnchor.UpperCenter, true);
+                    Text(new Rect(r.x + 2, r.y + 47, r.width - 4, 15), inSlot >= 0 ? "botón " + (inSlot + 1) : info.Cooldown().ToString("0.0#") + " s", 11, inSlot >= 0 ? accent : Muted, TextAnchor.UpperCenter, inSlot >= 0);
+                }
+                else
+                {
+                    SpellIcon(new Rect(r.x + 8, r.y + 8, 28, 28), info, accent, 0, inSlot < 0);
+                    Text(new Rect(r.x + 42, r.y + 6, r.width - 46, 18), info.Name, 14, Color.white, TextAnchor.UpperLeft, true);
+                    Text(new Rect(r.x + 42, r.y + 24, r.width - 46, 16), (inSlot >= 0 ? "en el botón " + (inSlot + 1) + " · " : "") + info.Cooldown().ToString("0.0#") + " s", 12, inSlot >= 0 ? accent : Muted, TextAnchor.UpperLeft, inSlot >= 0);
+                    if (!compact)
+                    {
+                        var style = new GUIStyle(label) { wordWrap = true, fontSize = 12, alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Normal };
+                        style.normal.textColor = new Color(.8f, .84f, .9f);
+                        GUI.Label(new Rect(r.x + 8, r.y + 42, r.width - 12, r.height - 44), info.Info(), style);
+                    }
                 }
                 int click = ClickIn(r);
                 if (click >= 0) setSpell(editing, i);
             }
-            // Detalle del hechizo del hueco editado (en lugar de encoger el texto de todas las tarjetas).
+            // Detalle del hechizo del hueco editado: frase completa, cómo se lanza y su recarga.
             var edited = SpellBook.Get(spells[loadout[Mathf.Clamp(editing, 0, 2)]]);
-            float dy = top + ch + 8;
-            Box(new Rect(area.x, dy, area.width, 44), new Color(.05f, .07f, .1f, .92f));
-            Text(new Rect(area.x + 10, dy + 4, area.width - 20, 18), "Botón " + (editing + 1) + " (" + KeyLabel(editing, pad) + "): " + edited.Name + " · se lanza " + edited.AimLabel + " · recarga " + edited.Cooldown().ToString("0.0#") + " s", 13, accent, TextAnchor.UpperLeft, true);
-            Text(new Rect(area.x + 10, dy + 23, area.width - 20, 18), edited.Info(), 13, Color.white, TextAnchor.UpperLeft);
+            float dy = top + ch + 8, dh = compact ? 64 : 50;
+            Box(new Rect(area.x, dy, area.width, dh), new Color(.05f, .07f, .1f, .92f));
+            Box(new Rect(area.x, dy, 3, dh), accent);
+            SpellIcon(new Rect(area.x + 10, dy + 9, 30, 30), edited, accent);
+            Text(new Rect(area.x + 48, dy + 4, area.width - 56, 18), "Botón " + (editing + 1) + " (" + KeyLabel(editing, pad) + "): " + edited.Name + " · " + edited.AimLabel + " · recarga " + edited.Cooldown().ToString("0.0#") + " s", 14, accent, TextAnchor.UpperLeft, true);
+            var detail = new GUIStyle(label) { wordWrap = true, fontSize = 14, alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Normal };
+            detail.normal.textColor = Color.white;
+            GUI.Label(new Rect(area.x + 48, dy + 23, area.width - 56, dh - 24), edited.Info(), detail);
+            return dy + dh - area.y;
         }
 
         void DrawClassSelect()
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .93f));
             bool duel = session.PendingMode == ArenaMode.Duel;
-            int count = ArenaSession.Selectable.Length;
-            float gap = 10, margin = 24, cardW = (w - margin * 2 - gap * (count - 1)) / count, cardH = 72;
-            float y = Mathf.Max(8, h / 2 - 320);
-            Text(new Rect(0, y, w, 40), "ELIGE TU CLASE Y TRES HECHIZOS", 30, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, y + 38, w, 20), duel ? "Duelo de práctica · el rival de la computadora es siempre un mago de fuego" : "Arena de entrenamiento", 14, Muted, TextAnchor.MiddleCenter);
-            float x0 = margin;
+            bool small = w < 1000;
+            int count = ArenaSession.Selectable.Length, cols = small ? 4 : count;
+            float gap = small ? 8 : 10, margin = small ? 12 : 24, cardW = (w - margin * 2 - gap * (cols - 1)) / cols, cardH = small ? 48 : 72;
+            float y = small ? 4 : Mathf.Max(8, h / 2 - 330);
+            Text(new Rect(0, y, w, 36), "ELIGE TU CLASE Y TRES HECHIZOS", small ? 24 : 30, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, y + (small ? 30 : 38), w, 20), duel ? "Duelo de práctica · el rival de la computadora es siempre un mago de fuego" : "Arena de entrenamiento", 14, Muted, TextAnchor.MiddleCenter);
+            float cy = y + (small ? 54 : 64);
             for (int i = 0; i < count; i++)
             {
                 var element = ArenaSession.Selectable[i];
-                var rect = new Rect(x0 + i * (cardW + gap), y + 64, cardW, cardH);
+                var rect = new Rect(margin + (i % cols) * (cardW + gap), cy + (i / cols) * (cardH + 6), cardW, cardH);
                 Mark("clase." + element, rect);
                 if (ClassCard(rect, element, session.ClassSelection == element, (i + 1).ToString())) session.HighlightClass(element);
             }
             var chosen = session.ClassSelection;
             bool pad = LocalPlayers.SoloUsesPad;
-            float sy = y + 64 + cardH + 12;
+            float sy = cy + Mathf.CeilToInt(count / (float)cols) * (cardH + 6) + 6;
             Text(new Rect(margin, sy, w - margin * 2, 22), ElementTitle(chosen) + " · " + SpellBook.TrioName(chosen, session.ClassTrio) + (SpellBook.IsDefault(chosen, session.ClassTrio) ? "   (trío recomendado)" : ""), 15, ElementColor(chosen), TextAnchor.UpperLeft, true);
-            var editor = new Rect(margin, sy + 26, w - margin * 2, 280);
-            TrioEditor(editor, chosen, session.ClassTrio, session.ClassEditSlot, pad, "clase", session.SelectClassEditSlot, session.SetClassSpell, false);
-            float fy = sy + 26 + 58 + 10 + 92 + 8 + 44 + 12;
-            float bw = Mathf.Min(300, (w - margin * 2 - gap) / 2);
-            var start = new Rect(w / 2 - bw - gap / 2, fy, bw, 56);
-            var recommend = new Rect(w / 2 + gap / 2, fy, bw, 56);
+            var editor = new Rect(margin, sy + 24, w - margin * 2, 300);
+            float used = TrioEditor(editor, chosen, session.ClassTrio, session.ClassEditSlot, pad, "clase", session.SelectClassEditSlot, session.SetClassSpell, small);
+            float fy = editor.y + used + 10;
+            float bw = Mathf.Min(300, (w - margin * 2 - gap) / 2), bh = small ? 48 : 56;
+            var start = new Rect(w / 2 - bw - gap / 2, fy, bw, bh);
+            var recommend = new Rect(w / 2 + gap / 2, fy, bw, bh);
             Mark("clase.confirmar", start);
             Mark("clase.recomendado", recommend);
             if (Button(start, "Entrar con " + ElementTitle(chosen).ToLowerInvariant(), pad ? "A / Cruz" : "Enter", ElementColor(chosen))) session.ConfirmClass(chosen);
             if (Button(recommend, "Trío recomendado", pad ? "Y / Triángulo" : "H", new Color(.75f, .8f, .9f))) session.RecommendClassTrio();
-            fy += 64;
+            fy += bh + 8;
+            if (small)
+            {
+                Text(new Rect(0, fy, w, 18), pad ? "Cruceta ◄ ►: clase · Cruceta ▲ ▼: botón que editas · Stick derecho ◄ ►: su hechizo" : "← / →: clase · Tab: botón que editas · Z / C: su hechizo · clic en un hueco o en un hechizo", 13, Color.white, TextAnchor.MiddleCenter, true);
+                Text(new Rect(0, fy + 19, w, 18), pad ? "Y: recomendado · A: entrar · B: volver" : "H: recomendado · Enter: entrar · Esc: volver · 1 a " + count + ": entrar con el trío recomendado", 13, Color.white, TextAnchor.MiddleCenter, true);
+                Text(new Rect(0, fy + 38, w, 18), "La esquiva (" + KeyLabel(3, pad) + ") es común a todas las clases y tiene su propia recarga", 12, Muted, TextAnchor.MiddleCenter);
+                return;
+            }
             Text(new Rect(0, fy, w, 20), pad ? "Cruceta ◄ ►: clase · Cruceta ▲ ▼: botón que editas · Stick derecho ◄ ►: su hechizo · Y: recomendado · A: entrar · B: volver"
                 : "← / →: clase · Tab: botón que editas · Z / C: su hechizo · clic en un hueco o en un hechizo · H: recomendado · Enter: entrar · Esc: volver", 13, Color.white, TextAnchor.MiddleCenter, true);
             Text(new Rect(0, fy + 21, w, 20), "1 a " + count + ": entrar directamente con el trío recomendado · la esquiva (" + KeyLabel(3, pad) + ") es común a todas las clases y tiene su propia recarga", 12, Muted, TextAnchor.MiddleCenter);
@@ -383,16 +423,19 @@ namespace MagicWars
         void DrawLocalLobby()
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .94f));
-            float margin = 20, gap = 16, cw = (w - margin * 2 - gap) / 2;
-            float y = Mathf.Max(8, h / 2 - 330);
-            Text(new Rect(0, y, w, 40), "DUELO LOCAL", 32, Color.white, TextAnchor.MiddleCenter, true);
-            var layout = new Rect((w - 520) / 2, y + 42, 520, 44);
+            bool small = w < 1000;
+            float margin = small ? 10 : 20, gap = small ? 10 : 16, cw = (w - margin * 2 - gap) / 2;
+            float panelH = 404;
+            float y = Mathf.Max(4, (h - (96 + panelH + 50)) / 2);
+            Text(new Rect(0, y, w, 40), "DUELO LOCAL", small ? 26 : 32, Color.white, TextAnchor.MiddleCenter, true);
+            float lw = Mathf.Min(520, w - 40);
+            var layout = new Rect((w - lw) / 2, y + 42, lw, 44);
             if (Button(layout, LocalPlayers.TwoPads ? "Dos mandos" : "Teclado y ratón + un mando", "X o clic aquí para cambiar la combinación", new Color(.35f, .85f, 1)))
                 session.ToggleLocalLayout();
             for (int i = 1; i <= 2; i++)
             {
                 float x = margin + (i - 1) * (cw + gap), sy = y + 96;
-                var panel = new Rect(x, sy, cw, 470);
+                var panel = new Rect(x, sy, cw, panelH);
                 bool keyboardPlayer = i == 1 && !LocalPlayers.TwoPads;
                 bool connected = keyboardPlayer || LocalPlayers.Connected(LocalPlayers.GetPad(i));
                 bool ready = LocalPlayers.Confirmed[i - 1];
@@ -401,16 +444,19 @@ namespace MagicWars
                 Mark("local.j" + i, panel);
                 Box(panel, new Color(.05f, .07f, .11f, .96f));
                 Box(new Rect(x, sy, 5, panel.height), color);
-                Text(new Rect(x + 14, sy + 8, cw - 28, 26), "JUGADOR " + i, 20, color, TextAnchor.UpperLeft, true);
+                Text(new Rect(x + 14, sy + 8, cw - 28, 26), "JUGADOR " + i, small ? 18 : 20, color, TextAnchor.UpperLeft, true);
                 Text(new Rect(x + 14, sy + 34, cw - 28, 18), LocalPlayers.Label(i), 13, Color.white);
                 // Estado: sin mando · editando el botón N · confirmado.
-                string state = !connected ? "SIN MANDO · pulsa A para unirte" : ready ? "✓ CONFIRMADO" : "EDITANDO EL BOTÓN " + (LocalPlayers.EditSlot[i - 1] + 1) + " (" + KeyLabel(LocalPlayers.EditSlot[i - 1], !keyboardPlayer) + ")";
-                var stateRect = new Rect(x + cw - 330, sy + 10, 316, 26);
+                int editSlot = LocalPlayers.EditSlot[i - 1];
+                string state = !connected ? "SIN MANDO · pulsa A para unirte" : ready ? "✓ CONFIRMADO" : small ? "EDITA EL BOTÓN " + (editSlot + 1) + " (" + KeyShort(editSlot, !keyboardPlayer) + ")"
+                    : "EDITANDO EL BOTÓN " + (editSlot + 1) + " (" + KeyLabel(editSlot, !keyboardPlayer) + ")";
+                float stw = Mathf.Min(316, cw - 150);
+                var stateRect = new Rect(x + cw - stw - 12, sy + 10, stw, 26);
                 Mark("local.estado." + i, stateRect);
                 Box(stateRect, ready ? new Color(.25f, .75f, .4f, .95f) : connected ? new Color(.14f, .17f, .23f) : new Color(.35f, .15f, .15f));
-                Text(stateRect, state, 13, ready ? new Color(.03f, .08f, .04f) : Color.white, TextAnchor.MiddleCenter, true);
+                Text(stateRect, state, small ? 12 : 13, ready ? new Color(.03f, .08f, .04f) : Color.white, TextAnchor.MiddleCenter, true);
                 // Clase: ◄ NOMBRE ►
-                var classRect = new Rect(x + 14, sy + 60, cw - 28, 34);
+                var classRect = new Rect(x + 14, sy + 58, cw - 28, 32);
                 Box(classRect, new Color(.09f, .11f, .16f));
                 Text(classRect, "◄   " + ElementTitle(element) + "   ►", 18, ElementColor(element), TextAnchor.MiddleCenter, true);
                 if (keyboardPlayer)
@@ -421,18 +467,25 @@ namespace MagicWars
                     if (GUI.Button(rightHalf, GUIContent.none, GUIStyle.none) && AcceptMouse) session.SetLocalElement(1, ArenaSession.Step(element, 1));
                 }
                 int player = i;
-                TrioEditor(new Rect(x + 14, sy + 104, cw - 28, 300), element, ArenaWorld.ChosenTrios[i - 1], LocalPlayers.EditSlot[i - 1], !keyboardPlayer, "local" + i,
+                float used = TrioEditor(new Rect(x + 14, sy + 98, cw - 28, 300), element, ArenaWorld.ChosenTrios[i - 1], editSlot, !keyboardPlayer, "local" + i,
                     s => { if (keyboardPlayer) LocalPlayers.EditSlot[player - 1] = s; }, (s, idx) => { if (keyboardPlayer) session.SetLocalSpell(player, s, idx); }, true);
-                string how = keyboardPlayer
-                    ? "A / D: clase · Tab: botón · Z / C: hechizo · H: recomendado · Enter: confirmar"
-                    : "◄ ►: clase · ▲ ▼: botón · stick der. ◄ ►: hechizo · Y: recomendado · A: confirmar";
-                Text(new Rect(x + 14, sy + panel.height - 50, cw - 28, 18), how, 12, Muted, TextAnchor.UpperLeft);
-                Text(new Rect(x + 14, sy + panel.height - 28, cw - 28, 18), "Esquiva: " + KeyLabel(3, !keyboardPlayer) + " (común, con su propia recarga)", 12, Muted, TextAnchor.UpperLeft);
+                float hy = sy + 98 + used + 8;
+                if (keyboardPlayer)
+                {
+                    Text(new Rect(x + 14, hy, cw - 28, 18), "A / D: clase · Tab: botón · Z / C: hechizo", 13, Muted, TextAnchor.UpperLeft);
+                    Text(new Rect(x + 14, hy + 19, cw - 28, 18), "H: recomendado · Enter: confirmar", 13, Muted, TextAnchor.UpperLeft);
+                }
+                else
+                {
+                    Text(new Rect(x + 14, hy, cw - 28, 18), "Cruceta ◄ ►: clase · ▲ ▼: botón · stick der. ◄ ►: hechizo", 13, Muted, TextAnchor.UpperLeft);
+                    Text(new Rect(x + 14, hy + 19, cw - 28, 18), "Y: recomendado · A / Start: confirmar", 13, Muted, TextAnchor.UpperLeft);
+                }
+                Text(new Rect(x + 14, hy + 38, cw - 28, 18), "Esquiva: " + KeyLabel(3, !keyboardPlayer) + " (común, con su propia recarga)", 12, Muted, TextAnchor.UpperLeft);
             }
-            float by = y + 96 + 470 + 10;
+            float by = y + 96 + panelH + 8;
             bool both = LocalPlayers.Confirmed[0] && LocalPlayers.Confirmed[1];
-            Text(new Rect(0, by, w, 22), both ? "¡Los dos han confirmado! Empieza el duelo" : "El duelo empieza cuando los dos jugadores confirman · Esc / B: volver · podéis llevar la misma clase con tríos distintos", 14, both ? new Color(.5f, 1, .6f) : Color.white, TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, by + 22, w, 20), "Pulsa A / Cruz en cada mando para unirte · con dos mandos: X / Cuadrado cambia la combinación", 12, Muted, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by, w, 22), both ? "¡Los dos han confirmado! Empieza el duelo" : small ? "El duelo empieza cuando los dos confirman · Esc / B: volver" : "El duelo empieza cuando los dos jugadores confirman · Esc / B: volver · podéis llevar la misma clase con tríos distintos", 14, both ? new Color(.5f, 1, .6f) : Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, by + 22, w, 20), small ? "A / Cruz en cada mando para unirte · X: cambiar la combinación" : "Pulsa A / Cruz en cada mando para unirte · con dos mandos: X / Cuadrado cambia la combinación", 12, Muted, TextAnchor.MiddleCenter);
         }
 
         void DrawLocalSkills()
@@ -736,10 +789,20 @@ namespace MagicWars
             }
         }
 
+        void Rescale(float s)
+        {
+            scale = s;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * scale);
+            w = Screen.width / scale;
+            h = Screen.height / scale;
+        }
+
         void DrawPause()
         {
+            if (scale < .8f) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
+            bool smallPause = w < 1000;
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .82f));
-            float y = h / 2 - 220;
+            float y = h / 2 - 220, top = y;
             // Hechizos equipados de quien juega (los dos jugadores en el duelo local), con sus botones reales.
             float sw = Mathf.Min(760, w - 40), sh = 46;
             if (!session.InputLost)
@@ -766,7 +829,7 @@ namespace MagicWars
                 y += sh + 8;
             }
             int lostSlot = session.IsBattle ? BattleRoster.MissingSlot : -1;
-            Text(new Rect(0, y, w, 50), session.InputLost ? "MANDO DESCONECTADO" + (lostSlot >= 0 ? " · " + BattleRoster.Label(lostSlot) : "") : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, top, w, 50), session.InputLost ? "MANDO DESCONECTADO" + (lostSlot >= 0 ? " · " + BattleRoster.Label(lostSlot) : "") : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             var player = session.Player;
             var kit = player ? player.Kit : null;
             string primary = kit ? kit.PrimaryName : "Disparo", secondary = kit ? kit.SecondaryName : "Hechizo";
@@ -774,9 +837,9 @@ namespace MagicWars
             {
                 "Mover: WASD o flechas",
                 "Apuntar: ratón (la línea muestra la trayectoria)",
-                primary + ": clic izquierdo (mantener para repetir)" + (kit ? " · " + kit.PrimaryInfo : ""),
-                secondary + ": clic derecho o Q" + (kit ? " · " + kit.SecondaryInfo : ""),
-                (kit ? kit.TertiaryName : "Tercer hechizo") + ": E" + (kit ? " · " + kit.TertiaryInfo : ""),
+                primary + ": clic izquierdo (mantener para repetir)" + (kit && !smallPause ? " · " + kit.PrimaryInfo : ""),
+                secondary + ": clic derecho o Q" + (kit && !smallPause ? " · " + kit.SecondaryInfo : ""),
+                (kit ? kit.TertiaryName : "Tercer hechizo") + ": E" + (kit && !smallPause ? " · " + kit.TertiaryInfo : ""),
                 "Esquiva: Espacio (común a todas las clases, con su propia recarga; eres intocable durante el recorrido)",
             };
             if (session.IsLocal || LocalPlayers.SoloUsesPad)
@@ -794,7 +857,7 @@ namespace MagicWars
                     ? new[] { "La ronda está detenida y nadie recibe daño.", "Reconecta el mando de " + BattleRoster.Label(lostSlot) + ": volverá a controlar al mismo mago.", "O pulsa A / Cruz en un mando sin lugar para sustituirlo.", "Después pulsa Start / Options o Esc para continuar.", "M: volver al menú de modos" }
                     : new[] { "La ronda está detenida y nadie recibe daño.", "Reconecta el mando o pulsa A / Cruz en uno de reemplazo.", "Cada mando conserva su jugador asignado.", "Después pulsa Start / Options o Esc para continuar.", "M: volver al menú de modos" };
             for (int i = 0; i < lines.Length; i++)
-                Text(new Rect(0, y + 64 + i * 26, w, 24), lines[i], 16, Color.white, TextAnchor.MiddleCenter);
+                Text(new Rect(0, y + 64 + i * 26, w, 24), lines[i], smallPause ? 14 : 16, Color.white, TextAnchor.MiddleCenter);
             string actions = session.IsDuel ? "Esc / Start: continuar · R: repetir · M / Select en pausa: menú" : "Esc: continuar  ·  R: reiniciar  ·  M: cambiar de modo";
             Text(new Rect(0, y + 64 + lines.Length * 26 + 20, w, 24), actions, 15, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             if (session.InputLost) return;
@@ -832,7 +895,7 @@ namespace MagicWars
             if (oneColumn) { cardW = Mathf.Min(560, w - 30); cardH = 80; side = panelW = 0; }
             int rows = oneColumn ? BattleRoster.Size : 3;
             float gridW = oneColumn ? cardW : cardW * 2 + gap, gridH = rows * cardH + (rows - 1) * (oneColumn ? 6 : gap);
-            float y = Mathf.Max(6, (h - (gridH + 316)) / 2), x0 = (w - gridW - side) / 2;
+            float y = Mathf.Max(6, (h - (gridH + 336)) / 2), x0 = (w - gridW - side) / 2;
             bool cup = BattleRoster.IsCup, teams = BattleRoster.TeamMode;
             Text(new Rect(0, y, w, 40), cup ? "COPA DE LA ACADEMIA" : "BATALLA DE MAGOS", 32, cup ? Gold : Color.white, TextAnchor.MiddleCenter, true);
             Text(new Rect(0, y + 38, w, 22), (cup ? $"Gana la copa quien llegue antes a {BattleRoster.CupGoal} victorias · un empate repite la ronda" : "Partida rápida · de 2 a 6 participantes")
@@ -902,9 +965,10 @@ namespace MagicWars
             if (age < 4 && BattleRoster.Notice.Length > 0)
                 Text(new Rect(0, by, w, 22), BattleRoster.Notice, 15, new Color(1, .85f, .5f, Mathf.Clamp01(4 - age)), TextAnchor.MiddleCenter, true);
             by += 24;
-            Text(new Rect(0, by, w, 19), "Teclado: Espacio unirse · A / D tu clase · Tab tu botón · Z / C su hechizo · H tu trío recomendado · B bot · ↑ / ↓ elegir · Q / E clase del bot · J / N botón y hechizo del bot · Supr quitarlo · Enter empezar", 12, Color.white, TextAnchor.MiddleCenter);
-            Text(new Rect(0, by + 19, w, 19), "F rápida / copa · V meta (2, 3 o 5) · T individual / equipos · R repartir · G cambiar de equipo · M arena · K alternar arenas · clic izq. / der. en un hueco: hechizo siguiente / anterior · Esc volver", 12, Color.white, TextAnchor.MiddleCenter);
-            Text(new Rect(0, by + 38, w, 19), "Mando: A unirse · ◄ ► clase · stick der. ▲ ▼ botón y ◄ ► hechizo (tuyos o del bot elegido) · Y trío recomendado · X bot · cruceta ▲ ▼ elegir · LB / RB clase del bot (sin bot: arena / alternar) · Y quitar bot · B salir · Select copa · L3 meta · RT equipos · R3 repartir · LT equipo", 11, Muted, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by, w, 19), "Teclado: Espacio unirse · A / D tu clase · Tab tu botón · Z / C su hechizo · H tu trío recomendado · clic en un hueco: hechizo siguiente / anterior · Enter empezar · Esc volver", 12, Color.white, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by + 19, w, 19), "Bots y sala: B añadir · ↑ / ↓ elegir · Q / E su clase · J / N su botón y su hechizo · Supr quitar · F rápida / copa · V meta · T equipos · R repartir · G cambiar de equipo · M arena · K alternar", 12, Color.white, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by + 38, w, 19), "Mando: A unirse · cruceta ◄ ► clase · stick der. ▲ ▼ botón y ◄ ► hechizo · Y trío recomendado · X bot · cruceta ▲ ▼ elegir · B salir · Start empezar", 11, Muted, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by + 56, w, 19), "Con un bot elegido: LB / RB su clase · stick der. su botón y hechizo · Y quitarlo · sin bot elegido: LB arena · RB alternar · Select copa · L3 meta · RT equipos · R3 repartir · LT equipo", 11, Muted, TextAnchor.MiddleCenter);
         }
 
         /// <summary>Panel de la arena en la sala: elegir mapa, vista previa de su distribución y «Alternar arenas» (copa).</summary>
@@ -1007,7 +1071,7 @@ namespace MagicWars
             float rowY = r.y + (compact ? 36 : 40);
             var classSpells = SpellBook.ForElement(slot.Element);
             var loadout = slot.Loadout;
-            float sw = (r.width - 28 - 8) / 3;
+            float sw = (r.width - 28 - 8 - (slot.Kind == SlotKind.Pad ? 0 : 128)) / 3;
             Color ec = ElementColor(slot.Element);
             for (int s = 0; s < SpellBook.Slots; s++)
             {
