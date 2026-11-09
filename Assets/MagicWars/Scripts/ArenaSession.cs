@@ -26,19 +26,23 @@ namespace MagicWars
         public ArenaMode PendingMode { get; private set; }
         /// <summary>Elemento resaltado en la selección (fuego, hielo, agua, viento o rayo).</summary>
         public Element ClassSelection { get; private set; }
-        /// <summary>Pareja de hechizos elegida en la selección para la clase resaltada (-1 = la predeterminada).</summary>
-        public int ClassPair { get; private set; } = -1;
+        /// <summary>Trío de hechizos elegido en la selección para la clase resaltada (nulo = el recomendado).</summary>
+        public int[] ClassTrio { get; private set; }
+        /// <summary>Botón que se está editando en la selección (0 principal, 1 secundario, 2 tercero).</summary>
+        public int ClassEditSlot { get; private set; }
 
-        /// <summary>Selección de clase: cambia la clase resaltada (la pareja vuelve a la predeterminada si cambia de clase).</summary>
+        /// <summary>Selección de clase: cambia la clase resaltada (el trío vuelve al recomendado si cambia de clase).</summary>
         public void HighlightClass(Element element)
         {
-            if (element != ClassSelection) ClassPair = -1;
+            if (element != ClassSelection) { ClassTrio = null; ClassEditSlot = 0; }
             ClassSelection = element;
         }
 
-        public void CycleClassPair(int direction) => ClassPair = SpellBook.Cycle(ClassSelection, ClassPair, direction);
-        public void SwapClassPair() => ClassPair = SpellBook.Swap(ClassPair < 0 ? SpellBook.DefaultPair(ClassSelection) : ClassPair);
-        public void AssignClassSpell(int index, int button) => ClassPair = SpellBook.Assign(ClassSelection, ClassPair, index, button);
+        public void StepClassSpell(int direction) => ClassTrio = SpellBook.StepSlot(ClassSelection, ClassTrio, ClassEditSlot, direction);
+        public void StepClassEditSlot(int direction) => ClassEditSlot = (ClassEditSlot + direction % SpellBook.Slots + SpellBook.Slots) % SpellBook.Slots;
+        public void SetClassSpell(int button, int index) { ClassTrio = SpellBook.SetSlot(ClassSelection, ClassTrio, button, index); ClassEditSlot = button; }
+        public void SelectClassEditSlot(int button) => ClassEditSlot = Mathf.Clamp(button, 0, SpellBook.Slots - 1);
+        public void RecommendClassTrio() => ClassTrio = null;
         /// <summary>Panel de ajustes (volumen, temblor de cámara, dificultad), abierto desde el menú o la pausa.</summary>
         public bool SettingsOpen { get; private set; }
         /// <summary>Fila resaltada del panel de ajustes (ver <see cref="SettingsRow"/>).</summary>
@@ -180,7 +184,8 @@ namespace MagicWars
             LocalPlayers.SoloUsesPad = pad != null;
             PendingMode = mode;
             ClassSelection = ArenaWorld.ChosenElements[0];
-            ClassPair = ArenaWorld.ChosenPairs[0];
+            ClassTrio = ArenaWorld.ChosenTrios[0];
+            ClassEditSlot = 0;
             MenuOpen = false;
             LobbyOpen = false;
             ClassSelectOpen = true;
@@ -192,7 +197,7 @@ namespace MagicWars
         {
             if (!ClassSelectOpen) return;
             // Con las teclas 1 a 5 (otra clase) se entra con la pareja predeterminada; con Enter, con la que se ve.
-            ArenaWorld.ChosenPairs[0] = element == ClassSelection ? ClassPair : -1;
+            ArenaWorld.ChosenTrios[0] = element == ClassSelection ? ClassTrio : null;
             ArenaWorld.ChosenElements[0] = element;
             ClassSelectOpen = false;
             ChooseMode(PendingMode);
@@ -202,7 +207,9 @@ namespace MagicWars
         public void SetLocalElement(int slot, Element element)
         {
             if (slot < 1 || slot > 2) return;
+            if (ArenaWorld.ChosenElements[slot - 1] != element) { ArenaWorld.ChosenTrios[slot - 1] = null; LocalPlayers.EditSlot[slot - 1] = 0; }
             ArenaWorld.ChosenElements[slot - 1] = element;
+            Unconfirm(slot);
         }
 
 
@@ -320,10 +327,11 @@ namespace MagicWars
                     back |= pad.buttonEast.wasPressedThisFrame;
                 }
                 if (changeLayout) ToggleLocalLayout();
-                LocalPlayers.PollJoin();
+                // Primero los jugadores ya unidos (su A confirma); después las uniones nuevas (esa A solo une).
                 HandleLobbyElements(keys);
+                LocalPlayers.PollJoin();
                 if (back || keys != null && keys.escapeKey.wasPressedThisFrame) OpenMenu();
-                else if (LocalPlayers.Ready && ((keys != null && keys.enterKey.wasPressedThisFrame) || LocalPlayers.StartPressed())) StartLocal();
+                else if (LocalPlayers.Ready && LocalPlayers.Confirmed[0] && LocalPlayers.Confirmed[1]) StartLocal();
             }
             else
             {
@@ -349,9 +357,13 @@ namespace MagicWars
                 if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) { ConfirmClass(Element.Water); return; }
                 if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) { ConfirmClass(Element.Wind); return; }
                 if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) { ConfirmClass(Element.Lightning); return; }
-                if (keys.zKey.wasPressedThisFrame) CycleClassPair(-1);
-                if (keys.cKey.wasPressedThisFrame) CycleClassPair(1);
-                if (keys.tabKey.wasPressedThisFrame) SwapClassPair();
+                for (int d = 5; d < Selectable.Length; d++)
+                    if (DigitPressed(keys, d + 1)) { ConfirmClass(Selectable[d]); return; }
+                // Hechizos: Tab cambia el botón que se edita, Z / C el hechizo de ese botón, H vuelve al trío recomendado.
+                if (keys.tabKey.wasPressedThisFrame) StepClassEditSlot(keys.shiftKey.isPressed ? -1 : 1);
+                if (keys.zKey.wasPressedThisFrame) StepClassSpell(-1);
+                if (keys.cKey.wasPressedThisFrame) StepClassSpell(1);
+                if (keys.hKey.wasPressedThisFrame) RecommendClassTrio();
                 left = keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame;
                 right = keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame;
                 confirm = keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame;
@@ -364,9 +376,12 @@ namespace MagicWars
                 right |= pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame;
                 confirm |= pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame;
                 back |= pad.buttonEast.wasPressedThisFrame;
-                if (pad.rightStick.left.wasPressedThisFrame) CycleClassPair(-1);
-                if (pad.rightStick.right.wasPressedThisFrame) CycleClassPair(1);
-                if (pad.buttonNorth.wasPressedThisFrame) SwapClassPair();
+                // Cruceta ▲ ▼: botón que se edita; stick derecho ◄ ►: hechizo de ese botón; Y: trío recomendado.
+                if (pad.dpad.up.wasPressedThisFrame) StepClassEditSlot(-1);
+                if (pad.dpad.down.wasPressedThisFrame) StepClassEditSlot(1);
+                if (pad.rightStick.left.wasPressedThisFrame) StepClassSpell(-1);
+                if (pad.rightStick.right.wasPressedThisFrame) StepClassSpell(1);
+                if (pad.buttonNorth.wasPressedThisFrame) RecommendClassTrio();
             }
             if (back) { OpenMenu(); return; }
             if (left) HighlightClass(Step(ClassSelection, -1));
@@ -381,11 +396,15 @@ namespace MagicWars
         /// </summary>
         void HandleLobbyElements(Keyboard keys)
         {
-            if (!LocalPlayers.TwoPads && keys != null &&
-                (keys.aKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame))
+            if (!LocalPlayers.TwoPads && keys != null)
             {
-                bool left = keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame;
-                SetLocalElement(1, Step(ArenaWorld.ChosenElements[0], left ? -1 : 1));
+                if (keys.aKey.wasPressedThisFrame || keys.leftArrowKey.wasPressedThisFrame) SetLocalElement(1, Step(ArenaWorld.ChosenElements[0], -1));
+                if (keys.dKey.wasPressedThisFrame || keys.rightArrowKey.wasPressedThisFrame) SetLocalElement(1, Step(ArenaWorld.ChosenElements[0], 1));
+                if (keys.tabKey.wasPressedThisFrame) StepLocalEditSlot(1, keys.shiftKey.isPressed ? -1 : 1);
+                if (keys.zKey.wasPressedThisFrame) StepLocalSpell(1, -1);
+                if (keys.cKey.wasPressedThisFrame) StepLocalSpell(1, 1);
+                if (keys.hKey.wasPressedThisFrame) RecommendLocalTrio(1);
+                if (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame) ConfirmLocal(1);
             }
             for (int slot = 1; slot <= 2; slot++)
             {
@@ -394,7 +413,61 @@ namespace MagicWars
                 if (!LocalPlayers.Connected(pad)) continue;
                 if (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame) SetLocalElement(slot, Step(ArenaWorld.ChosenElements[slot - 1], -1));
                 if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame) SetLocalElement(slot, Step(ArenaWorld.ChosenElements[slot - 1], 1));
-                if (pad.dpad.up.wasPressedThisFrame || pad.dpad.down.wasPressedThisFrame) SetLocalElement(slot, Cycle(ArenaWorld.ChosenElements[slot - 1]));
+                if (pad.dpad.up.wasPressedThisFrame) StepLocalEditSlot(slot, -1);
+                if (pad.dpad.down.wasPressedThisFrame) StepLocalEditSlot(slot, 1);
+                if (pad.rightStick.left.wasPressedThisFrame) StepLocalSpell(slot, -1);
+                if (pad.rightStick.right.wasPressedThisFrame) StepLocalSpell(slot, 1);
+                if (pad.buttonNorth.wasPressedThisFrame) RecommendLocalTrio(slot);
+                if (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame) ConfirmLocal(slot);
+            }
+        }
+
+        /// <summary>Duelo local: el jugador (1 o 2) confirma su clase y sus hechizos (o lo deshace si ya había confirmado).</summary>
+        public void ConfirmLocal(int slot)
+        {
+            if (slot < 1 || slot > 2) return;
+            LocalPlayers.Confirmed[slot - 1] = !LocalPlayers.Confirmed[slot - 1];
+            ArenaAudio.PlayUi(LocalPlayers.Confirmed[slot - 1] ? Sfx.Ready : Sfx.Denied, .8f);
+        }
+
+        void Unconfirm(int slot) { if (slot >= 1 && slot <= 2) LocalPlayers.Confirmed[slot - 1] = false; }
+
+        public void StepLocalEditSlot(int slot, int direction)
+        {
+            if (slot < 1 || slot > 2) return;
+            LocalPlayers.EditSlot[slot - 1] = (LocalPlayers.EditSlot[slot - 1] + direction % SpellBook.Slots + SpellBook.Slots) % SpellBook.Slots;
+        }
+
+        public void StepLocalSpell(int slot, int direction)
+        {
+            if (slot < 1 || slot > 2) return;
+            ArenaWorld.ChosenTrios[slot - 1] = SpellBook.StepSlot(ArenaWorld.ChosenElements[slot - 1], ArenaWorld.ChosenTrios[slot - 1], LocalPlayers.EditSlot[slot - 1], direction);
+            Unconfirm(slot);
+        }
+
+        public void SetLocalSpell(int slot, int button, int index)
+        {
+            if (slot < 1 || slot > 2) return;
+            ArenaWorld.ChosenTrios[slot - 1] = SpellBook.SetSlot(ArenaWorld.ChosenElements[slot - 1], ArenaWorld.ChosenTrios[slot - 1], button, index);
+            LocalPlayers.EditSlot[slot - 1] = Mathf.Clamp(button, 0, SpellBook.Slots - 1);
+            Unconfirm(slot);
+        }
+
+        public void RecommendLocalTrio(int slot)
+        {
+            if (slot < 1 || slot > 2) return;
+            ArenaWorld.ChosenTrios[slot - 1] = null;
+            Unconfirm(slot);
+        }
+
+        static bool DigitPressed(Keyboard keys, int digit)
+        {
+            switch (digit)
+            {
+                case 6: return keys.digit6Key.wasPressedThisFrame || keys.numpad6Key.wasPressedThisFrame;
+                case 7: return keys.digit7Key.wasPressedThisFrame || keys.numpad7Key.wasPressedThisFrame;
+                case 8: return keys.digit8Key.wasPressedThisFrame || keys.numpad8Key.wasPressedThisFrame;
+                default: return false;
             }
         }
 
@@ -524,15 +597,18 @@ namespace MagicWars
                 if (enter) { if (StartBattle()) return; continue; }
                 if (own >= 0)
                 {
-                    if (k.zKey.wasPressedThisFrame) BattleRoster.CyclePair(own, -1);
-                    if (k.cKey.wasPressedThisFrame) BattleRoster.CyclePair(own, 1);
-                    if (k.tabKey.wasPressedThisFrame) BattleRoster.SwapPair(own);
+                    if (k.zKey.wasPressedThisFrame) BattleRoster.StepSpell(own, -1);
+                    if (k.cKey.wasPressedThisFrame) BattleRoster.StepSpell(own, 1);
+                    if (k.tabKey.wasPressedThisFrame) BattleRoster.StepEditSlot(own, k.shiftKey.isPressed ? -1 : 1);
+                    if (k.hKey.wasPressedThisFrame) BattleRoster.RecommendTrio(own);
                     if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) BattleRoster.StepElement(own, -1);
                     if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) BattleRoster.StepElement(own, 1);
                     if (k.backspaceKey.wasPressedThisFrame) BattleRoster.Leave(own);
                 }
                 if (k.bKey.wasPressedThisFrame) BattleRoster.AddBot();
-                if (k.nKey.wasPressedThisFrame) BattleRoster.CyclePair(BattleRoster.BotCursor, 1);
+                // Bot elegido: N cambia el hechizo de su botón editado y J pasa a su botón siguiente.
+                if (k.nKey.wasPressedThisFrame) BattleRoster.StepSpell(BattleRoster.BotCursor, 1);
+                if (k.jKey.wasPressedThisFrame) BattleRoster.StepEditSlot(BattleRoster.BotCursor, 1);
                 if (k.fKey.wasPressedThisFrame) BattleRoster.ToggleFormat();
                 if (k.vKey.wasPressedThisFrame) BattleRoster.CycleGoal();
                 if (k.tKey.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
@@ -569,12 +645,19 @@ namespace MagicWars
                 if (pad.leftStickButton.wasPressedThisFrame) BattleRoster.CycleGoal();
                 if (pad.rightTrigger.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
                 if (pad.rightStickButton.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.Balance();
-                // Stick derecho ◄ ►: pareja de hechizos del bot elegido o, si no hay un bot elegido, la propia.
-                int pairTarget = BattleRoster.BotCursor >= 0 ? BattleRoster.BotCursor : slot;
-                if (pad.rightStick.left.wasPressedThisFrame) BattleRoster.CyclePair(pairTarget, -1);
-                if (pad.rightStick.right.wasPressedThisFrame) BattleRoster.CyclePair(pairTarget, 1);
-                if (pad.rightStick.up.wasPressedThisFrame) BattleRoster.ToggleMap();
-                if (pad.rightStick.down.wasPressedThisFrame) BattleRoster.SetRotateMaps(!BattleRoster.RotateMaps);
+                // Stick derecho: ▲ ▼ botón que se edita y ◄ ► su hechizo (del bot elegido o, si no hay un bot elegido, los propios).
+                int spellTarget = BattleRoster.BotCursor >= 0 ? BattleRoster.BotCursor : slot;
+                if (pad.rightStick.left.wasPressedThisFrame) BattleRoster.StepSpell(spellTarget, -1);
+                if (pad.rightStick.right.wasPressedThisFrame) BattleRoster.StepSpell(spellTarget, 1);
+                if (pad.rightStick.up.wasPressedThisFrame) BattleRoster.StepEditSlot(spellTarget, -1);
+                if (pad.rightStick.down.wasPressedThisFrame) BattleRoster.StepEditSlot(spellTarget, 1);
+                // Sin un bot elegido: LB cambia de arena, RB alterna arenas e Y vuelve a tu trío recomendado.
+                if (BattleRoster.BotCursor < 0)
+                {
+                    if (pad.leftShoulder.wasPressedThisFrame) BattleRoster.ToggleMap();
+                    if (pad.rightShoulder.wasPressedThisFrame) BattleRoster.SetRotateMaps(!BattleRoster.RotateMaps);
+                    if (pad.buttonNorth.wasPressedThisFrame) BattleRoster.RecommendTrio(slot);
+                }
                 if (pad.leftTrigger.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : slot);
                 if (pad.startButton.wasPressedThisFrame && StartBattle()) return;
             }

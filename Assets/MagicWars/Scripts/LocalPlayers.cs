@@ -10,6 +10,9 @@ namespace MagicWars
         public static Gamepad First { get; private set; }
         public static Gamepad Second { get; private set; }
         public static Gamepad SoloPad;
+        /// <summary>Duelo local: botón que edita cada jugador (0, 1 o 2) y si ya ha confirmado su clase y sus hechizos.</summary>
+        public static readonly int[] EditSlot = { 0, 0 };
+        public static readonly bool[] Confirmed = { false, false };
         public static bool SoloUsesPad;
         public static bool Connected(Gamepad pad) => pad != null && pad.added && pad.enabled;
         public static bool Ready => (!TwoPads || Connected(First)) && Connected(Second);
@@ -23,6 +26,8 @@ namespace MagicWars
         {
             TwoPads = twoPads;
             First = Second = null;
+            EditSlot[0] = EditSlot[1] = 0;
+            Confirmed[0] = Confirmed[1] = false;
         }
         public static void Reset()
         {

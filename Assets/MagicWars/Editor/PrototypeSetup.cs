@@ -490,17 +490,30 @@ namespace MagicWars.Editor
                 }
             }
             Require(spells == 15, "Fifteen spells in total");
-            Require(SpellBook.SlotSpell(Element.Fire, -1, 0) == SpellId.Fireball && SpellBook.SlotSpell(Element.Fire, -1, 1) == SpellId.EmberSeal &&
-                    SpellBook.SlotSpell(Element.Ice, -1, 0) == SpellId.IceShard && SpellBook.SlotSpell(Element.Ice, -1, 1) == SpellId.IceWall &&
-                    SpellBook.SlotSpell(Element.Water, -1, 0) == SpellId.WaterPulse && SpellBook.SlotSpell(Element.Water, -1, 1) == SpellId.Puddle &&
-                    SpellBook.SlotSpell(Element.Wind, -1, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, -1, 1) == SpellId.Whirlwind &&
-                    SpellBook.SlotSpell(Element.Lightning, -1, 0) == SpellId.Spark && SpellBook.SlotSpell(Element.Lightning, -1, 1) == SpellId.ChainLightning,
-                "Default pairs: the original two for fire, ice and water; blade + whirlwind for wind; spark + chain for lightning");
-            bool allPairsDistinct = true;
+            Require(SpellBook.SlotSpell(Element.Fire, null, 0) == SpellId.Fireball && SpellBook.SlotSpell(Element.Fire, null, 1) == SpellId.EmberSeal &&
+                    SpellBook.SlotSpell(Element.Ice, null, 0) == SpellId.IceShard && SpellBook.SlotSpell(Element.Ice, null, 1) == SpellId.IceWall &&
+                    SpellBook.SlotSpell(Element.Water, null, 0) == SpellId.WaterPulse && SpellBook.SlotSpell(Element.Water, null, 1) == SpellId.Puddle &&
+                    SpellBook.SlotSpell(Element.Wind, null, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, null, 1) == SpellId.Whirlwind &&
+                    SpellBook.SlotSpell(Element.Lightning, null, 0) == SpellId.Spark && SpellBook.SlotSpell(Element.Lightning, null, 1) == SpellId.ChainLightning,
+                "Recommended trios keep the old default pair on buttons 1 and 2");
+            bool triosValid = true;
             foreach (var element in ArenaSession.Selectable)
+            {
+                var d = SpellBook.DefaultTrio(element);
+                triosValid &= d.Length == SpellBook.Slots && d[0] != d[1] && d[1] != d[2] && d[0] != d[2];
                 for (int pair = 0; pair < SpellBook.Pairs.Length; pair++)
-                    allPairsDistinct &= SpellBook.SlotSpell(element, pair, 0) != SpellBook.SlotSpell(element, pair, 1) && SpellBook.Swap(SpellBook.Swap(pair)) == pair;
-            Require(allPairsDistinct, "Every equippable pair has two different spells and swapping twice restores it");
+                {
+                    var t = SpellBook.FromPair(element, pair);
+                    triosValid &= t[0] == SpellBook.Pairs[pair][0] && t[1] == SpellBook.Pairs[pair][1] && t[2] != t[0] && t[2] != t[1];
+                }
+                for (int slot = 0; slot < SpellBook.Slots; slot++)
+                    for (int index = 0; index < SpellBook.Count(element); index++)
+                    {
+                        var t = SpellBook.SetSlot(element, null, slot, index);
+                        triosValid &= t[slot] == index && t[0] != t[1] && t[1] != t[2] && t[0] != t[2];
+                    }
+            }
+            Require(triosValid, "Every class has a valid recommended trio; old pairs keep their two spells in order plus a third; setting a slot keeps three distinct spells");
             var F8 = ElementSettings.Fire; var I8 = ElementSettings.Ice; var A8 = ElementSettings.Water;
             Require(F8.DanoBola == 35 && F8.RecargaBola == .38f && F8.DanoSello == 65 && I8.DanoEsquirla == 20 && I8.VidaMuro == 160 && A8.DanoPulso == 12 && A8.Empuje == 2.4f && A8.RadioCharco == 1.5f,
                 "The six original spells keep their values");
@@ -511,8 +524,9 @@ namespace MagicWars.Editor
             Require(trainee.Element == Element.Water && trainee.Kit is WaterSpells && trainee.Look == WizardLook.WaterPlayer &&
                     trainee.Look.RobeMaterial == ArenaWorld.WaterRobe && UnityEngine.Object.FindObjectsByType<PracticeTarget>().Length == 5,
                 "Training works with the water wizard (own robe and staff orb)");
-            Require(trainee.PrimaryCooldown == water.RecargaPulso && trainee.SecondaryCooldown == water.RecargaCharco && trainee.SecondaryRange == water.AlcanceCharco,
-                "Water cooldowns and range come from the settings");
+            Require(trainee.PrimaryCooldown == water.RecargaPulso && trainee.SecondaryCooldown == water.RecargaCharco && trainee.TertiaryCooldown == water.RecargaCorriente
+                    && trainee.SecondaryRange == Mathf.Max(water.AlcanceCharco, water.AlcanceCorriente),
+                "Water cooldowns (three buttons) and ground range come from the settings");
 
             ArenaWorld.ChosenElements[0] = Element.Water;
             ArenaWorld.Restart(ArenaMode.Duel);
@@ -579,7 +593,13 @@ namespace MagicWars.Editor
                     player.SecondaryWait == water.RecargaCharco && !puddle.Frozen,
                 $"Puddle lands on the target point (radius {puddle.Radius} m, {puddle.Duration} s, cooldown {water.RecargaCharco} s)");
             player.SetTarget(new Vector3(0, 0, 8));
-            Require((player.TargetPoint - player.transform.position).magnitude <= water.AlcanceCharco + .01f, "Puddle range is limited to the setting");
+            float groundRange = Mathf.Max(water.AlcanceCharco, water.AlcanceCorriente);
+            Require((player.TargetPoint - player.transform.position).magnitude <= groundRange + .01f, "The ground pointer is limited to the longest equipped ground spell");
+            int puddlesBefore = WaterPuddle.Active.Count;
+            player.Kit.CastSlot(1, player, player.transform.position + Vector3.up * ArenaWorld.ShotHeight, player.AimDirection, new Vector3(0, 0, 8));
+            var far = WaterPuddle.Active.Count > puddlesBefore ? WaterPuddle.Active[WaterPuddle.Active.Count - 1] : null;
+            Require(far && (far.Center - Flat(player.transform.position)).magnitude <= water.AlcanceCharco + .01f, "Each ground spell limits its own point: the puddle stays within its range");
+            if (far) far.Fizzle();
 
             // Una esquirla que pasa por encima lo congela; una que pasa lejos, no.
             var spare = WaterPuddle.Cast(new Vector3(-7, 0, -6), player);

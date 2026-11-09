@@ -172,7 +172,7 @@ namespace MagicWars
                 Fx.Sparks(transform.position + Vector3.up * .3f, Look.Light, 12, 2.5f, .1f, .35f, Vector3.up);
                 ArenaAudio.Play(Sfx.Denied, transform.position, .6f, 0);
                 // No castiga del todo: la recarga se queda en un segundo como mucho.
-                if (Caster) Caster.ShortenSecondaryWait(1);
+                if (Caster) Caster.ShortenWait(SpellId.IceWall, 1);
                 End("bloqueado", false);
                 return;
             }

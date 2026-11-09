@@ -46,6 +46,8 @@ namespace MagicWars
                 HasTargetPoint = true, TargetPoint = self.transform.position + direction * (sealDistance < 0 ? self.SecondaryRange : sealDistance),
                 PrimaryHeld = pad.rightTrigger.isPressed, PrimaryPressed = pad.rightTrigger.wasPressedThisFrame,
                 SecondaryPressed = pad.leftTrigger.wasPressedThisFrame,
+                // Tercer hechizo: RB (se pulsa con el índice mientras el pulgar apunta con el stick derecho).
+                TertiaryPressed = pad.rightShoulder.wasPressedThisFrame,
                 DashPressed = pad.buttonSouth.wasPressedThisFrame,
             };
         }
@@ -63,6 +65,8 @@ namespace MagicWars
                 command.Move = Vector3.ClampMagnitude(command.Move, 1);
                 command.DashPressed = keys.spaceKey.wasPressedThisFrame;
                 command.SecondaryPressed = keys.qKey.wasPressedThisFrame;
+                // Tercer hechizo: E (al lado de Q, sin soltar WASD).
+                command.TertiaryPressed = keys.eKey.wasPressedThisFrame;
             }
             if (mouse != null)
             {

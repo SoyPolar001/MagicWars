@@ -55,21 +55,35 @@ namespace MagicWars.Testing
             yield return KeyTap(Key.Digit1);
             Check(Session.ClassSelectOpen && ArenaSession.Selectable.Length == 5, "La elección de clase ofrece cinco clases");
             for (int i = 0; i < 3; i++) yield return KeyTap(Key.D);
-            Check(Session.ClassSelection == Element.Wind && SpellBook.SlotSpell(Element.Wind, Session.ClassPair, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, Session.ClassPair, 1) == SpellId.Whirlwind,
-                "Viento resaltado con su pareja predeterminada: Cuchilla de aire (principal) + Remolino (secundario)");
+            Check(Session.ClassSelection == Element.Wind && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 1) == SpellId.Whirlwind
+                  && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 2) == SpellId.GaleStep && Session.ClassEditSlot == 0,
+                "Viento resaltado con su trío recomendado: Cuchilla de aire (1) + Remolino (2) + Paso de vendaval (3), editando el botón 1");
+            if (HudDrawn) Check(ArenaHud.ScreenRects.ContainsKey("clase.hueco.2") && ArenaHud.ScreenRects.ContainsKey("clase.hechizo." + (SpellBook.Count(Element.Wind) - 1)) && ArenaHud.ScreenRects.ContainsKey("clase.recomendado"),
+                "La pantalla muestra los tres huecos, todos los hechizos de la clase y el botón del trío recomendado");
             yield return Shot("01-elegir-viento");
-            yield return KeyTap(Key.Z);
-            yield return KeyTap(Key.Z);
-            Check(SpellBook.SlotSpell(Element.Wind, Session.ClassPair, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, Session.ClassPair, 1) == SpellId.GaleStep, "Z dos veces: Cuchilla de aire + Paso de vendaval");
+            yield return KeyTap(Key.C);
+            Check(SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 0) == SpellId.GaleStep && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 2) == SpellId.AirBlade,
+                "C: el botón 1 pasa a Paso de vendaval y la Cuchilla (que ya iba en el 3) se cambia de sitio");
+            yield return KeyTap(Key.H);
+            Check(SpellBook.IsDefault(Element.Wind, Session.ClassTrio), "H: vuelve al trío recomendado");
+            yield return KeyTap(Key.C);
             yield return KeyTap(Key.Tab);
-            Check(SpellBook.SlotSpell(Element.Wind, Session.ClassPair, 0) == SpellId.GaleStep && SpellBook.SlotSpell(Element.Wind, Session.ClassPair, 1) == SpellId.AirBlade, "Tab intercambia los botones: Paso principal, Cuchilla secundaria");
-            int chosen = Session.ClassPair;
+            Check(Session.ClassEditSlot == 1, "Tab: pasa a editar el botón 2");
+            var chosen = (int[])SpellBook.Normalize(Element.Wind, Session.ClassTrio).Clone();
             yield return KeyTap(Key.Enter);
             yield return Wait(.3f);
             var me = ArenaWorld.Player;
-            Check(ArenaWorld.Mode == ArenaMode.Training && me.Element == Element.Wind && me.Kit is WindSpells && me.Kit.PairIndex == chosen && me.Kit.PrimaryName == "Paso de vendaval",
-                "Enter: entrenamiento de Viento con esa pareja en sus botones");
-            // Con el mando: rayo con la pareja predeterminada y luego otra con el stick derecho.
+            Check(ArenaWorld.Mode == ArenaMode.Training && me.Element == Element.Wind && me.Kit is WindSpells && me.Kit.SlotSpell(0) == SpellId.GaleStep && me.Kit.SlotSpell(1) == SpellId.Whirlwind && me.Kit.SlotSpell(2) == SpellId.AirBlade
+                  && me.Kit.PrimaryName == "Paso de vendaval" && me.Kit.TertiaryName == "Cuchilla de aire" && System.Linq.Enumerable.SequenceEqual(me.Kit.Loadout, chosen),
+                "Enter: entrenamiento de Viento con ese trío en sus botones (Paso · Remolino · Cuchilla)");
+            int blades = AirBlade.Thrown;
+            keyState = new KeyboardState(Key.E);
+            yield return Wait(.12f);
+            keyState = default;
+            Check(AirBlade.Thrown == blades + 1 && me.TertiaryWait > 0 && me.PrimaryWait == 0 && me.SecondaryWait == 0, "E: lanza el tercer hechizo (Cuchilla); solo se recarga ese botón");
+            Check(me.DashWait == 0, "La esquiva no depende de los hechizos: sigue lista");
+            yield return Wait(.6f);
+            // Con el mando: rayo y el stick derecho cambia el hechizo del botón que se edita.
             Session.OpenMenu();
             yield return Wait(.15f);
             yield return PadTap(0, GamepadButton.South);
@@ -79,16 +93,31 @@ namespace MagicWars.Testing
             yield return Wait(.1f);
             padStates[0] = default;
             yield return Wait(.1f);
-            Check(Session.ClassSelection == Element.Lightning && SpellBook.SlotSpell(Element.Lightning, Session.ClassPair, 0) == SpellId.ChainLightning, "Mando: Rayo y stick derecho ► cambia la pareja (Descarga principal)");
+            Check(Session.ClassSelection == Element.Lightning && SpellBook.SlotSpell(Element.Lightning, Session.ClassTrio, 0) == SpellId.ChainLightning && SpellBook.SlotSpell(Element.Lightning, Session.ClassTrio, 1) == SpellId.Spark,
+                "Mando: Rayo y stick derecho ► pone la Descarga en el botón 1 (la Chispa pasa al 2)");
+            yield return PadTap(0, GamepadButton.DpadDown);
+            yield return PadTap(0, GamepadButton.DpadDown);
+            Check(Session.ClassEditSlot == 2, "Cruceta ▼ dos veces: edita el botón 3 (RB)");
             yield return Shot("02-elegir-rayo-mando");
+            yield return PadTap(0, GamepadButton.North);
+            Check(SpellBook.IsDefault(Element.Lightning, Session.ClassTrio), "Y: vuelve al trío recomendado");
+            padStates[0] = new GamepadState { rightStick = Vector2.left };
+            yield return Wait(.1f);
+            padStates[0] = default;
+            yield return Wait(.1f);
             yield return PadTap(0, GamepadButton.South);
             yield return Wait(.3f);
-            Check(ArenaWorld.Player.Element == Element.Lightning && ArenaWorld.Player.Kit.SlotSpell(0) == SpellId.ChainLightning, "A: entrenamiento de Rayo con la pareja elegida");
+            Check(ArenaWorld.Player.Element == Element.Lightning && ArenaWorld.Player.Kit.SlotSpell(0) == SpellId.Spark && ArenaWorld.Player.Kit.SlotSpell(1) == SpellId.StormBeacon && ArenaWorld.Player.Kit.SlotSpell(2) == SpellId.ChainLightning,
+                "A: entrenamiento de Rayo con el trío elegido (stick ◄ en el botón 3: la Descarga pasa al 3 y la Baliza al 2)");
             LocalPlayers.SoloUsesPad = false;
             LocalPlayers.SoloPad = null;
-            // Las clases originales empiezan con sus dos hechizos de siempre.
+            // Las clases originales empiezan con sus dos hechizos de siempre en los botones 1 y 2.
             foreach (var e in new[] { Element.Fire, Element.Ice, Element.Water })
-                Check(SpellBook.SlotSpell(e, -1, 0) == SpellBook.ForElement(e)[0] && SpellBook.SlotSpell(e, -1, 1) == SpellBook.ForElement(e)[1], ElementSettings.Name(e) + " empieza con sus dos hechizos originales");
+                Check(SpellBook.SlotSpell(e, null, 0) == SpellBook.ForElement(e)[0] && SpellBook.SlotSpell(e, null, 1) == SpellBook.ForElement(e)[1] && SpellBook.SlotSpell(e, null, 2) == SpellBook.ForElement(e)[2],
+                    ElementSettings.Name(e) + " empieza con sus dos hechizos originales y el tercero de la etapa anterior");
+            // Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con un tercero válido.
+            var old = SpellBook.FromPair(Element.Ice, 3); // pareja antigua: Armadura (principal) + Esquirla (secundario)
+            Check(old[0] == 2 && old[1] == 0 && old[2] == 1 && SpellBook.Normalize(Element.Ice, old) == old, "Pareja antigua Armadura + Esquirla: se conserva en ese orden y se añade el Muro de hielo");
         }
 
         /// <summary>Dos personas eligen Viento con parejas distintas, juegan una ronda y piden revancha; todo se conserva y es independiente.</summary>
@@ -100,7 +129,8 @@ namespace MagicWars.Testing
             yield return PadTap(0, GamepadButton.South);
             for (int i = 0; i < 3; i++) yield return KeyTap(Key.D);
             for (int i = 0; i < 3; i++) yield return PadTap(0, GamepadButton.DpadRight);
-            yield return KeyTap(Key.Z);
+            // J1 (teclado): Tab y Z en el botón 2 → Cuchilla · Paso · Remolino. J2 (mando): stick ► en el botón 1 → Paso · Remolino · Cuchilla.
+            yield return KeyTap(Key.Tab);
             yield return KeyTap(Key.Z);
             padStates[0] = new GamepadState { rightStick = Vector2.right };
             yield return Wait(.1f);
@@ -108,24 +138,26 @@ namespace MagicWars.Testing
             yield return Wait(.1f);
             var j1 = BattleRoster.Slots[0];
             var j2 = BattleRoster.Slots[1];
-            Check(j1.Element == Element.Wind && j2.Element == Element.Wind && j1.PairIndex != j2.PairIndex
-                  && SpellBook.SlotSpell(Element.Wind, j1.PairIndex, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, j1.PairIndex, 1) == SpellId.GaleStep
-                  && SpellBook.SlotSpell(Element.Wind, j2.PairIndex, 0) == SpellId.Whirlwind && SpellBook.SlotSpell(Element.Wind, j2.PairIndex, 1) == SpellId.AirBlade,
-                "J1 (teclado): Cuchilla + Paso; J2 (mando): Remolino + Cuchilla");
-            if (HudDrawn) Check(ArenaHud.ScreenRects.ContainsKey("batalla.hechizo.0.1") && ArenaHud.ScreenRects.ContainsKey("batalla.hechizo.1.2"), "Cada lugar muestra sus tres hechizos y cuáles lleva equipados");
+            SpellId S1(int s) => SpellBook.SlotSpell(Element.Wind, j1.Trio, s);
+            SpellId S2(int s) => SpellBook.SlotSpell(Element.Wind, j2.Trio, s);
+            Check(j1.Element == Element.Wind && j2.Element == Element.Wind
+                  && S1(0) == SpellId.AirBlade && S1(1) == SpellId.GaleStep && S1(2) == SpellId.Whirlwind
+                  && S2(0) == SpellId.GaleStep && S2(1) == SpellId.Whirlwind && S2(2) == SpellId.AirBlade,
+                "Misma clase, tríos distintos: J1 (teclado) Cuchilla · Paso · Remolino; J2 (mando) Paso · Remolino · Cuchilla");
+            if (HudDrawn) Check(ArenaHud.ScreenRects.ContainsKey("batalla.hechizo.0.2") && ArenaHud.ScreenRects.ContainsKey("batalla.hechizo.1.2"), "Cada lugar muestra sus tres hechizos equipados en el orden de los botones");
             yield return Shot("03-sala-dos-viento");
             yield return KeyTap(Key.Enter);
             yield return Wait(.3f);
             var match = Match;
             var a = InSlot(0);
             var b = InSlot(1);
-            Check(a.Kit is WindSpells && b.Kit is WindSpells && a.Kit.SlotSpell(0) == SpellId.AirBlade && b.Kit.SlotSpell(0) == SpellId.Whirlwind, "La batalla empieza con las parejas elegidas");
+            Check(a.Kit is WindSpells && b.Kit is WindSpells && a.Kit.SlotSpell(0) == SpellId.AirBlade && b.Kit.SlotSpell(0) == SpellId.GaleStep && b.Kit.SlotSpell(2) == SpellId.AirBlade, "La batalla empieza con los tríos elegidos");
             yield return Until(() => match.State == RoundState.Fight, 4);
             int blades = AirBlade.Thrown, whirls = Whirlwind.Casts, gusts = a.GustSteps;
             mouseState = new MouseState { position = Camera.main.WorldToScreenPoint(b.transform.position + Vector3.up * ArenaWorld.ShotHeight) }.WithButton(MouseButton.Left);
             yield return Wait(.12f);
             mouseState = default;
-            Check(AirBlade.Thrown == blades + 1 && Math.Abs(a.PrimaryWait - ElementSettings.Wind.RecargaCuchilla) < .2f && b.PrimaryWait == 0 && b.SecondaryWait == 0,
+            Check(AirBlade.Thrown == blades + 1 && Math.Abs(a.PrimaryWait - ElementSettings.Wind.RecargaCuchilla) < .2f && b.PrimaryWait == 0 && b.SecondaryWait == 0 && b.TertiaryWait == 0,
                 "Clic de J1: lanza su cuchilla; la recarga es solo suya");
             Vector3 before = a.transform.position;
             keyState = new KeyboardState(Key.Q, Key.D);
@@ -133,24 +165,43 @@ namespace MagicWars.Testing
             keyState = default;
             yield return Wait(.35f);
             Check(a.GustSteps == gusts + 1 && a.SecondaryWait > 0 && (Ground(a.transform.position) - Ground(before)).magnitude > 1.5f, $"Q de J1: paso de vendaval ({(Ground(a.transform.position) - Ground(before)).magnitude:0.0} m)");
-            padStates[0] = new GamepadState { rightStick = Vector2.down, rightTrigger = 1 };
-            yield return Wait(.12f);
-            padStates[0] = default;
-            yield return Wait(.12f);
-            Check(Whirlwind.Casts == whirls + 1 && Whirlwind.Active.Any(w => w.Caster == b) && b.PrimaryWait > 0 && b.SecondaryWait == 0, "RT de J2: su remolino; solo se recarga su botón principal");
-            blades = AirBlade.Thrown;
             padStates[0] = new GamepadState { rightStick = Vector2.down, leftTrigger = 1 };
             yield return Wait(.12f);
             padStates[0] = default;
-            Check(AirBlade.Thrown == blades + 1 && AirBlade.Active.Any(x => x.Caster == b) && b.SecondaryWait > 0, "LT de J2: su cuchilla (secundaria)");
+            yield return Wait(.12f);
+            Check(Whirlwind.Casts == whirls + 1 && Whirlwind.Active.Any(w => w.Caster == b) && b.SecondaryWait > 0 && b.PrimaryWait == 0 && b.TertiaryWait == 0, "LT de J2: su remolino; solo se recarga su botón 2");
+            int bGusts = b.GustSteps;
+            padStates[0] = new GamepadState { leftStick = Vector2.left, rightTrigger = 1 };
+            yield return Wait(.12f);
+            padStates[0] = default;
+            yield return Wait(.4f);
+            Check(b.GustSteps == bGusts + 1 && b.PrimaryWait > 0, "RT de J2: su paso de vendaval (botón 1)");
+            blades = AirBlade.Thrown;
+            padStates[0] = new GamepadState { rightStick = Vector2.down }.WithButton(GamepadButton.RightShoulder);
+            yield return Wait(.12f);
+            padStates[0] = default;
+            Check(AirBlade.Thrown == blades + 1 && AirBlade.Active.Any(x => x.Caster == b) && b.TertiaryWait > 0, "RB de J2 mientras apunta con el stick derecho: su cuchilla (botón 3)");
+            Check(b.PrimaryWait > 0 && b.SecondaryWait > 0 && b.TertiaryWait > 0 && b.DashWait == 0, "J2 tiene los tres hechizos recargando y la esquiva lista");
+            Vector3 beforeDash = b.transform.position;
+            padStates[0] = new GamepadState { leftStick = Vector2.right }.WithButton(GamepadButton.South);
+            yield return Wait(.12f);
+            padStates[0] = default;
+            yield return Wait(.3f);
+            Check(b.DashWait > 0 && (Ground(b.transform.position) - Ground(beforeDash)).magnitude > 1, $"A de J2: esquiva aunque los tres hechizos estén recargando ({(Ground(b.transform.position) - Ground(beforeDash)).magnitude:0.0} m)");
+            whirls = Whirlwind.Casts;
+            keyState = new KeyboardState(Key.E);
+            yield return Wait(.12f);
+            keyState = default;
+            Check(Whirlwind.Casts == whirls + 1 && Whirlwind.Active.Any(w => w.Caster == a) && a.TertiaryWait > 0, "E de J1: su remolino (botón 3)");
             yield return Shot("04-dos-viento-combate");
             yield return Kill(b);
             yield return Wait(1f);
             Check(match.State == RoundState.Over && match.Winner == a, "Ronda para J1");
             yield return KeyTap(Key.Enter);
-            Check(match.Round == 2 && a.Kit.SlotSpell(0) == SpellId.AirBlade && a.Kit.SlotSpell(1) == SpellId.GaleStep && b.Kit.SlotSpell(0) == SpellId.Whirlwind && b.Kit.SlotSpell(1) == SpellId.AirBlade
-                  && !((PlayerWizardInput)a.Brain).UsesGamepad && ((PlayerWizardInput)b.Brain).AssignedPad == pads[0] && a.PrimaryWait == 0 && b.PrimaryWait == 0 && SpellEffects.Count == 0,
-                "Revancha: cada uno conserva su dispositivo, botones y hechizos; recargas a cero y sin efectos de la ronda anterior");
+            Check(match.Round == 2 && a.Kit.SlotSpell(0) == SpellId.AirBlade && a.Kit.SlotSpell(1) == SpellId.GaleStep && a.Kit.SlotSpell(2) == SpellId.Whirlwind
+                  && b.Kit.SlotSpell(0) == SpellId.GaleStep && b.Kit.SlotSpell(1) == SpellId.Whirlwind && b.Kit.SlotSpell(2) == SpellId.AirBlade
+                  && !((PlayerWizardInput)a.Brain).UsesGamepad && ((PlayerWizardInput)b.Brain).AssignedPad == pads[0] && a.PrimaryWait == 0 && b.PrimaryWait == 0 && b.TertiaryWait == 0 && b.DashWait == 0 && SpellEffects.Count == 0,
+                "Revancha: cada uno conserva su dispositivo, botones y tríos; recargas a cero y sin efectos de la ronda anterior");
         }
 
         /// <summary>Situaciones preparadas para los nueve hechizos nuevos (y su relación con los de siempre).</summary>
@@ -458,12 +509,12 @@ namespace MagicWars.Testing
                 // Bot de Rayo y de Viento con sus parejas predeterminadas; bot de hielo con armadura; bot de agua con corriente; fuego con abanico.
                 foreach (var w in ArenaWorld.Wizards.Where(w => w && w.Brain is DuelAI))
                 {
-                    if (w.Element == Element.Ice) w.Kit.Pair = SpellBook.PairOf(0, 2);
-                    if (w.Element == Element.Water) w.Kit.Pair = SpellBook.PairOf(0, 2);
-                    if (w.Element == Element.Fire) w.Kit.Pair = SpellBook.PairOf(0, 2);
+                    if (w.Element == Element.Ice) w.Kit.Trio = new[] { 0, 2, 1 };
+                    if (w.Element == Element.Water) w.Kit.Trio = new[] { 0, 2, 1 };
+                    if (w.Element == Element.Fire) w.Kit.Trio = new[] { 0, 2, 1 };
                 }
                 var match = Match;
-                Note($"Ronda {r} en {ArenaMaps.Name(map)}: " + string.Join(" · ", ArenaWorld.Wizards.Where(w => w).OrderBy(w => w.Slot).Select(w => BattleRoster.Label(w.Slot) + " " + BattleRoster.TeamEmblems[w.Look.TeamIndex] + " " + ElementSettings.Name(w.Element) + (w.Brain is DuelAI ? " (" + w.Kit.PrimaryName + " + " + w.Kit.SecondaryName + ")" : " (tú, quieto)"))));
+                Note($"Ronda {r} en {ArenaMaps.Name(map)}: " + string.Join(" · ", ArenaWorld.Wizards.Where(w => w).OrderBy(w => w.Slot).Select(w => BattleRoster.Label(w.Slot) + " " + BattleRoster.TeamEmblems[w.Look.TeamIndex] + " " + ElementSettings.Name(w.Element) + (w.Brain is DuelAI ? " (" + SpellBook.TrioName(w.Element, w.Kit.Trio) + ")" : " (tú, quieto)"))));
                 yield return Until(() => match.State == RoundState.Fight, 4);
                 Time.timeScale = 4;
                 float start = Time.realtimeSinceStartup, gameStart = Time.time;
@@ -503,8 +554,8 @@ namespace MagicWars.Testing
             yield return OpenBattleLobbyWithKeyboard();
             yield return KeyTap(Key.Space);
             for (int i = 0; i < 3; i++) yield return KeyTap(Key.D);
-            Check(BattleRoster.Slots[0].Element == Element.Wind && SpellBook.SlotSpell(Element.Wind, BattleRoster.Slots[0].PairIndex, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, BattleRoster.Slots[0].PairIndex, 1) == SpellId.Whirlwind,
-                "Tú de Viento con Cuchilla de aire + Remolino (pareja predeterminada)");
+            Check(BattleRoster.Slots[0].Element == Element.Wind && SpellBook.SlotSpell(Element.Wind, BattleRoster.Slots[0].Trio, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, BattleRoster.Slots[0].Trio, 1) == SpellId.Whirlwind,
+                "Tú de Viento con Cuchilla de aire + Remolino en los botones 1 y 2 (trío recomendado)");
             yield return PadTap(0, GamepadButton.South);
             for (int i = 0; i < 4; i++) yield return KeyTap(Key.B);
             yield return KeyTap(Key.F);

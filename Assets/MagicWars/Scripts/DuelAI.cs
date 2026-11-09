@@ -79,7 +79,7 @@ namespace MagicWars
             // La dificultad se lee cada fotograma: cambiarla en la pausa afecta ya a la ronda en curso.
             var s = Settings.For(GameSettings.Difficulty);
             // Con el abanico de brasas como disparo, se acerca más (es de corto alcance).
-            if (self.Kit && (self.Kit.SlotSpell(0) == SpellId.EmberFan && !IsShot(self.Kit.SlotSpell(1)) || self.Kit.SlotSpell(1) == SpellId.EmberFan && !IsShot(self.Kit.SlotSpell(0))))
+            if (self.Kit && ShortRangeOnly(self.Kit))
                 s.DistanciaPreferida = Mathf.Min(s.DistanciaPreferida, 3.2f);
             Tuning = s;
             var command = new WizardCommand();
@@ -162,11 +162,15 @@ namespace MagicWars
 
             // Hechizos equipados: el de disparo (en línea) se usa con aviso; los demás, según la situación.
             var kit = self.Kit;
-            SpellId spell0 = kit ? kit.SlotSpell(0) : SpellId.Fireball, spell1 = kit ? kit.SlotSpell(1) : SpellId.EmberSeal;
-            int attackSlot = IsShot(spell0) ? 0 : IsShot(spell1) ? 1 : -1;
-            SpellId attackSpell = attackSlot == 1 ? spell1 : spell0;
-            float attackWait = attackSlot == 1 ? self.SecondaryWait : self.PrimaryWait;
-            float attackRange = attackSpell == SpellId.EmberFan ? ElementSettings.Fire.AlcanceAbanico + .4f : attackSpell == SpellId.ChainLightning ? ElementSettings.Lightning.AlcanceDescarga : 15;
+            var spells = new SpellId[SpellBook.Slots];
+            for (int i = 0; i < spells.Length; i++) spells[i] = kit ? kit.SlotSpell(i) : (i == 0 ? SpellId.Fireball : SpellId.EmberSeal);
+            // Disparo principal del bot: el primer hechizo en línea equipado (si hay varios, el de más alcance).
+            int attackSlot = -1;
+            for (int i = 0; i < spells.Length; i++)
+                if (IsShot(spells[i]) && (attackSlot < 0 || AttackRange(spells[i]) > AttackRange(spells[attackSlot]))) attackSlot = i;
+            SpellId attackSpell = attackSlot >= 0 ? spells[attackSlot] : spells[0];
+            float attackWait = attackSlot >= 0 ? self.SlotWait(attackSlot) : 1;
+            float attackRange = AttackRange(attackSpell);
             bool acted = false;
 
             // 4) Defensa: solo reacciona a proyectiles que ya ha visto venir durante TiempoDeReaccion.
@@ -229,7 +233,7 @@ namespace MagicWars
                 State = "Apuntando";
                 if (windup >= s.AvisoDeDisparo)
                 {
-                    if (windSlot == 1) command.SecondaryPressed = true; else command.PrimaryPressed = true;
+                    SetPressed(ref command, windSlot);
                     winding = false;
                     nextAttack = now + s.IntervaloDeAtaque * Random.Range(.75f, 1.25f);
                 }
@@ -237,10 +241,10 @@ namespace MagicWars
             else if (!acted)
             {
                 // 5) Los demás hechizos equipados, cada uno con su decisión.
-                for (int slot = 0; slot < 2 && !acted; slot++)
+                for (int slot = 0; slot < spells.Length && !acted; slot++)
                 {
                     if (slot == attackSlot) continue;
-                    var spell = slot == 0 ? spell0 : spell1;
+                    var spell = spells[slot];
                     if (!SlotReady(self, slot)) continue;
                     acted = UseUtility(ref command, self, s, spell, slot, me, seen, toward, distance, sight, now);
                 }
@@ -249,16 +253,41 @@ namespace MagicWars
         }
 
         /// <summary>Disparos en línea (se lanzan con aviso, como la bola de fuego).</summary>
+        /// <summary>¿El único disparo equipado es de corto alcance (abanico)? Entonces el bot se acerca más.</summary>
+        static bool ShortRangeOnly(SpellKit kit)
+        {
+            bool shortShot = false, longShot = false;
+            for (int i = 0; i < SpellBook.Slots; i++)
+            {
+                var id = kit.SlotSpell(i);
+                if (!IsShot(id)) continue;
+                if (AttackRange(id) < 6) shortShot = true; else longShot = true;
+            }
+            return shortShot && !longShot;
+        }
+
         static bool IsShot(SpellId id) =>
             id == SpellId.Fireball || id == SpellId.IceShard || id == SpellId.WaterPulse || id == SpellId.EmberFan ||
             id == SpellId.AirBlade || id == SpellId.Spark || id == SpellId.ChainLightning;
 
         static int SlotWith(SpellKit kit, SpellId id) => kit ? kit.SlotOf(id) : -1;
-        static bool SlotReady(Wizard self, int slot) => (slot == 0 ? self.PrimaryWait : self.SecondaryWait) <= 0;
+        static bool SlotReady(Wizard self, int slot) => self.SlotWait(slot) <= 0;
+
+        /// <summary>Distancia a la que el bot se atreve a usar un disparo (los de corto alcance obligan a acercarse).</summary>
+        static float AttackRange(SpellId id) =>
+            id == SpellId.EmberFan ? ElementSettings.Fire.AlcanceAbanico + .4f :
+            id == SpellId.ChainLightning ? ElementSettings.Lightning.AlcanceDescarga : 15;
+
+        static void SetPressed(ref WizardCommand command, int slot)
+        {
+            if (slot == 0) command.PrimaryPressed = true;
+            else if (slot == 1) command.SecondaryPressed = true;
+            else command.TertiaryPressed = true;
+        }
 
         static void Press(ref WizardCommand command, int slot, Vector3 point)
         {
-            if (slot == 0) command.PrimaryPressed = true; else command.SecondaryPressed = true;
+            SetPressed(ref command, slot);
             command.HasTargetPoint = true;
             command.TargetPoint = new Vector3(point.x, 0, point.z);
         }
@@ -352,7 +381,7 @@ namespace MagicWars
                     else if (Random.value > .01f) return false;
                     command.HasAim = true;
                     command.AimPoint = seen + Vector3.up * ArenaWorld.ShotHeight;
-                    if (slot == 0) command.PrimaryPressed = true; else command.SecondaryPressed = true;
+                    SetPressed(ref command, slot);
                     return true;
             }
             return false;

@@ -19,9 +19,13 @@ namespace MagicWars
         public Element Element = Element.Fire;
         /// <summary>Equipo en el modo por equipos: 0 = ▲ Triángulo, 1 = ■ Cuadrado.</summary>
         public int Team;
-        /// <summary>Pareja de hechizos equipada (ver <see cref="SpellBook.Pairs"/>); -1 = la predeterminada de su clase.</summary>
-        public int Pair = -1;
-        public int PairIndex => Pair < 0 ? SpellBook.DefaultPair(Element) : Pair;
+        /// <summary>Trío de hechizos equipado (índices de la clase en el orden de los botones); nulo = el recomendado.</summary>
+        public int[] Trio;
+        /// <summary>Botón que está editando (0 principal, 1 secundario, 2 tercero).</summary>
+        public int EditSlot;
+        public int[] Loadout => SpellBook.Normalize(Element, Trio);
+        /// <summary>Compatibilidad con la versión de dos hechizos: una pareja antigua se convierte en trío.</summary>
+        public int Pair { set => Trio = value < 0 ? null : SpellBook.FromPair(Element, value); }
         public bool Human => Kind == SlotKind.Keyboard || Kind == SlotKind.Pad;
         public bool Taken => Kind != SlotKind.Empty;
     }
@@ -105,7 +109,7 @@ namespace MagicWars
 
         public static void Reset()
         {
-            foreach (var slot in Slots) { slot.Kind = SlotKind.Empty; slot.Pad = null; slot.Element = Element.Fire; slot.Team = 0; slot.Pair = -1; }
+            foreach (var slot in Slots) { slot.Kind = SlotKind.Empty; slot.Pad = null; slot.Element = Element.Fire; slot.Team = 0; slot.Trio = null; slot.EditSlot = 0; }
             Cursor = -1;
             Format = BattleFormat.Quick;
             CupGoal = DefaultGoal;
@@ -240,7 +244,8 @@ namespace MagicWars
             int slot = FirstFree();
             if (slot < 0) { Say("La batalla está completa: 6 de 6 lugares", true); return -1; }
             Slots[slot].Team = SmallerTeam();
-            Slots[slot].Pair = -1;
+            Slots[slot].Trio = null;
+            Slots[slot].EditSlot = 0;
             Slots[slot].Kind = SlotKind.Keyboard;
             Slots[slot].Pad = null;
             Say(Label(slot) + " se une con teclado y ratón" + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
@@ -257,7 +262,8 @@ namespace MagicWars
             int slot = FirstFree();
             if (slot < 0) { Say("La batalla está completa: 6 de 6 lugares", true); return -1; }
             Slots[slot].Team = SmallerTeam();
-            Slots[slot].Pair = -1;
+            Slots[slot].Trio = null;
+            Slots[slot].EditSlot = 0;
             Slots[slot].Kind = SlotKind.Pad;
             Slots[slot].Pad = pad;
             Say(Label(slot) + " se une con " + pad.displayName + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
@@ -299,7 +305,8 @@ namespace MagicWars
             }
             int before = Bots;
             Slots[slot].Team = SmallerTeam();
-            Slots[slot].Pair = -1;
+            Slots[slot].Trio = null;
+            Slots[slot].EditSlot = 0;
             Slots[slot].Kind = SlotKind.Bot;
             Slots[slot].Pad = null;
             Slots[slot].Element = element ?? ArenaSession.Selectable[before % ArenaSession.Selectable.Length];
@@ -323,35 +330,45 @@ namespace MagicWars
         public static void SetElement(int slot, Element element)
         {
             if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
-            if (Slots[slot].Element != element) Slots[slot].Pair = -1;
+            if (Slots[slot].Element != element) { Slots[slot].Trio = null; Slots[slot].EditSlot = 0; }
             Slots[slot].Element = element;
         }
 
-        /// <summary>Pareja de hechizos siguiente (+1) o anterior (-1) de un lugar.</summary>
-        public static void CyclePair(int slot, int direction)
+        static bool Valid(int slot) => slot >= 0 && slot < Size && Slots[slot].Taken;
+
+        /// <summary>Hechizo siguiente (+1) o anterior (-1) de la clase en el botón que se está editando (si ya iba en otro botón, se intercambian).</summary>
+        public static void StepSpell(int slot, int direction)
         {
-            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            if (!Valid(slot)) return;
             var s = Slots[slot];
-            s.Pair = SpellBook.Cycle(s.Element, s.Pair, direction);
-            Say(Label(slot) + ": " + SpellBook.PairName(s.Element, s.Pair));
+            s.Trio = SpellBook.StepSlot(s.Element, s.Trio, s.EditSlot, direction);
+            Say(Label(slot) + " · botón " + (s.EditSlot + 1) + ": " + SpellBook.Get(SpellBook.SlotSpell(s.Element, s.Trio, s.EditSlot)).Name);
         }
 
-        /// <summary>Intercambia los botones principal y secundario de un lugar.</summary>
-        public static void SwapPair(int slot)
+        /// <summary>Pasa a editar el botón siguiente (+1) o anterior (-1).</summary>
+        public static void StepEditSlot(int slot, int direction)
         {
-            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            if (!Valid(slot)) return;
             var s = Slots[slot];
-            s.Pair = SpellBook.Swap(s.PairIndex);
-            Say(Label(slot) + ": " + SpellBook.PairName(s.Element, s.Pair));
+            s.EditSlot = (s.EditSlot + direction % SpellBook.Slots + SpellBook.Slots) % SpellBook.Slots;
         }
 
-        /// <summary>Pone el hechizo <paramref name="index"/> (0..2) de su clase en el botón <paramref name="button"/> (0 principal, 1 secundario).</summary>
-        public static void AssignSpell(int slot, int index, int button)
+        /// <summary>Pone el hechizo <paramref name="index"/> de su clase en el botón <paramref name="button"/> (0, 1 o 2).</summary>
+        public static void SetSpell(int slot, int button, int index)
         {
-            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            if (!Valid(slot)) return;
             var s = Slots[slot];
-            s.Pair = SpellBook.Assign(s.Element, s.Pair, index, button);
-            Say(Label(slot) + ": " + SpellBook.PairName(s.Element, s.Pair));
+            s.Trio = SpellBook.SetSlot(s.Element, s.Trio, button, index);
+            s.EditSlot = Mathf.Clamp(button, 0, SpellBook.Slots - 1);
+            Say(Label(slot) + ": " + SpellBook.TrioName(s.Element, s.Trio));
+        }
+
+        /// <summary>Vuelve al trío recomendado de su clase.</summary>
+        public static void RecommendTrio(int slot)
+        {
+            if (!Valid(slot)) return;
+            Slots[slot].Trio = null;
+            Say(Label(slot) + ": trío recomendado (" + SpellBook.TrioName(Slots[slot].Element, null) + ")");
         }
 
         public static void StepElement(int slot, int direction)

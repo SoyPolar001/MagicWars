@@ -11,8 +11,8 @@ namespace MagicWars
     {
         [Tooltip("Valores de los hechizos. Si se deja vacío se carga Resources/ElementSettings.")]
         public ElementSettings Settings;
-        [Tooltip("Pareja equipada (0 a 5, ver SpellBook.Pairs); -1 = la predeterminada de la clase.")]
-        public int Pair = -1;
+        [Tooltip("Trío equipado: índices de los hechizos de la clase en el orden de los botones (principal, secundario, tercero). Vacío = el recomendado.")]
+        public int[] Trio;
 
         public ElementSettings Values => Settings ? Settings : (Settings = ElementSettings.Current);
 
@@ -20,45 +20,61 @@ namespace MagicWars
         /// <summary>Color de las tarjetas de habilidad.</summary>
         public abstract Color Accent { get; }
 
-        public int PairIndex => Pair < 0 || Pair >= SpellBook.Pairs.Length ? SpellBook.DefaultPair(Element) : Pair;
-        /// <summary>Hechizo del botón principal (0) o secundario (1).</summary>
-        public SpellId SlotSpell(int slot) => SpellBook.SlotSpell(Element, PairIndex, slot);
+        /// <summary>Compatibilidad con la versión de dos hechizos: una pareja antigua se convierte en trío (los dos en su orden + uno libre).</summary>
+        public int Pair { set => Trio = value < 0 ? null : SpellBook.FromPair(Element, value); }
+
+        /// <summary>Trío válido en uso (el recomendado si no se ha elegido otro).</summary>
+        public int[] Loadout => SpellBook.Normalize(Element, Trio);
+        /// <summary>Hechizo del botón principal (0), secundario (1) o tercero (2).</summary>
+        public SpellId SlotSpell(int slot) => SpellBook.SlotSpell(Element, Trio, slot);
         public SpellInfo SlotInfo(int slot) => SpellBook.Get(SlotSpell(slot));
-        public bool Equipped(SpellId id) => SlotSpell(0) == id || SlotSpell(1) == id;
-        /// <summary>Botón que lleva el hechizo (0 o 1), o -1 si no está equipado.</summary>
-        public int SlotOf(SpellId id) => SlotSpell(0) == id ? 0 : SlotSpell(1) == id ? 1 : -1;
+        public bool Equipped(SpellId id) => SlotOf(id) >= 0;
+        /// <summary>Botón que lleva el hechizo (0, 1 o 2), o -1 si no está equipado.</summary>
+        public int SlotOf(SpellId id)
+        {
+            for (int s = 0; s < SpellBook.Slots; s++) if (SlotSpell(s) == id) return s;
+            return -1;
+        }
 
         public string PrimaryName => SlotInfo(0).Name;
         public string SecondaryName => SlotInfo(1).Name;
+        public string TertiaryName => SlotInfo(2).Name;
         /// <summary>Descripción corta para la interfaz (selección de clase y pausa).</summary>
         public string PrimaryInfo => SlotInfo(0).Info();
         public string SecondaryInfo => SlotInfo(1).Info();
+        public string TertiaryInfo => SlotInfo(2).Info();
         public float PrimaryCooldown => SlotInfo(0).Cooldown();
         public float SecondaryCooldown => SlotInfo(1).Cooldown();
+        public float TertiaryCooldown => SlotInfo(2).Cooldown();
+        public float SlotCooldown(int slot) => SlotInfo(slot).Cooldown();
 
-        /// <summary>Hechizo equipado que se lanza al suelo (el del secundario si los dos lo son); nulo si ninguno.</summary>
-        public SpellInfo GroundSpell => SlotInfo(1).Aim == SpellAim.Ground ? SlotInfo(1) : SlotInfo(0).Aim == SpellAim.Ground ? SlotInfo(0) : null;
-        /// <summary>
-        /// Alcance del punto del suelo (el mago limita su puntero a él). Si los dos hechizos equipados van al suelo se usa el mayor
-        /// y cada uno limita el suyo al lanzarse. Sin hechizos de suelo, 6 m (solo para la guía).
-        /// </summary>
-        public float SecondaryRange
+        /// <summary>Hechizo equipado que se lanza al suelo (el de más alcance si hay varios); nulo si ninguno.</summary>
+        public SpellInfo GroundSpell
         {
             get
             {
-                float r = 0;
-                for (int s = 0; s < 2; s++) if (SlotInfo(s).Aim == SpellAim.Ground) r = Mathf.Max(r, SlotInfo(s).Range());
-                return r > 0 ? r : 6;
+                SpellInfo best = null;
+                for (int s = 0; s < SpellBook.Slots; s++)
+                {
+                    var info = SlotInfo(s);
+                    if (info.Aim == SpellAim.Ground && (best == null || info.Range() > best.Range())) best = info;
+                }
+                return best;
             }
         }
-        /// <summary>Distancia mínima a la que se coloca el hechizo de suelo (solo el muro de hielo la tiene).</summary>
+        /// <summary>
+        /// Alcance del punto del suelo (el mago limita su puntero a él): el mayor de los hechizos de suelo equipados; cada uno limita
+        /// el suyo al lanzarse. Sin hechizos de suelo, 6 m (solo para la guía).
+        /// </summary>
+        public float SecondaryRange => GroundSpell != null ? GroundSpell.Range() : 6;
+        /// <summary>Distancia mínima del hechizo de suelo de más alcance (el muro de hielo tiene una).</summary>
         public float SecondaryMinRange => GroundSpell != null ? GroundSpell.MinRange() : 0;
 
         /// <summary>Recarga pendiente del botón en el que va el hechizo (o 0 si no está equipado).</summary>
         public static float WaitFor(Wizard wizard, SpellId id)
         {
             int slot = wizard.Kit ? wizard.Kit.SlotOf(id) : -1;
-            return slot == 0 ? wizard.PrimaryWait : slot == 1 ? wizard.SecondaryWait : 0;
+            return slot >= 0 ? wizard.SlotWait(slot) : 0;
         }
 
         /// <summary>Lanza el hechizo de un botón. Devuelve falso si no se pudo (por ejemplo, un charco sobre la fuente): no gasta la recarga.</summary>

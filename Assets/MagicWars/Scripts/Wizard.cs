@@ -18,7 +18,7 @@ namespace MagicWars
         public Vector3 TargetPoint;
         public bool HasTargetPoint;
         /// <summary>Principal: bola de fuego o esquirla. Secundario: sello o muro.</summary>
-        public bool PrimaryHeld, PrimaryPressed, SecondaryPressed, DashPressed;
+        public bool PrimaryHeld, PrimaryPressed, SecondaryPressed, TertiaryPressed, DashPressed;
         /// <summary>0..1: aviso visible de que va a disparar (lo usa la IA para anunciar sus ataques).</summary>
         public float Telegraph;
     }
@@ -70,9 +70,14 @@ namespace MagicWars
         public int Health { get; private set; } = MaxHealth;
         public float PrimaryWait { get; private set; }
         public float SecondaryWait { get; private set; }
+        /// <summary>Recarga del tercer hechizo equipado (E en el teclado, RB en el mando).</summary>
+        public float TertiaryWait { get; private set; }
+        /// <summary>Recarga pendiente del botón 0 (principal), 1 (secundario) o 2 (tercero).</summary>
+        public float SlotWait(int slot) => slot == 0 ? PrimaryWait : slot == 1 ? SecondaryWait : TertiaryWait;
         public float DashWait { get; private set; }
         public float PrimaryCooldown => Kit ? Kit.PrimaryCooldown : .38f;
         public float SecondaryCooldown => Kit ? Kit.SecondaryCooldown : 4;
+        public float TertiaryCooldown => Kit ? Kit.TertiaryCooldown : 4;
         public float SecondaryRange => Kit ? Kit.SecondaryRange : 6;
         public Vector3 AimPoint { get; private set; }
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
@@ -91,6 +96,7 @@ namespace MagicWars
         /// <summary>Disparos principales lanzados (para estadísticas y pruebas).</summary>
         public int PrimaryCasts { get; private set; }
         public int SecondaryCasts { get; private set; }
+        public int TertiaryCasts { get; private set; }
 
         /// <summary>Fracción de velocidad perdida por el hielo (0 = normal). No se acumula: se queda la más fuerte.</summary>
         public float SlowAmount { get; private set; }
@@ -133,7 +139,7 @@ namespace MagicWars
         CharacterController motor;
         Vector3 velocity, knockback, dashDirection;
         float dashTime, dodgeTime, hurtWait, flashTime, recoil, telegraph;
-        float primaryPressed = -10, secondaryPressed = -10, dashPressed = -10, nextAfterimage, lastSecondaryWait;
+        float primaryPressed = -10, secondaryPressed = -10, tertiaryPressed = -10, dashPressed = -10, nextAfterimage, lastSecondaryWait;
         bool pushing;
         Renderer[] bodyRenderers;
         Transform staffEmber;
@@ -213,6 +219,7 @@ namespace MagicWars
             float dt = Time.deltaTime;
             PrimaryWait = Mathf.Max(0, PrimaryWait - dt);
             SecondaryWait = Mathf.Max(0, SecondaryWait - dt);
+            TertiaryWait = Mathf.Max(0, TertiaryWait - dt);
             DashWait = Mathf.Max(0, DashWait - dt);
             hurtWait = Mathf.Max(0, hurtWait - dt);
             dodgeTime = Mathf.Max(0, dodgeTime - dt);
@@ -253,8 +260,9 @@ namespace MagicWars
             float now = Time.time;
             if (command.PrimaryPressed) primaryPressed = now;
             if (command.SecondaryPressed) secondaryPressed = now;
+            if (command.TertiaryPressed) tertiaryPressed = now;
             if (command.DashPressed) dashPressed = now;
-            if (!CombatActive) { primaryPressed = secondaryPressed = dashPressed = -10; command.Telegraph = 0; }
+            if (!CombatActive) { primaryPressed = secondaryPressed = tertiaryPressed = dashPressed = -10; command.Telegraph = 0; }
             if (command.HasAim) Aim(command.AimPoint, command.HasTargetPoint ? command.TargetPoint : command.AimPoint);
 
             Vector3 move = MovementLocked ? Vector3.zero : Vector3.ClampMagnitude(new Vector3(command.Move.x, 0, command.Move.z), 1);
@@ -263,6 +271,7 @@ namespace MagicWars
             Move(move, dt);
             if ((command.PrimaryHeld || now - primaryPressed <= InputBuffer) && TryPrimary()) primaryPressed = -10;
             if (now - secondaryPressed <= InputBuffer && TrySecondary()) secondaryPressed = -10;
+            if (now - tertiaryPressed <= InputBuffer && TryTertiary()) tertiaryPressed = -10;
 
             if (command.Telegraph > 0 && telegraph <= 0) ArenaAudio.Play(Sfx.Windup, transform.position, .5f, 0, Look.Pitch);
             telegraph = command.Telegraph;
@@ -508,8 +517,30 @@ namespace MagicWars
             return true;
         }
 
-        /// <summary>Reduce la recarga del secundario (por ejemplo, si el muro no pudo alzarse).</summary>
-        public void ShortenSecondaryWait(float max) { SecondaryWait = Mathf.Min(SecondaryWait, max); }
+        /// <summary>Tercer hechizo equipado (E en el teclado, RB en el mando).</summary>
+        public bool TryTertiary()
+        {
+            if (!CombatActive || IsDead || TertiaryWait > 0 || !Kit) return false;
+            if (!Kit.CastSlot(2, this, transform.position + Vector3.up * ArenaWorld.ShotHeight, AimDirection, TargetPoint)) return false;
+            TertiaryWait = TertiaryCooldown;
+            TertiaryCasts++;
+            return true;
+        }
+
+        /// <summary>Lanza el hechizo de un botón (0, 1 o 2) con las reglas de siempre.</summary>
+        public bool TrySlot(int slot) => slot == 0 ? TryPrimary() : slot == 1 ? TrySecondary() : TryTertiary();
+
+        /// <summary>Reduce la recarga del botón donde va un hechizo (por ejemplo, si el muro no pudo alzarse).</summary>
+        public void ShortenWait(SpellId id, float max)
+        {
+            int slot = Kit ? Kit.SlotOf(id) : -1;
+            if (slot == 0) PrimaryWait = Mathf.Min(PrimaryWait, max);
+            else if (slot == 1) SecondaryWait = Mathf.Min(SecondaryWait, max);
+            else if (slot == 2) TertiaryWait = Mathf.Min(TertiaryWait, max);
+        }
+
+        /// <summary>Compatibilidad: reduce la recarga del muro de hielo (esté en el botón que esté).</summary>
+        public void ShortenSecondaryWait(float max) => ShortenWait(SpellId.IceWall, max);
 
         /// <summary>Pone el punto del hechizo secundario a mano (pruebas).</summary>
         public void SetTarget(Vector3 groundPoint) => Aim(groundPoint + Vector3.up * ArenaWorld.ShotHeight, groundPoint);
@@ -695,7 +726,7 @@ namespace MagicWars
         public void ResetForRound(Vector3 position, Vector3 facing)
         {
             Health = MaxHealth;
-            PrimaryWait = SecondaryWait = DashWait = 0;
+            PrimaryWait = SecondaryWait = TertiaryWait = DashWait = 0;
             dashTime = dodgeTime = hurtWait = flashTime = recoil = telegraph = 0;
             SlowAmount = SlowRemaining = 0;
             velocity = knockback = Vector3.zero;
@@ -704,7 +735,7 @@ namespace MagicWars
             if (armorShell) armorShell.gameObject.SetActive(false);
             LastMoveInput = Vector3.zero;
             LastPushTime = LastPushStopTime = -10;
-            primaryPressed = secondaryPressed = dashPressed = -10;
+            primaryPressed = secondaryPressed = tertiaryPressed = dashPressed = -10;
             lastSecondaryWait = 0;
             LastHurtTime = -10;
             Motor.enabled = true;

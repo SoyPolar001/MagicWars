@@ -96,16 +96,11 @@ namespace MagicWars.Testing
             yield return KeyTap(Key.K);
             Check(BattleRoster.IsCup && BattleRoster.RotateMaps, "F y K: copa con arenas alternas");
             yield return PadTap(0, GamepadButton.South);
-            padStates[0] = new GamepadState { rightStick = Vector2.up };
-            yield return Wait(.1f);
-            padStates[0] = default;
-            yield return Wait(.1f);
-            Check(BattleRoster.Map == ArenaMapId.Patio, "Con el mando: stick derecho ▲ cambia de arena (vuelve al Patio)");
-            padStates[0] = new GamepadState { rightStick = Vector2.down };
-            yield return Wait(.1f);
-            padStates[0] = default;
-            yield return Wait(.1f);
-            Check(!BattleRoster.RotateMaps, "Stick derecho ▼: quita «Alternar arenas»");
+            Check(BattleRoster.BotCursor < 0, "Con el mando y sin un bot elegido, LB y RB son de la arena");
+            yield return PadTap(0, GamepadButton.LeftShoulder);
+            Check(BattleRoster.Map == ArenaMapId.Patio, "Con el mando: LB cambia de arena (vuelve al Patio)");
+            yield return PadTap(0, GamepadButton.RightShoulder);
+            Check(!BattleRoster.RotateMaps, "RB: quita «Alternar arenas»");
             yield return Shot("02-sala-patio-copa");
         }
 

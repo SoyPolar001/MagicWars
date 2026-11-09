@@ -50,8 +50,8 @@ namespace MagicWars
         /// El rival de la computadora es siempre de fuego.
         /// </summary>
         public static readonly Element[] ChosenElements = { Element.Fire, Element.Fire };
-        /// <summary>Pareja de hechizos elegida para cada puesto (ver <see cref="SpellBook.Pairs"/>); -1 = la predeterminada de su clase.</summary>
-        public static readonly int[] ChosenPairs = { -1, -1 };
+        /// <summary>Trío de hechizos elegido para cada puesto ([0] tú o J1, [1] J2 en el duelo local); nulo = el recomendado de su clase.</summary>
+        public static readonly int[][] ChosenTrios = { null, null };
         /// <summary>Materiales de Viento y Rayo (copias de los de piedra y fuego con su color, para no necesitar archivos nuevos).</summary>
         static Material windRobe, windGlow, windRobe2, windGlow2, boltRobe, boltGlow, boltRobe2, boltGlow2;
 
@@ -84,7 +84,7 @@ namespace MagicWars
             IceWall.Active.Clear();
             WaterPuddle.Active.Clear();
             ChosenElements[0] = ChosenElements[1] = Element.Fire;
-            ChosenPairs[0] = ChosenPairs[1] = -1;
+            ChosenTrios[0] = ChosenTrios[1] = null;
             BattleRoster.Reset();
             ArenaMaps.Reset();
             ShowMenuOnStart = true;
@@ -244,7 +244,7 @@ namespace MagicWars
             if (mode == ArenaMode.Training)
             {
                 Player = SpawnWizard(root.transform, firstName, Spawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
-                Player.Kit.Pair = ChosenPairs[0];
+                Player.Kit.Trio = ChosenTrios[0];
                 Target(root.transform, new Vector3(-7, 0, 2), false);
                 Target(root.transform, new Vector3(0, 0, 4), false);
                 Target(root.transform, new Vector3(7, 0, 2), false);
@@ -256,8 +256,8 @@ namespace MagicWars
             {
                 Player = SpawnWizard(root.transform, firstName, DuelPlayerSpawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
                 Rival = SpawnWizard(root.transform, "Rival de fuego (IA)", DuelRivalSpawn, Vector3.back, WizardLook.For(second, true), Teams.Rival, false, second);
-                Player.Kit.Pair = ChosenPairs[0];
-                if (mode == ArenaMode.LocalDuel) Rival.Kit.Pair = ChosenPairs[1];
+                Player.Kit.Trio = ChosenTrios[0];
+                if (mode == ArenaMode.LocalDuel) Rival.Kit.Trio = ChosenTrios[1];
                 if (mode == ArenaMode.LocalDuel)
                 {
                     var ai = Rival.Brain;
@@ -308,7 +308,7 @@ namespace MagicWars
                 var look = WizardLook.ForSlot(place.Element, slot, SlotBand(slot));
                 if (BattleRoster.TeamMode) name += " · equipo " + BattleRoster.TeamTag(place.Team);
                 var wizard = SpawnWizard(root, name, spawn, facing, look, BattleRoster.CombatTeam(slot), place.Human, place.Element);
-                wizard.Kit.Pair = place.Pair;
+                wizard.Kit.Trio = place.Trio;
                 if (place.Human)
                 {
                     ((PlayerWizardInput)wizard.Brain).BattleSlot = slot;

@@ -108,6 +108,8 @@ namespace MagicWars.Testing
             extraState = default;
             yield return new WaitForSecondsRealtime(.12f);
             Check(ArenaWorld.ChosenElements[1] == extraBefore && ArenaWorld.ChosenElements[0] == Element.Fire, "Un mando sin asignar no cambia ningún elemento");
+            yield return PadTap(GamepadButton.South);
+            Check(LocalPlayers.Confirmed[1] && !LocalPlayers.Confirmed[0] && ArenaWorld.Mode != ArenaMode.LocalDuel, "A en el mando de J2 confirma solo a J2; el duelo espera a J1");
             Screenshot("01-sala");
             yield return new WaitForSecondsRealtime(.12f);
             keyState = new KeyboardState(Key.Enter);
@@ -116,7 +118,7 @@ namespace MagicWars.Testing
             yield return new WaitForSecondsRealtime(.12f);
             var p1 = ArenaWorld.Player;
             var p2 = ArenaWorld.Rival;
-            Check(ArenaWorld.Mode == ArenaMode.LocalDuel && p1 && p2, "Enter inicia duelo local");
+            Check(ArenaWorld.Mode == ArenaMode.LocalDuel && p1 && p2, "Enter confirma a J1 y, con los dos confirmados, empieza el duelo local");
             Check(p1.Element == Element.Fire && p2.Element == Element.Ice && p2.Kit is IceSpells && p1.Look.Marker != p2.Look.Marker, "J1 de fuego contra J2 de hielo, con marcadores distintos");
             Check(p1.Brain is PlayerWizardInput && p2.Brain is PlayerWizardInput && UnityEngine.Object.FindObjectsByType<DuelAI>().Length == 0, "Dos jugadores humanos y ninguna IA");
             padState = new GamepadState { rightTrigger = 1, leftStick = Vector2.right, rightStick = Vector2.left };
@@ -214,7 +216,13 @@ namespace MagicWars.Testing
             yield return new WaitForSecondsRealtime(.12f);
             Check(ArenaWorld.ChosenElements[0] == Element.Ice && ArenaWorld.ChosenElements[1] == Element.Ice, "El mando de J2 elige hielo: ambos pueden ser del mismo elemento");
             Screenshot("05a-sala-dos-mandos");
-            Check(ArenaWorld.Session.StartLocal(), "Duelo con dos mandos puede comenzar");
+            yield return PadTap(GamepadButton.South);
+            Check(LocalPlayers.Confirmed[0] && !LocalPlayers.Confirmed[1], "A en el mando de J1 confirma solo a J1");
+            extraState = new GamepadState().WithButton(GamepadButton.South);
+            yield return new WaitForSecondsRealtime(.12f);
+            extraState = default;
+            yield return new WaitForSecondsRealtime(.12f);
+            Check(ArenaWorld.Mode == ArenaMode.LocalDuel, "A en el mando de J2: los dos confirmados, empieza el duelo con dos mandos");
             yield return new WaitForSecondsRealtime(3.3f);
             p1 = ArenaWorld.Player; p2 = ArenaWorld.Rival;
             Check(p1.Element == Element.Ice && p2.Element == Element.Ice && p1.Look.Marker != p2.Look.Marker && p1.Look.RobeMaterial != p2.Look.RobeMaterial,
@@ -347,6 +355,7 @@ namespace MagicWars.Testing
             yield return PadTap(GamepadButton.DpadRight);
             Check(ArenaWorld.ChosenElements[0] == Element.Water && ArenaWorld.ChosenElements[1] == Element.Ice, "Sala local: J1 elige agua (D dos veces) y J2 hielo (cruceta)");
             Screenshot("09-sala-agua-hielo");
+            yield return PadTap(GamepadButton.South);
             yield return KeyTap(Key.Enter);
             var p1 = ArenaWorld.Player;
             var p2 = ArenaWorld.Rival;
