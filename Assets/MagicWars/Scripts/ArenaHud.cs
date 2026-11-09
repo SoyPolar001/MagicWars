@@ -634,8 +634,9 @@ namespace MagicWars
             Skill(dodge, 3, KeyLabel(3, pad), null, player.DashWait, Wizard.DashCooldown);
             Mark("hud.esquiva", dodge);
             string hint = pad ? "Stick izq.: mover · Stick der.: apuntar · Start / Options: pausa" : w > 820 ? "WASD / flechas: mover    Ratón: apuntar    Esc: pausa    R: reiniciar" : "Esc: pausa · R: reiniciar";
-            if (Drill.Active && session.Mode == ArenaMode.Training) hint = DrillHint(pad);
-            Text(new Rect(0, h - 25, w, 20), hint, 12, new Color(.68f, .75f, .81f, .9f), TextAnchor.UpperCenter);
+            bool drillHint = Drill.Active && session.Mode == ArenaMode.Training;
+            if (drillHint) hint = DrillHint(pad);
+            Text(new Rect(0, h - 25, w, 20), hint, drillHint && w <= 1000 ? 14 : 12, new Color(.68f, .75f, .81f, .9f), TextAnchor.UpperCenter);
         }
 
         Color accent = new Color(.98f, .55f, .16f);

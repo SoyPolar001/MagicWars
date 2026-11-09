@@ -683,7 +683,6 @@ namespace MagicWars
             if (!by || by.Caster != Player || WindowLeft > 0) return;
             WindowLeft = WindWindow;
             Shooter.Hold = true;
-            Say(Keys("¡Apertura! Cuchilla de aire ({0}) al centinela"));
         }
 
         public void BladeHit(Wizard caster, IDamageable target)

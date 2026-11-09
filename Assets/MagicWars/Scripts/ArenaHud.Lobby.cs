@@ -153,7 +153,7 @@ namespace MagicWars
             Mark("batalla.clase." + i, classRect);
             ClassIcon(new Rect(classRect.x + 16, classRect.y + 2, 18, 18), slot.Element, ec);
             Text(new Rect(classRect.x, classRect.y, 14, 22), "◄", 13, clickable ? Color.white : Muted, TextAnchor.MiddleLeft, true);
-            Text(new Rect(classRect.x + 38, classRect.y, 120, 22), ElementTitle(slot.Element), 16, ec, TextAnchor.MiddleLeft, true);
+            Text(new Rect(classRect.x + 38, classRect.y, 116, 22), ElementTitle(slot.Element), ElementTitle(slot.Element).Length > 7 ? 13 : 16, ec, TextAnchor.MiddleLeft, true);
             Text(new Rect(classRect.xMax - 14, classRect.y, 14, 22), "►", 13, clickable ? Color.white : Muted, TextAnchor.MiddleRight, true);
             if (clickable)
             {
@@ -180,17 +180,17 @@ namespace MagicWars
             var loadout = slot.Loadout;
             for (int s = 0; s < SpellBook.Slots; s++)
             {
-                var icon = new Rect(x + s * 26, r.y + 10, 24, 24);
+                var icon = new Rect(x + s * 25, r.y + 11, 22, 22);
                 Mark("batalla.hechizo." + i + "." + s, icon);
                 SpellIcon(icon, SpellBook.Get(spells[loadout[s]]), ec);
             }
             // Listo o no: forma y texto.
-            var state = new Rect(r.xMax - 140, r.y + 11, 22, 22);
+            var state = new Rect(r.xMax - 124, r.y + 11, 22, 22);
             MarkIcon(state, lost ? GameIcons.Mark.Cross : GameIcons.Mark.Check, lost ? Lose : Win);
-            Text(new Rect(state.xMax + 4, r.y, 60, r.height), lost ? "ESPERA" : "LISTO", 13, lost ? Lose : Win, TextAnchor.MiddleLeft, true);
+            Text(new Rect(state.xMax + 4, r.y, 54, r.height), lost ? "ESPERA" : "LISTO", 13, lost ? Lose : Win, TextAnchor.MiddleLeft, true);
             if (slot.Kind == SlotKind.Bot || slot.Kind == SlotKind.Keyboard)
             {
-                var remove = new Rect(r.xMax - 52, r.y + 8, 44, 28);
+                var remove = new Rect(r.xMax - 44, r.y + 8, 38, 28);
                 if (SmallButton(remove, "×", slot.Kind == SlotKind.Bot ? "batalla.quitar." + i : "batalla.salir." + i))
                 {
                     if (slot.Kind == SlotKind.Bot) BattleRoster.RemoveBot(i); else BattleRoster.Leave(i);

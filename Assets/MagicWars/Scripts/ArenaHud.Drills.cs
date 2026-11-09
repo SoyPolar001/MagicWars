@@ -166,9 +166,9 @@ namespace MagicWars
                 Text(new Rect(r.x + 10, r.y, 20, r.height), (i + 1).ToString(), 15, Muted, TextAnchor.MiddleCenter, true);
                 ClassIcon(new Rect(r.x + 34, r.center.y - 14, 28, 28), c.Element, col);
                 Text(new Rect(r.x + 70, r.y + (small ? 6 : 8), r.width - 190, 18), ElementTitle(c.Element), 12, col, TextAnchor.UpperLeft, true);
-                Text(new Rect(r.x + 70, r.y + (small ? 23 : 27), r.width - 190, 24), c.Title, small ? 15 : 17, Color.white, TextAnchor.UpperLeft, true);
+                Text(new Rect(r.x + 70, r.y + (small ? 23 : 27), r.width - 196, 24), c.Title, small ? (c.Title.Length > 20 ? 13 : 15) : 17, Color.white, TextAnchor.UpperLeft, true);
                 // Estado: forma (marca o anillo vacío) y texto, no solo color.
-                var state = new Rect(r.xMax - 118, r.center.y - 11, 22, 22);
+                var state = new Rect(r.xMax - 112, r.center.y - 11, 22, 22);
                 MarkIcon(state, done ? GameIcons.Mark.Check : GameIcons.Mark.Pending, done ? Win : new Color(.55f, .6f, .66f));
                 Text(new Rect(state.xMax + 5, r.y, 92, r.height), done ? "SUPERADA" : "PENDIENTE", 12, done ? Win : Muted, TextAnchor.MiddleLeft, true);
                 if (GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse)
