@@ -15,46 +15,60 @@ Puedes elegir con el ratón, con las teclas 1 a 6 o con la cruceta y **A / Cruz*
 
 ## Elegir clase y hechizos
 
-Hay **cinco clases**: Fuego, Hielo, Agua, **Viento** y **Rayo**. Todas comparten vida (200), velocidad, esquiva y reglas; cada una tiene **tres hechizos propios** y cada jugador **equipa dos distintos**: uno en el botón principal (clic izquierdo · RT) y otro en el secundario (Q o clic derecho · LT).
+Hay **ocho clases**: Fuego, Hielo, Agua, Viento, Rayo, **Tierra**, **Naturaleza** y **Sombra**. Todas comparten vida (200), velocidad, esquiva y reglas; cada una tiene **cinco hechizos propios** y cada jugador **equipa tres distintos** y decide en qué botón va cada uno: **principal** (clic izquierdo · RT), **secundario** (Q o clic derecho · LT) y **tercero** (**E** · **RB**). La **esquiva** no ocupa ningún hueco: es común a todas las clases, tiene su propio botón (Espacio · A) y su propia recarga, y se puede usar aunque los tres hechizos estén recargando.
 
-Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige tu clase y tus hechizos»**: cinco tarjetas de clase y, debajo, los tres hechizos de la clase resaltada, con su descripción y en qué botón va cada uno.
+Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige tu clase y tres hechizos»**: ocho tarjetas de clase (con los iconos de sus hechizos), los **tres huecos** en el orden de sus botones (el que editas va recuadrado y marcado «◄ EDITANDO»), los **cinco hechizos** de la clase con icono, nombre, recarga y una frase, y abajo el **detalle del hechizo del hueco que editas**.
 
 | Teclado y ratón | Mando (el que eligió el modo) |
 |---|---|
-| ← / → (o A / D) o clic: clase | Cruceta ◄ ►: clase |
-| **Z / C**: pareja de hechizos anterior / siguiente | Stick derecho ◄ ►: pareja |
-| **Tab**: intercambiar principal y secundario | **Y / Triángulo**: intercambiar |
-| Clic izquierdo en un hechizo: ponerlo de principal · clic derecho: de secundario | |
-| **Enter** (o el botón «Entrar»): empezar con lo que se ve | **A / Cruz**: empezar |
-| **1 a 5**: entrar directamente con esa clase y su **pareja predeterminada** | **B / Círculo**: volver |
+| ← / → o clic: clase | Cruceta ◄ ►: clase |
+| **Tab** / Mayús + Tab o clic en un hueco: botón que editas | Cruceta ▲ ▼: botón que editas |
+| **Z / C** o clic en un hechizo: hechizo anterior / siguiente en ese botón (si ya iba en otro botón, se intercambian) | Stick derecho ◄ ►: hechizo |
+| **H** o el botón «Trío recomendado»: volver al trío recomendado | **Y / Triángulo**: trío recomendado |
+| **Enter** (o «Entrar con…»): empezar con lo que se ve | **A / Cruz**: empezar |
+| **1 a 8**: entrar directamente con esa clase y su **trío recomendado** | **B / Círculo**: volver |
 
-Parejas predeterminadas (para entrar rápido): Fuego **Bola de fuego + Sello de brasas**, Hielo **Esquirla + Muro**, Agua **Pulso + Charco** (las de siempre), Viento **Cuchilla de aire + Remolino**, Rayo **Chispa + Descarga en cadena**. Al cambiar de clase, la pareja vuelve a la predeterminada de la nueva clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su pareja de siempre.
+Tríos recomendados: Fuego **Bola · Sello · Abanico**, Hielo **Esquirla · Muro · Armadura**, Agua **Pulso · Charco · Corriente**, Viento **Cuchilla · Remolino · Paso**, Rayo **Chispa · Descarga · Baliza** (los botones 1 y 2 son los de la etapa anterior), Tierra **Guijarro · Falla sísmica · Pilar de roca**, Naturaleza **Espina · Raíces · Flor vital**, Sombra **Dardo umbrío · Eco oscuro · Señuelo**. Al cambiar de clase vuelve el recomendado de la nueva clase. Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con el primer hechizo libre de la clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su trío recomendado.
 
-En el **duelo local** cada jugador elige la clase en la sala con su propio dispositivo (cruceta ◄ ► o A / D) y juega con la pareja predeterminada. Las parejas se eligen en la **Batalla de magos** (ver más abajo).
+En el **duelo local** cada jugador elige clase y trío **con su propio dispositivo** y **confirma por separado** (Enter en el teclado, A / Start en el mando); el duelo empieza cuando los dos han confirmado. Cada panel muestra qué botón está editando ese jugador y si ya confirmó. Dos jugadores de la misma clase pueden llevar tríos distintos. En la **Batalla de magos** y la **Copa** cada lugar muestra sus tres hechizos y se cambian igual (ver más abajo).
 
-### Los quince hechizos (valores iniciales, ajustables)
+### Los cuarenta hechizos (valores iniciales, ajustables)
 
-| Clase | Hechizo | Se lanza | Qué hace | Valores |
-|---|---|---|---|---|
-| Fuego | Bola de fuego | en línea | Proyectil; derrite el muro de hielo | 35 de daño · 16 m/s · recarga 0,38 s |
-| Fuego | Sello de brasas | al suelo | Explota tras un aviso | 65 de daño · radio 1,65 m · aviso 0,7 s · alcance 6 m · recarga 4 s |
-| Fuego | **Abanico de brasas** | en línea | 5 brasas en un cono; **cada rival recibe un solo impacto** por lanzamiento | 18 de daño · cono de 60° · 4,5 m · 18 m/s · recarga 2,5 s |
-| Hielo | Esquirla de hielo | en línea | Ralentiza | 20 de daño · 18 m/s · 40 % durante 1,5 s (tope 50 %) · recarga 0,45 s |
-| Hielo | Muro de hielo | al suelo | Cobertura destruible con aviso de colocación | 160 de vida · 6 s · 2,6 × 1,5 × 0,45 m · alcance 1,6–5 m · recarga 7 s |
-| Hielo | **Armadura de escarcha** | sobre ti | Placas de escarcha alrededor del mago; **absorbe parte del siguiente golpe y se rompe** («¡ESCARCHA ROTA!»); si nadie te golpea, caduca («escarcha fundida») | 1,5 s · absorbe el 60 % · recarga 6 s |
-| Agua | Pulso de agua | en línea | Empuja | 12 de daño · empuje 2,4 m · alcance 9 m · recarga 0,6 s |
-| Agua | Charco | al suelo | Se congela, se deshiela, apaga sellos | radio 1,5 m · 9 s · alcance 6 m · recarga 6 s |
-| Agua | **Corriente de retorno** | al suelo | Marca un punto y **arrastra hacia él al rival más cercano** (no a aliados); sirve para meterlo en un charco o sacarlo de su cobertura; las paredes detienen el arrastre | captura a 3,5 m del punto · arrastre máx. 4 m · alcance 7 m · recarga 7 s |
-| Viento | **Cuchilla de aire** | en línea | Búmeran: **sale y vuelve** a ti; golpea como mucho **una vez a cada rival a la ida y otra a la vuelta**; si choca con una cobertura a la ida, vuelve antes | 16 de daño · 14 m/s · ida de 7 m · recarga 1,4 s |
-| Viento | **Paso de vendaval** | sobre ti | Desplazamiento **lateral** (hacia donde te mueves respecto a donde apuntas; quieto, a tu derecha); los obstáculos lo detienen; no te hace intocable | 3,2 m · recarga 2,5 s |
-| Viento | **Remolino** | al suelo | Zona breve que **desvía los proyectiles rivales** que entran (los de tu equipo pasan) | radio 1,8 m · 1,6 s · desvío 100° · alcance 6 m · recarga 7 s |
-| Rayo | **Chispa** | en línea | Disparo muy rápido y fino | 14 de daño · 32 m/s · 13 m · recarga 0,42 s |
-| Rayo | **Descarga en cadena** | en línea | Rayo instantáneo; si hay **otro rival cerca del primero y se ven**, salta a él; una columna o un muro entre ellos **corta el salto** | 24 de daño (salto 16) · 8 m · salto hasta 4,5 m · recarga 3,5 s |
-| Rayo | **Baliza de tormenta** | al suelo | Marca el suelo con un pararrayos; **anillo que se llena y pitidos cada vez más rápidos**; tras el aviso cae un rayo | 50 de daño · radio 1,7 m · aviso 1,1 s · alcance 7 m · recarga 6 s |
+Los quince anteriores no cambian (ver la tabla de la etapa 8 en `INFORME-ETAPAS7-8-ARENAS-Y-HECHIZOS.md`). Los veinticinco nuevos:
 
-Todos se ajustan en **Magic Wars → Ajustes de los elementos** (secciones Fuego, Hielo, Agua, Viento y Rayo). Los seis hechizos de siempre conservan exactamente sus valores.
+| Clase | Hechizo | Se lanza | Qué hace | Cómo se responde | Valores |
+|---|---|---|---|---|---|
+| Fuego | **Rastro de ascuas** ∴ | sobre ti | Durante unos segundos dejas ascuas en el suelo al caminar; queman a los rivales que las pisan | No perseguir al mago de fuego por su estela; rodear las ascuas | 3 s · 8 de daño por contacto (cada 0,6 s) · ascuas de 0,6 m que duran 2,5 s · recarga 7 s |
+| Fuego | **Nova ígnea** ✺ | sobre ti | Anillo de aviso alrededor del mago y estallido que daña y empuja | Alejarse o esquivar durante el aviso | 30 de daño · radio 2,4 m · aviso 0,45 s · empuje 1,6 m · recarga 8 s |
+| Hielo | **Espejo de escarcha** ◧ | al suelo | Lámina fina de hielo que **devuelve** los proyectiles rivales (cambian de bando); el fuego no se refleja: la derrite | Disparar fuego, rodearla o usar hechizos de área | 1,8 × 1,5 m · 90 de vida (30 por reflejo) · 4,5 s · alcance 1,4–5 m · recarga 8 s |
+| Hielo | **Prisión de escarcha** ◌ | al suelo | Aviso en el suelo y anillo de 6 bloques de hielo con **una salida hacia el lanzador** | Salir del aviso, esquivar, romper un bloque o salir por el hueco | radio 1,9 m · aviso 0,6 s · bloques de 45 de vida durante 3 s · alcance 7 m · recarga 10 s |
+| Agua | **Burbuja guardiana** ◍ | al suelo (aliado) | Burbuja para el aliado junto al punto (o para ti): **bloquea por completo** el siguiente golpe y estalla empujando a los rivales cercanos | Gastarla con un disparo débil antes del fuerte; apartarse del estallido | 3 s · estallido de 1,8 m que empuja 1,6 m · alcance 7 m · recarga 8 s |
+| Agua | **Ola rompiente** ≋ | en línea | Frente ancho que avanza: poco daño y **empuja a cada rival** que alcanza (una vez); las coberturas la cortan | Esquivar a través de ella o ponerse tras una cobertura | 10 de daño · empuje 2,6 m · 3 m de ancho · 7 m · 9 m/s · recarga 6 s |
+| Viento | **Tajo cruzado** ╳ | al suelo | Dos ráfagas salen de los lados del punto (con su trayecto marcado) y **se cruzan** en él | Moverse hacia delante o atrás, no de lado; esquivar | 16 de daño por ráfaga · 2,6 m a cada lado · aviso 0,3 s · alcance 7 m · recarga 5 s |
+| Viento | **Ojo del huracán** ⊙ | sobre ti | Anillo de viento que **acompaña al mago**: el borde daña y empuja hacia fuera; **el centro es seguro** | Mantenerse lejos o entrar al ojo con la esquiva | 3 s · ojo de 1,4 m · borde hasta 2,4 m · 6 de daño cada 0,5 s · empuje 1,2 m · recarga 9 s |
+| Rayo | **Lanza voltaica** ↟ | en línea | **Carga visible** (la línea se ensancha y parpadea; la dirección queda fijada) y rayo que **atraviesa a los magos** hasta una cobertura | Salir de la línea durante la carga; cubrirse | 28 de daño · carga 0,55 s · 12 m · recarga 5 s |
+| Rayo | **Arco conductor** ↔ | al suelo | Línea eléctrica entre dos postes (donde estaba el mago y el punto); daña a quien la cruza o la pisa | Rodear los postes, esperar o cruzarla esquivando | 12 de daño (máx. uno cada 0,7 s por rival) · hasta 7 m · 4 s · recarga 8 s |
+| Tierra | **Guijarro** ◘ | en línea | Piedra que **rebota una vez** en una cobertura y sigue | Cuidado con las esquinas: también llega de rebote | 20 de daño · 17 m/s · 12 m en total · recarga 0,55 s |
+| Tierra | **Pilar de roca** ▮ | al suelo | Tras un aviso sale un pilar que **aparta a quien esté encima** y queda como cobertura breve | Salir del aviso; rodearlo o romperlo | 120 de vida · 5 s · aviso 0,5 s · alcance 6 m · recarga 7 s |
+| Tierra | **Falla sísmica** ⚋ | en línea | Grieta de 5 tramos que avanza desde el mago (el trazado se ve antes); cada tramo golpea y ralentiza; la cobertura la detiene | Salir de la línea a un lado; esquivar | 22 de daño · ralentiza 30 % 1 s · 5 tramos de 1,4 m (uno cada 0,2 s) · recarga 5 s |
+| Tierra | **Coraza pétrea** ■ | sobre ti | Placas de roca: **recibes la mitad del daño**, pero vas un 40 % más lento; **esquivar la rompe** | Zonas y empujes en lugar de daño directo; esperar a que caduque | 4 s · reduce el 50 % · recarga 9 s |
+| Tierra | **Derrumbe** ▦ | al suelo | Rejilla de 3 × 3: tras el aviso caen rocas en seis casillas; **tres huecos seguros** quedan marcados en verde | Meterse en un hueco seguro o salir de la rejilla | 30 de daño · casillas de 1,15 m · aviso 0,9 s · alcance 7 m · recarga 8 s |
+| Naturaleza | **Espina** † | en línea | Disparo con espina clavada: **segundo daño leve** al cabo de un rato | **Esquivar antes** del segundo daño arranca la espina | 16 + 9 a los 1,3 s · 19 m/s · 12 m · recarga 0,5 s |
+| Naturaleza | **Raíces** ψ | al suelo | Círculo que crece durante el aviso; al cerrarse **sujeta** a los rivales que siguen dentro (no pueden moverse ni esquivar, sí lanzar) | Salir del círculo durante el aviso | radio 1,4 m · aviso 0,75 s · sujeta 1 s · luego 2 s inmune · alcance 7 m · recarga 8 s |
+| Naturaleza | **Flor vital** ✿ | al suelo | Flor destructible que **cura por pulsos** a los aliados cercanos, sin pasar de la vida máxima | Romperla (45 de vida) o sacar a los rivales de su radio | 8 de vida por pulso · 5 pulsos (1 s) · radio 2,6 m · una por mago · alcance 5 m · recarga 11 s |
+| Naturaleza | **Vaina explosiva** ❦ | al suelo | Vaina que **estalla cuando la alcanza un golpe** de cualquiera y daña a los rivales de quien la plantó | Alejarse de ella o hacerla estallar cuando no haya nadie de tu equipo cerca | 35 de daño · radio 1,8 m · empuje 1,2 m · dura 8 s · 2 por mago · alcance 6 m · recarga 4 s |
+| Naturaleza | **Zarzal** ♣ | al suelo | Zona de espinos que **ralentiza** y daña poco a poco a quien la cruza | Rodearla | radio 1,6 m · 5 s · 5 de daño cada 0,6 s · ralentiza 45 % · alcance 7 m · recarga 8 s |
+| Sombra | **Dardo umbrío** ➶ | en línea | **Gana fuerza con la distancia** (se ve crecer en vuelo) | Acercarse al mago de sombra | de 10 a quemarropa a 34 de lejos (+2,5 por metro) · 15 m/s · 13 m · recarga 0,6 s |
+| Sombra | **Señuelo** ☻ | al suelo | Copia quieta del mago que **imita su gesto** al lanzar (destello y línea de aviso falsa); un golpe la deshace | Fijarse en de dónde salen los proyectiles de verdad | 4 s · alcance 5 m · uno por mago · recarga 8 s |
+| Sombra | **Marca de penumbra** ◈ | en línea | Disparo débil que **marca**: el siguiente acierto del bando del lanzador hace daño extra | Evitar el siguiente golpe (esquivar, cubrirse) mientras dure | 6 de daño · +20 al siguiente acierto · 4 s · 20 m/s · 11 m · recarga 5 s |
+| Sombra | **Eco oscuro** ◉ | al suelo | Golpe inmediato en el punto que **se repite** tras el aviso de un anillo que se cierra | Salir del círculo después del primer golpe | 20 + 20 a los 1,2 s · radio 1,5 m · alcance 7 m · recarga 6 s |
+| Sombra | **Velo de sombras** ◐ | al suelo | Cúpula fija: los de su bando dentro **no muestran su preparación** (línea de aviso, brillo del bastón); los proyectiles sí se ven | Vigilar los proyectiles, no la línea; entrar o usar áreas | radio 2,2 m · 5 s · alcance 6 m · recarga 10 s |
 
-**Cómo se reconoce cada clase desde la cámara**: Viento lleva túnica verde menta muy clara, un sombrero de **ala muy ancha**, una **bufanda** que ondea y **aspas que giran** sobre el bastón, y ráfagas a su alrededor. Rayo lleva túnica azul noche, **puntas en zigzag** en el sombrero, **hombreras** y un **pararrayos con anillo**, y suelta chispazos. Con el puntero sobre el suelo se ven las guías del hechizo equipado: zona del sello, del remolino o de la baliza, alcance de la corriente, contorno del abanico, hasta dónde llega la cuchilla o la descarga.
+**Propuestas sustituidas por duplicar mecánicas** (detalles en el informe): *Pilar de llama* (era un sello de brasas con otro nombre) → **Nova ígnea**; *Suelo helado* (era el charco congelado) → **Espejo de escarcha**; *Marea de retorno* (era la corriente de retorno) → **Ola rompiente**.
+
+Todos se ajustan en **Magic Wars → Ajustes de los elementos** (secciones Fuego, Hielo, Agua, Viento, Rayo, Tierra, Naturaleza y Sombra). Los quince hechizos anteriores conservan exactamente sus valores.
+
+**Cómo se reconoce cada clase desde la cámara**: Viento, sombrero de **ala muy ancha**, bufanda y aspas que giran. Rayo, **puntas en zigzag** y pararrayos con anillo. **Tierra**: túnica ocre, sombrero **bajo y ancho con piedras en el ala**, **hombreras de roca cuadradas** y un canto rodado sobre el bastón. **Naturaleza**: túnica verde musgo, **corona de hojas** alrededor del ala, enredadera en el bastón con **una flor** encima y hojas que caen. **Sombra**: túnica casi negra, **capucha redonda (sin sombrero puntiagudo)**, **capa larga** hacia atrás y un anillo de fragmentos que gira sobre el bastón. Con el puntero se ven las guías del hechizo: área en el punto (hechizos al suelo), alrededor del mago (nova, huracán) o línea con el alcance (ola, lanza, falla); en gris mientras recarga.
 
 ## Controles
 
@@ -62,9 +76,11 @@ Todos se ajustan en **Magic Wars → Ajustes de los elementos** (secciones Fuego
 |---|---|---|
 | Moverse | WASD o flechas | Stick izquierdo |
 | Apuntar | Ratón | Stick derecho (al soltar conserva la dirección) |
-| Disparo principal (bola de fuego, esquirla o pulso de agua) | Clic izquierdo (mantener para repetir) | RT / R2 |
-| Hechizo secundario (sello, muro o charco) | Clic derecho o Q | LT / L2 (la inclinación del stick derecho marca la distancia) |
-| Esquivar | Espacio + dirección; sin dirección avanza hacia el apuntado | A / Cruz |
+| Hechizo del botón 1 (principal) | Clic izquierdo (mantener para repetir) | RT / R2 |
+| Hechizo del botón 2 (secundario) | Clic derecho o Q | LT / L2 |
+| Hechizo del botón 3 (tercero) | **E** | **RB / R1** (se puede pulsar mientras se apunta con el stick derecho) |
+| Hechizos al suelo | El puntero marca el punto | La inclinación del stick derecho marca la distancia |
+| Esquivar (común a todas las clases, con su propia recarga) | Espacio + dirección; sin dirección avanza hacia el apuntado | A / Cruz |
 | Pausar | Esc (muestra los controles) | Start / Options |
 | Ajustes (en pausa) | O o el botón «Ajustes» | Y / Triángulo |
 | Reiniciar | R (en el duelo: repetir la ronda; al terminar: revancha) | — |
@@ -233,11 +249,11 @@ Para ver el **sello apagado**: **2 · Duelo de práctica** → **3** (agua). Cua
 
 ## Ajustar fuego, hielo y agua
 
-(Viento, Rayo y los hechizos nuevos de Fuego, Hielo y Agua: ver la tabla de «Los quince hechizos».) **Magic Wars → Ajustes de los elementos** abre `Assets/MagicWars/Resources/ElementSettings.asset`. También aparecen dentro del componente *Fire Spells*, *Ice Spells* o *Water Spells* de cada mago durante el juego. Del **agua** puedes cambiar daño, velocidad, recarga, alcance y **empuje** del pulso; **radio, duración máxima, recarga y alcance** del charco; el **agarre sobre el hielo** y cuánto frena un empuje sobre el hielo. Puedes cambiar daño, velocidad y recarga de cada disparo; daño, radio, aviso, recarga y alcance del sello; ralentización (fuerza, duración y tope); vida, duración, recarga, alcance, aviso y medidas del muro; y los multiplicadores del fuego y del hielo contra el muro. Los valores de las tablas de arriba son los iniciales.
+(Viento, Rayo, Tierra, Naturaleza, Sombra y los hechizos nuevos de cada clase: ver la tabla de «Los cuarenta hechizos».) **Magic Wars → Ajustes de los elementos** abre `Assets/MagicWars/Resources/ElementSettings.asset`. También aparecen dentro del componente *Fire Spells*, *Ice Spells* o *Water Spells* de cada mago durante el juego. Del **agua** puedes cambiar daño, velocidad, recarga, alcance y **empuje** del pulso; **radio, duración máxima, recarga y alcance** del charco; el **agarre sobre el hielo** y cuánto frena un empuje sobre el hielo. Puedes cambiar daño, velocidad y recarga de cada disparo; daño, radio, aviso, recarga y alcance del sello; ralentización (fuerza, duración y tope); vida, duración, recarga, alcance, aviso y medidas del muro; y los multiplicadores del fuego y del hielo contra el muro. Los valores de las tablas de arriba son los iniciales.
 
 ## Duelo local y mandos
 
-En el menú elige **3 · Duelo local**. La sala empieza con **J1 en teclado y ratón**. J2 pulsa **A / Cruz** en su mando para unirse. Cada jugador elige su elemento con su dispositivo (ver arriba). Pulsa **Enter** o **Start / Options** para comenzar cuando ambos estén listos.
+En el menú elige **3 · Duelo local**. La sala empieza con **J1 en teclado y ratón**. J2 pulsa **A / Cruz** en su mando para unirse. Cada jugador elige su clase y su trío de hechizos con su dispositivo y **confirma por separado**: J1 con teclado usa **A / D** (clase), **Tab** (botón), **Z / C** (hechizo), **H** (recomendado) y **Enter** (confirmar); con mando, **cruceta ◄ ►** (clase), **cruceta ▲ ▼** (botón), **stick derecho ◄ ►** (hechizo), **Y** (recomendado) y **A / Start** (confirmar; otra vez para cancelar). El duelo empieza cuando los dos han confirmado; cambiar algo después quita la confirmación de ese jugador.
 
 Para usar **dos mandos**, cambia la combinación con **X en el teclado**, **X / Cuadrado en un mando**, o el botón de la sala. Cada persona pulsa **A / Cruz** en su propio mando: el primero es J1, el segundo J2. Un tercer mando no controla a nadie. La combinación se cambia antes de iniciar la partida.
 
@@ -256,13 +272,13 @@ Por ejemplo, tú solo contra cinco bots, con agua: **4**, **Espacio**, **D D** (
 | En la sala | Teclado y ratón | Mando |
 |---|---|---|
 | Unirse | Espacio (o el botón «Unirse con teclado») | A / Cruz |
-| Tu clase | A / D o ← / → (o clic en FUEGO · HIELO · AGUA · VIENTO · RAYO de tu lugar) | Cruceta ◄ ► |
-| Tu pareja de hechizos | **Z / C** (anterior / siguiente) y **Tab** (intercambiar botones); o clic izquierdo (principal) / derecho (secundario) en un hechizo de tu lugar | Stick derecho ◄ ► (si no hay un bot elegido) |
-| Pareja del bot elegido | **N** (o clic en sus hechizos) | Stick derecho ◄ ► con el bot elegido |
+| Tu clase | A / D o ← / → (o clic en ◄ CLASE ► de tu lugar) | Cruceta ◄ ► |
+| Tus tres hechizos | **Tab** (botón que editas) y **Z / C** (su hechizo); **H** vuelve al trío recomendado; o clic izquierdo / derecho en un hueco de tu lugar (hechizo siguiente / anterior) | Stick derecho ▲ ▼ (botón) y ◄ ► (hechizo) si no hay un bot elegido; **Y** trío recomendado |
+| Hechizos del bot elegido | **J** (botón) y **N** (hechizo), o clic en sus huecos | Stick derecho ▲ ▼ / ◄ ► con el bot elegido |
 | Añadir bot | B (o «+ Bot» en un lugar libre, o «Añadir bot») | X / Cuadrado |
 | Elegir un participante (persona o bot) | ↑ / ↓ (o clic en su lugar) | Cruceta ▲ ▼ |
 | Clase del bot elegido | Q / E (o clic en sus clases) | LB / RB |
-| Quitar el bot elegido | Supr o X (o «✕ Quitar») | Y / Triángulo |
+| Quitar el bot elegido | Supr o X (o «✕ Quitar») | Y / Triángulo (con un bot elegido) |
 | Dejar tu lugar | Retroceso (o «✕ Salir») | B / Círculo |
 | Partida rápida o Copa | F (o los botones de arriba) | Select / View |
 | Meta de la copa (2, 3 o 5) | V (o los botones 2 · 3 · 5) | L3 (pulsar el stick izquierdo) |
@@ -306,7 +322,7 @@ Las dos arenas miden lo mismo (23 × 19 m) y se ven enteras con la misma cámara
     - **Hielo**: los pasos entre la fuente y las arcadas (2,9 m) y los accesos a las rutas se pueden cerrar con un muro, pero siempre queda otro camino.
     - **Agua**: los pilares aislados dejan ángulos para sacar a alguien de su cobertura con un empujón.
     - **Fuego**: las rutas laterales y la fuente dejan líneas de tiro largas que el rival rompe moviéndose tras un pilar o una arcada.
-- **En la sala**: panel **ARENA** a la derecha, con los dos mapas (clic, **M** o stick derecho ▲ en un mando), su **vista previa** desde arriba (obstáculos altos, bajos y puntos de inicio) y, en la copa, **ALTERNAR ARENAS** (clic, **K** o stick derecho ▼).
+- **En la sala**: panel **ARENA** a la derecha, con los dos mapas (clic, **M** o **LB** en un mando sin un bot elegido), su **vista previa** desde arriba (obstáculos altos, bajos y puntos de inicio) y, en la copa, **ALTERNAR ARENAS** (clic, **K** o **RB** sin un bot elegido).
 - **Copa con arenas alternas**: empieza en la arena elegida. Cada ronda decidida pasa a la otra y un empate repite la misma. La arena se anuncia en la cuenta atrás y en el resultado («Siguiente arena: …» o «Se repite en …»). Marcador, equipos, clases, hechizos y dispositivos se conservan; al cambiar de mapa no queda nada de la ronda anterior (muros, charcos, sellos ni proyectiles). «Otra copa» vuelve a la arena elegida.
 - **Bots**: cuando el camino recto está cortado (la fuente, una jardinera, un muro de hielo) o no ven al rival, siguen una ruta calculada sobre una rejilla de 0,5 m. Si un muro de hielo cierra un paso, buscan otro.
 

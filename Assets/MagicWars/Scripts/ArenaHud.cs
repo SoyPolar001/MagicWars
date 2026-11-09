@@ -172,7 +172,7 @@ namespace MagicWars
             float cardW = Mathf.Min(600, w - 40);
             float x = (w - cardW) / 2, y = Mathf.Max(16, h / 2 - 280);
             Text(new Rect(0, y, w, 56), "MAGIC WARS", 46, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, y + 56, w, 26), "Elige un modo; después elegirás tu elemento: fuego, hielo o agua", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
+            Text(new Rect(0, y + 56, w, 26), "Elige un modo; después elegirás tu clase (ocho) y tus tres hechizos", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
             const float cardH = 68, step = 77;
             float top = y + 94;
             if (Button(new Rect(x, top, cardW, cardH), "1 · Arena de entrenamiento", "Muñecos y centinelas para practicar los hechizos", new Color(.98f, .55f, .16f)))
@@ -205,12 +205,14 @@ namespace MagicWars
 
         static Color ElementColor(Element element) =>
             element == Element.Ice ? new Color(.55f, .9f, 1) : element == Element.Water ? new Color(.3f, .55f, 1) :
-            element == Element.Wind ? new Color(.55f, 1, .78f) : element == Element.Lightning ? new Color(1, .86f, .3f) : new Color(.98f, .55f, .16f);
+            element == Element.Wind ? new Color(.55f, 1, .78f) : element == Element.Lightning ? new Color(1, .86f, .3f) :
+            element == Element.Earth ? new Color(.88f, .68f, .45f) : element == Element.Nature ? new Color(.5f, .92f, .4f) :
+            element == Element.Shadow ? new Color(.78f, .55f, 1) : new Color(.98f, .55f, .16f);
 
         static string ElementTitle(Element element) =>
-            element == Element.Ice ? "HIELO" : element == Element.Water ? "AGUA" : element == Element.Wind ? "VIENTO" : element == Element.Lightning ? "RAYO" : "FUEGO";
+            element == Element.Ice ? "HIELO" : element == Element.Water ? "AGUA" : element == Element.Wind ? "VIENTO" : element == Element.Lightning ? "RAYO" :
+            element == Element.Earth ? "TIERRA" : element == Element.Nature ? "NATURALEZA" : element == Element.Shadow ? "SOMBRA" : "FUEGO";
 
-        /// <summary>Hechizos de la pareja (principal y secundario) con su descripción breve.</summary>
         /// <summary>Hechizos del trío (en el orden de los botones) con su descripción breve.</summary>
         static (string name, string info)[] ElementSkills(Element element, int[] trio = null)
         {
@@ -711,10 +713,58 @@ namespace MagicWars
             }
         }
 
+        /// <summary>Tira de la pausa: los tres hechizos en el orden de sus botones (icono, tecla, nombre y recarga) y la esquiva aparte.</summary>
+        void TrioStrip(Rect r, Wizard wizard, bool pad, string who)
+        {
+            if (!wizard || !wizard.Kit) return;
+            Box(r, new Color(.04f, .06f, .09f, .95f));
+            Box(new Rect(r.x, r.y, 4, r.height), wizard.Look.Marker);
+            float label = who.Length > 0 ? 44 : 6;
+            if (who.Length > 0) Text(new Rect(r.x + 10, r.y, 40, r.height), who, 15, wizard.Look.Marker, TextAnchor.MiddleLeft, true);
+            float cw = (r.width - label - 18) / 4;
+            for (int s = 0; s < 4; s++)
+            {
+                bool dodge = s == 3;
+                var cell = new Rect(r.x + label + s * cw + (dodge ? 12 : 0), r.y + 4, cw - 6, r.height - 8);
+                if (dodge) Box(new Rect(cell.x - 8, cell.y + 4, 2, cell.height - 8), new Color(.45f, .5f, .6f));
+                var info = dodge ? null : wizard.Kit.SlotInfo(s);
+                if (!dodge) SpellIcon(new Rect(cell.x, cell.y + 2, cell.height - 4, cell.height - 4), info, wizard.Kit.Accent);
+                else Text(new Rect(cell.x, cell.y, cell.height, cell.height), "»", 22, Color.white, TextAnchor.MiddleCenter, true);
+                float tx = cell.x + cell.height + 2;
+                Text(new Rect(tx, cell.y, cell.xMax - tx, 16), KeyLabel(s, pad), 11, Muted, TextAnchor.UpperLeft, true);
+                Text(new Rect(tx, cell.y + 15, cell.xMax - tx, 20), dodge ? "Esquiva" : info.Name, 13, Color.white, TextAnchor.UpperLeft, true);
+            }
+        }
+
         void DrawPause()
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .82f));
-            float y = h / 2 - 170;
+            float y = h / 2 - 220;
+            // Hechizos equipados de quien juega (los dos jugadores en el duelo local), con sus botones reales.
+            float sw = Mathf.Min(760, w - 40), sh = 46;
+            if (!session.InputLost)
+            {
+                if (session.IsLocal)
+                {
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var wiz = i == 0 ? session.Player : ArenaWorld.Rival;
+                        var strip = new Rect((w - sw) / 2, y + 52 + i * (sh + 4), sw, sh);
+                        Mark("pausa.trio." + (i + 1), strip);
+                        TrioStrip(strip, wiz, LocalPlayers.UsesPad(i + 1), "J" + (i + 1));
+                    }
+                    y += sh + 4;
+                }
+                else
+                {
+                    var me = session.Player;
+                    bool pad = me && me.Brain is PlayerWizardInput input && input.UsesGamepad;
+                    var strip = new Rect((w - sw) / 2, y + 52, sw, sh);
+                    Mark("pausa.trio.1", strip);
+                    TrioStrip(strip, me, pad, "");
+                }
+                y += sh + 8;
+            }
             int lostSlot = session.IsBattle ? BattleRoster.MissingSlot : -1;
             Text(new Rect(0, y, w, 50), session.InputLost ? "MANDO DESCONECTADO" + (lostSlot >= 0 ? " · " + BattleRoster.Label(lostSlot) : "") : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             var player = session.Player;
@@ -734,8 +784,8 @@ namespace MagicWars
             if (session.IsBattle)
                 lines = new[]
                 {
-                    "Teclado y ratón: WASD mover · ratón apuntar · clic izq. disparo · Q / clic der. secundario · Espacio esquiva",
-                    "Mandos: stick izq. mover · stick der. apuntar · RT disparo · LT secundario · A esquiva",
+                    "Teclado y ratón: WASD mover · ratón apuntar · clic izq. principal · Q / clic der. secundario · E tercero · Espacio esquiva",
+                    "Mandos: stick izq. mover · stick der. apuntar · RT principal · LT secundario · RB tercero · A esquiva",
                     "Todos contra todos: gana el último mago en pie",
                     "Los eliminados esperan a la ronda siguiente; la sala y el marcador se conservan",
                 };
@@ -1067,8 +1117,39 @@ namespace MagicWars
             Color statusColor = status == "SIN MANDO" ? new Color(1, .5f, .45f, Mathf.Sin(Time.unscaledTime * 8) > 0 ? 1 : .5f) : dead ? new Color(1, .55f, .5f) : winner ? Gold : new Color(.7f, .92f, 1);
             if (status.Length > 0) Text(new Rect(r.x, r.y + 37, r.width - 8, 16), status, 11, statusColor, TextAnchor.UpperRight, true);
             // Línea de abajo, a la izquierda: equipo (o victorias en individual). Si hay estado a la derecha, el equipo se abrevia al emblema.
-            if (team >= 0) Text(new Rect(r.x + 12, r.y + 37, r.width - 20, 16), status.Length > 0 ? BattleRoster.TeamEmblems[team] + " EQUIPO" : "EQUIPO " + BattleRoster.TeamTag(team), 11, BattleRoster.TeamColors[team], TextAnchor.UpperLeft, true);
-            else Text(new Rect(r.x + 12, r.y + 37, r.width - 20, 16), "Victorias " + (duel ? duel.SlotWins[slot] : 0), 11, new Color(1, .85f, .5f), TextAnchor.UpperLeft, true);
+            if (team >= 0) Text(new Rect(r.x + 12, r.y + 37, r.width - 20, 16), status.Length > 0 ? BattleRoster.TeamEmblems[team] : BattleRoster.TeamEmblems[team] + " EQ.", 11, BattleRoster.TeamColors[team], TextAnchor.UpperLeft, true);
+            else Text(new Rect(r.x + 12, r.y + 37, r.width - 20, 16), "V " + (duel ? duel.SlotWins[slot] : 0), 11, new Color(1, .85f, .5f), TextAnchor.UpperLeft, true);
+            if (!dead && wizard.Kit) Pips(new Rect(r.x + 50, r.y + 38, 74, 12), wizard);
+        }
+
+        /// <summary>
+        /// Indicadores compactos de la batalla: un cuadrado por botón (lleno con el color de la clase si está listo; gris con lo que falta
+        /// si recarga; borde con la forma de su icono) y la esquiva aparte (rombo blanco).
+        /// </summary>
+        void Pips(Rect r, Wizard wizard)
+        {
+            Mark("batalla.indicadores." + wizard.Slot, r);
+            float size = r.height, gap = 4;
+            for (int s = 0; s < 4; s++)
+            {
+                bool dodge = s == 3;
+                float wait = dodge ? wizard.DashWait : wizard.SlotWait(s);
+                float dur = dodge ? Wizard.DashCooldown : Mathf.Max(.01f, wizard.Kit.SlotCooldown(s));
+                var cell = new Rect(r.x + s * (size + gap) + (dodge ? 6 : 0), r.y, size, size);
+                Color on = dodge ? Color.white : wizard.Kit.Accent;
+                if (dodge)
+                {
+                    var m = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(45, cell.center);
+                    var inner = new Rect(cell.center.x - size * .35f, cell.center.y - size * .35f, size * .7f, size * .7f);
+                    Box(inner, wait <= 0 ? on : new Color(.3f, .32f, .36f));
+                    GUI.matrix = m;
+                    continue;
+                }
+                Box(cell, new Color(.2f, .22f, .26f));
+                float f = Mathf.Clamp01(1 - wait / dur);
+                Box(new Rect(cell.x, cell.yMax - cell.height * f, cell.width, cell.height * f), wait <= 0 ? on : A(on, .45f));
+            }
         }
 
         /// <summary>Rectángulo de la arena en la interfaz (para colocar el marcador de la copa sin tapar la zona de juego).</summary>
@@ -1139,7 +1220,7 @@ namespace MagicWars
             if (keyboard && !player.IsDead) { DrawSkills(player); return; }
             bool pads = false;
             foreach (var slot in BattleRoster.Slots) pads |= slot.Kind == SlotKind.Pad;
-            string hint = pads ? "Mandos: stick izq. mover · stick der. apuntar · RT disparo · LT secundario · A esquiva · Start pausa"
+            string hint = pads ? "Mandos: stick izq. mover · stick der. apuntar · RT principal · LT secundario · RB tercero · A esquiva · Start pausa"
                 : "Esc: pausa · R: repetir la ronda · M en pausa: menú";
             Text(new Rect(0, h - 26, w, 20), hint, 12, new Color(.68f, .75f, .81f, .9f), TextAnchor.UpperCenter);
         }

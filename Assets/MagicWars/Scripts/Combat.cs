@@ -209,8 +209,59 @@ namespace MagicWars
         }
 
         /// <summary>Aspecto según el elemento y el puesto (primero = tú o J1; segundo = rival o J2).</summary>
+        /// <summary>Tierra para quien juega (o J1): túnica ocre y brillo ámbar.</summary>
+        public static readonly WizardLook EarthPlayer = new WizardLook
+        {
+            Name = "TÚ", Element = Element.Earth,
+            Robe = new Color(.55f, .4f, .26f), Flame = new Color(1, .7f, .35f), Trail = new Color(.85f, .65f, .4f),
+            Hud = new Color(.92f, .7f, .45f), Light = new Color(1, .85f, .6f), Marker = FirstMarker, Pitch = .8f,
+        };
+
+        /// <summary>Tierra para J2: túnica pizarra y brillo cobrizo.</summary>
+        public static readonly WizardLook EarthRival = new WizardLook
+        {
+            Name = "J2", Element = Element.Earth,
+            Robe = new Color(.4f, .38f, .36f), Flame = new Color(.95f, .55f, .3f), Trail = new Color(.8f, .55f, .4f),
+            Hud = new Color(.9f, .6f, .4f), Light = new Color(1, .78f, .6f), Marker = SecondMarker, Pitch = .72f,
+        };
+
+        /// <summary>Naturaleza para quien juega (o J1): túnica verde musgo y brillo de brote.</summary>
+        public static readonly WizardLook NaturePlayer = new WizardLook
+        {
+            Name = "TÚ", Element = Element.Nature,
+            Robe = new Color(.24f, .45f, .2f), Flame = new Color(.6f, 1, .35f), Trail = new Color(.6f, .95f, .4f),
+            Hud = new Color(.55f, .95f, .4f), Light = new Color(.85f, 1, .7f), Marker = FirstMarker, Pitch = 1.08f,
+        };
+
+        /// <summary>Naturaleza para J2: túnica verde oliva y brillo rosado de flor.</summary>
+        public static readonly WizardLook NatureRival = new WizardLook
+        {
+            Name = "J2", Element = Element.Nature,
+            Robe = new Color(.38f, .42f, .18f), Flame = new Color(1, .6f, .8f), Trail = new Color(.95f, .65f, .8f),
+            Hud = new Color(.95f, .6f, .8f), Light = new Color(1, .85f, .92f), Marker = SecondMarker, Pitch = 1,
+        };
+
+        /// <summary>Sombra para quien juega (o J1): túnica casi negra y brillo violeta.</summary>
+        public static readonly WizardLook ShadowPlayer = new WizardLook
+        {
+            Name = "TÚ", Element = Element.Shadow,
+            Robe = new Color(.13f, .1f, .17f), Flame = new Color(.72f, .45f, 1), Trail = new Color(.6f, .35f, .9f),
+            Hud = new Color(.75f, .5f, 1), Light = new Color(.88f, .75f, 1), Marker = FirstMarker, Pitch = .9f,
+        };
+
+        /// <summary>Sombra para J2: túnica gris humo y brillo magenta.</summary>
+        public static readonly WizardLook ShadowRival = new WizardLook
+        {
+            Name = "J2", Element = Element.Shadow,
+            Robe = new Color(.22f, .2f, .24f), Flame = new Color(1, .4f, .8f), Trail = new Color(.9f, .35f, .7f),
+            Hud = new Color(1, .45f, .8f), Light = new Color(1, .75f, .92f), Marker = SecondMarker, Pitch = .82f,
+        };
+
         public static WizardLook For(Element element, bool second)
         {
+            if (element == Element.Earth) return second ? EarthRival : EarthPlayer;
+            if (element == Element.Nature) return second ? NatureRival : NaturePlayer;
+            if (element == Element.Shadow) return second ? ShadowRival : ShadowPlayer;
             if (element == Element.Ice) return second ? IceRival : IcePlayer;
             if (element == Element.Water) return second ? WaterRival : WaterPlayer;
             if (element == Element.Wind) return second ? WindRival : WindPlayer;

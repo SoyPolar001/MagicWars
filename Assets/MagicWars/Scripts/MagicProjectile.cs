@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MagicWars
 {
-    public enum ProjectileKind { Fireball, SentinelShot, IceShard, WaterPulse, EmberShard, Spark }
+    public enum ProjectileKind { Fireball, SentinelShot, IceShard, WaterPulse, EmberShard, Spark, Pebble, Thorn, ShadowDart, ShadowMark }
 
     public sealed class MagicProjectile : MonoBehaviour
     {
@@ -36,6 +36,11 @@ namespace MagicWars
         public readonly HashSet<Whirlwind> DeflectedBy = new HashSet<Whirlwind>();
         Vector3 direction, baseScale;
         Collider owner;
+        /// <summary>Rebotes que le quedan contra coberturas (guijarro) y metros recorridos (dardo umbrío).</summary>
+        int bounces;
+        public float Traveled { get; private set; }
+        public int Bounced { get; private set; }
+        public static int PebbleBounces, Reflected;
         float remaining = Lifetime;
         bool spent;
 
@@ -57,16 +62,20 @@ namespace MagicWars
             look ??= kind == ProjectileKind.Fireball ? WizardLook.Player : kind == ProjectileKind.IceShard ? WizardLook.IcePlayer : kind == ProjectileKind.WaterPulse ? WizardLook.WaterPlayer : WizardLook.Sentinel;
             bool fireball = kind == ProjectileKind.Fireball, shard = kind == ProjectileKind.IceShard, pulse = kind == ProjectileKind.WaterPulse;
             bool ember = kind == ProjectileKind.EmberShard, spark = kind == ProjectileKind.Spark;
-            var material = look.FlameMaterial ? look.FlameMaterial : (fireball || ember ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : pulse ? ArenaWorld.WaterOrb : ArenaWorld.Red);
+            bool pebble = kind == ProjectileKind.Pebble, thorn = kind == ProjectileKind.Thorn, dart = kind == ProjectileKind.ShadowDart, mark = kind == ProjectileKind.ShadowMark;
+            var material = pebble ? SpellMats.Rock : thorn ? SpellMats.Vine : look.FlameMaterial ? look.FlameMaterial : (fireball || ember ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : pulse ? ArenaWorld.WaterOrb : ArenaWorld.Red);
             direction.y = 0;
             direction = direction.sqrMagnitude > 0 ? direction.normalized : Vector3.forward;
             // La esquirla es un cristal alargado que gira; el pulso de agua, una gota ancha y aplastada que ondula.
             // La brasa del abanico es pequeña; la chispa, una aguja fina y alargada.
-            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : pulse ? new Vector3(.5f, .26f, .36f) : ember ? Vector3.one * .2f : spark ? new Vector3(.09f, .09f, .62f) : Vector3.one * (fireball ? .4f : .3f);
-            string label = fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : pulse ? "Pulso de agua" : ember ? "Brasa del abanico" : spark ? "Chispa" : "Pulso del centinela";
-            var obj = ArenaWorld.Shape(label, shard || spark ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
+            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : pulse ? new Vector3(.5f, .26f, .36f) : ember ? Vector3.one * .2f : spark ? new Vector3(.09f, .09f, .62f)
+                : pebble ? Vector3.one * .27f : thorn ? new Vector3(.08f, .08f, .5f) : dart ? new Vector3(.13f, .13f, .45f) : mark ? Vector3.one * .3f : Vector3.one * (fireball ? .4f : .3f);
+            string label = fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : pulse ? "Pulso de agua" : ember ? "Brasa del abanico" : spark ? "Chispa"
+                : pebble ? "Guijarro" : thorn ? "Espina" : dart ? "Dardo umbrío" : mark ? "Marca de penumbra" : "Pulso del centinela";
+            bool needle = shard || spark || thorn || dart;
+            var obj = ArenaWorld.Shape(label, needle ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
             if (shard) obj.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0, 0, 45);
-            if (spark) obj.transform.rotation = Quaternion.LookRotation(direction);
+            if (spark || thorn || dart) obj.transform.rotation = Quaternion.LookRotation(direction);
             if (pulse) obj.transform.rotation = Quaternion.LookRotation(direction);
             obj.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var projectile = obj.AddComponent<MagicProjectile>();
@@ -100,6 +109,27 @@ namespace MagicWars
                     projectile.Speed = bolt.VelocidadChispa; projectile.Damage = bolt.DanoChispa; projectile.Element = Element.Lightning;
                     projectile.remaining = bolt.AlcanceChispa / Mathf.Max(.1f, bolt.VelocidadChispa);
                     break;
+                case ProjectileKind.Pebble:
+                    var earth = ElementSettings.Earth;
+                    projectile.Speed = earth.VelocidadGuijarro; projectile.Damage = earth.DanoGuijarro; projectile.Element = Element.Earth;
+                    projectile.remaining = earth.AlcanceGuijarro / Mathf.Max(.1f, earth.VelocidadGuijarro);
+                    projectile.bounces = 1;
+                    break;
+                case ProjectileKind.Thorn:
+                    var nature = ElementSettings.Nature;
+                    projectile.Speed = nature.VelocidadEspina; projectile.Damage = nature.DanoEspina; projectile.Element = Element.Nature;
+                    projectile.remaining = nature.AlcanceEspina / Mathf.Max(.1f, nature.VelocidadEspina);
+                    break;
+                case ProjectileKind.ShadowDart:
+                    var shadow = ElementSettings.Shadow;
+                    projectile.Speed = shadow.VelocidadDardo; projectile.Damage = shadow.DanoDardoBase; projectile.Element = Element.Shadow;
+                    projectile.remaining = shadow.AlcanceDardo / Mathf.Max(.1f, shadow.VelocidadDardo);
+                    break;
+                case ProjectileKind.ShadowMark:
+                    var umbra = ElementSettings.Shadow;
+                    projectile.Speed = umbra.VelocidadMarca; projectile.Damage = umbra.DanoMarca; projectile.Element = Element.Shadow;
+                    projectile.remaining = umbra.AlcanceMarca / Mathf.Max(.1f, umbra.VelocidadMarca);
+                    break;
                 default:
                     projectile.Speed = HostileSpeed; projectile.Damage = HostileDamage; projectile.Element = Element.Neutral;
                     break;
@@ -124,7 +154,7 @@ namespace MagicWars
             DeflectedBy.Add(by);
             Deflections++;
             owner = null; // ya puede alcanzar a quien lo lanzó
-            if (Kind == ProjectileKind.IceShard || Kind == ProjectileKind.Spark || Kind == ProjectileKind.WaterPulse)
+            if (Kind == ProjectileKind.IceShard || Kind == ProjectileKind.Spark || Kind == ProjectileKind.WaterPulse || Kind == ProjectileKind.Thorn || Kind == ProjectileKind.ShadowDart)
                 transform.rotation = Quaternion.LookRotation(direction) * (Kind == ProjectileKind.IceShard ? Quaternion.Euler(0, 0, 45) : Quaternion.identity);
         }
 
@@ -168,6 +198,13 @@ namespace MagicWars
                     transform.localScale = new Vector3(baseScale.x * (1 + wave * .18f), baseScale.y * (1 - wave * .12f), baseScale.z);
                     if (Random.value < .4f) Fx.Sparks(transform.position, Look.Light, 1, .5f, .07f, .35f, Vector3.down);
                 }
+                else if (Kind == ProjectileKind.ShadowDart)
+                {
+                    // El dardo crece y se oscurece cuanto más lejos ha llegado (y más daño hará).
+                    float grow = 1 + Mathf.Clamp01(Traveled / 10f) * .8f;
+                    transform.localScale = new Vector3(baseScale.x * grow, baseScale.y * grow, baseScale.z);
+                    if (Random.value < .4f) Fx.Embers(transform.position, new Color(.35f, .15f, .5f), 1, .05f, .14f, .35f);
+                }
                 else if (!Hostile && Random.value < .35f) Fx.Embers(transform.position, Look.Trail, 1, .05f, .14f, .35f);
             }
         }
@@ -202,8 +239,8 @@ namespace MagicWars
                     if (!damageable.Alive) continue; // los caídos no bloquean
                     // La esquiva atraviesa cualquier proyectil: sigue de largo.
                     if (damageable is Wizard wizard && wizard.IsDodging) continue;
-                    // Los magos del mismo bando no se estorban.
-                    if (damageable is Wizard && damageable.Team == Team) continue;
+                    // Los magos del mismo bando (y lo que han plantado: flores, señuelos) no se estorban.
+                    if (damageable.Team == Team && !(damageable is IceWall)) continue;
                     // Abanico: un objetivo ya alcanzado por otra brasa del mismo lanzamiento no recibe otro impacto (la brasa sigue).
                     if (HitGroup != null && damageable is Wizard && HitGroup.Contains(damageable)) { GroupSkips++; continue; }
                 }
@@ -212,6 +249,7 @@ namespace MagicWars
             if (best < 0)
             {
                 transform.position += direction * distance;
+                Traveled += distance;
                 // Al pasar por encima de un charco: el hielo lo congela y el fuego lo deshiela (y sigue de largo).
                 WaterPuddle.ProjectileCrossed(from, transform.position, Element);
                 return;
@@ -219,7 +257,32 @@ namespace MagicWars
             var hit = hits[best];
             // Un choque con distancia 0 significa que ya estaba dentro de ese collider.
             Vector3 point = hit.distance <= 0 && hit.point == Vector3.zero ? transform.position : hit.point;
+            var struck = hit.collider.GetComponentInParent<IDamageable>();
+            // Espejo de escarcha: rebota hacia atrás y pasa a ser del bando de quien lo levantó.
+            if (struck is IceWall mirror && mirror.Reflects && mirror.TryReflect(this))
+            {
+                Bounce(hit, mirror.Caster ? mirror.Caster.Team : Team);
+                Reflected++;
+                return;
+            }
+            // Guijarro: rebota una vez contra una cobertura.
+            if (struck == null && bounces > 0)
+            {
+                bounces--;
+                Bounce(hit, Team);
+                PebbleBounces++;
+                Fx.Sparks(point, new Color(.6f, .5f, .4f), 6, 2.5f, .07f, .25f);
+                ArenaAudio.Play(Sfx.Bump, point, .5f, .06f, 1.6f);
+                return;
+            }
             transform.position += direction * hit.distance;
+            Traveled += hit.distance;
+            if (Kind == ProjectileKind.ShadowDart)
+            {
+                var s = ElementSettings.Shadow;
+                Damage = Mathf.Min(s.DanoDardoMax, Mathf.RoundToInt(s.DanoDardoBase + s.DanoDardoPorMetro * Traveled));
+                LastDartDamage = Damage;
+            }
             WaterPuddle.ProjectileCrossed(from, transform.position, Element);
             spent = true;
             bool damaged = false;
@@ -232,6 +295,11 @@ namespace MagicWars
             {
                 damaged = CombatRules.Hit(target, Damage, direction, Team, Element, SlowAmount, SlowDuration, PushDistance);
                 HitGroup?.Add(target);
+                if (damaged && target is Wizard victim)
+                {
+                    if (Kind == ProjectileKind.Thorn) { var n = ElementSettings.Nature; victim.AttachThorn(n.DanoEspinaRetardada, n.RetardoEspina, Team); }
+                    if (Kind == ProjectileKind.ShadowMark) { var s = ElementSettings.Shadow; victim.ApplyMark(s.DuracionMarca, s.BonusMarca, Team); }
+                }
             }
             // Los golpes a magos y muros ya suenan en su propio código.
             ImpactEffect(point, damaged, target is Wizard || target is IceWall);
@@ -268,6 +336,27 @@ namespace MagicWars
             // Los golpes a magos ya suenan en Wizard.TakeDamage.
             if (!(damaged && hitWizard)) ArenaAudio.Play(damaged ? Sfx.HitTarget : Sfx.Impact, point, damaged ? 1 : .6f, .1f, Look.Pitch);
             if (damaged && !hitWizard) ArenaCamera.Shake(.12f);
+        }
+
+        public static int LastDartDamage;
+
+        /// <summary>Rebote (guijarro o espejo): se queda justo delante del choque con la dirección reflejada.</summary>
+        void Bounce(RaycastHit hit, int team)
+        {
+            Vector3 normal = hit.normal;
+            normal.y = 0;
+            if (hit.distance <= 0 || normal.sqrMagnitude < .01f) normal = -direction;
+            transform.position += direction * Mathf.Max(0, hit.distance - .06f);
+            Traveled += Mathf.Max(0, hit.distance - .06f);
+            direction = Vector3.Reflect(direction, normal.normalized);
+            direction.y = 0;
+            direction = direction.sqrMagnitude > .001f ? direction.normalized : -direction;
+            Bounced++;
+            Team = team;
+            owner = null;
+            HitGroup = null;
+            if (Kind != ProjectileKind.Fireball && Kind != ProjectileKind.Pebble && Kind != ProjectileKind.ShadowMark && Kind != ProjectileKind.EmberShard)
+                transform.rotation = Quaternion.LookRotation(direction) * (Kind == ProjectileKind.IceShard ? Quaternion.Euler(0, 0, 45) : Quaternion.identity);
         }
 
         /// <summary>Apaga el proyectil sin daño (fin de ronda).</summary>

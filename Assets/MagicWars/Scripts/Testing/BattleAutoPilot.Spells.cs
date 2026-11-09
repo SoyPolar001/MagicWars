@@ -53,7 +53,7 @@ namespace MagicWars.Testing
             Session.OpenMenu();
             yield return Wait(.15f);
             yield return KeyTap(Key.Digit1);
-            Check(Session.ClassSelectOpen && ArenaSession.Selectable.Length == 5, "La elección de clase ofrece cinco clases");
+            Check(Session.ClassSelectOpen && ArenaSession.Selectable.Length == 8, "La elección de clase ofrece ocho clases");
             for (int i = 0; i < 3; i++) yield return KeyTap(Key.D);
             Check(Session.ClassSelection == Element.Wind && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 1) == SpellId.Whirlwind
                   && SpellBook.SlotSpell(Element.Wind, Session.ClassTrio, 2) == SpellId.GaleStep && Session.ClassEditSlot == 0,
@@ -82,6 +82,13 @@ namespace MagicWars.Testing
             keyState = default;
             Check(AirBlade.Thrown == blades + 1 && me.TertiaryWait > 0 && me.PrimaryWait == 0 && me.SecondaryWait == 0, "E: lanza el tercer hechizo (Cuchilla); solo se recarga ese botón");
             Check(me.DashWait == 0, "La esquiva no depende de los hechizos: sigue lista");
+            // Pausa: los tres hechizos con sus teclas y la esquiva aparte.
+            yield return KeyTap(Key.Escape);
+            Check(Session.Paused, "Esc: pausa");
+            if (HudDrawn) { yield return Wait(.1f); Check(ArenaHud.ScreenRects.ContainsKey("pausa.trio.1"), "La pausa muestra los tres hechizos equipados con sus teclas y la esquiva aparte"); }
+            yield return Shot("02a-pausa-tres-hechizos");
+            yield return KeyTap(Key.Escape);
+            Check(!Session.Paused, "Esc: sigue el entrenamiento");
             yield return Wait(.6f);
             // Con el mando: rayo y el stick derecho cambia el hechizo del botón que se edita.
             Session.OpenMenu();

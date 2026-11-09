@@ -36,7 +36,7 @@ namespace MagicWars
     /// (<see cref="FireSpells"/> o <see cref="IceSpells"/>); quién lo controla, en su <see cref="WizardBrain"/>.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
-    public sealed class Wizard : MonoBehaviour, IDamageable
+    public sealed partial class Wizard : MonoBehaviour, IDamageable
     {
         public const int MaxHealth = 200;
         public const float DashCooldown = 1.25f;
@@ -103,7 +103,7 @@ namespace MagicWars
         public float SlowRemaining { get; private set; }
         public bool IsSlowed => SlowRemaining > 0 && SlowAmount > 0;
         /// <summary>Velocidad máxima ahora mismo (con ralentización). La esquiva no se ralentiza.</summary>
-        public float CurrentMaxSpeed => MoveSpeed * (1 - (IsSlowed ? SlowAmount : 0));
+        public float CurrentMaxSpeed => MoveSpeed * (1 - (IsSlowed ? SlowAmount : 0)) * StatusSpeedFactor;
         public int TimesSlowed { get; private set; }
 
         /// <summary>Sobre un charco congelado: acelera, frena y gira con mucho menos agarre.</summary>
@@ -241,6 +241,7 @@ namespace MagicWars
         /// <summary>Hace avanzar los estados temporales (ralentización). Público para las pruebas.</summary>
         public void AdvanceStatus(float dt)
         {
+            AdvanceNewStatus(dt);
             if (ArmorRemaining > 0)
             {
                 ArmorRemaining = Mathf.Max(0, ArmorRemaining - dt);
@@ -273,7 +274,7 @@ namespace MagicWars
             if (now - secondaryPressed <= InputBuffer && TrySecondary()) secondaryPressed = -10;
             if (now - tertiaryPressed <= InputBuffer && TryTertiary()) tertiaryPressed = -10;
 
-            if (command.Telegraph > 0 && telegraph <= 0) ArenaAudio.Play(Sfx.Windup, transform.position, .5f, 0, Look.Pitch);
+            if (command.Telegraph > 0 && telegraph <= 0 && !Veiled) ArenaAudio.Play(Sfx.Windup, transform.position, .5f, 0, Look.Pitch);
             telegraph = command.Telegraph;
             UpdateIndicators();
         }
@@ -475,7 +476,7 @@ namespace MagicWars
 
         public bool TryDash(Vector3 direction)
         {
-            if (!CombatActive || IsDead || DashWait > 0 || IsDashing) return false;
+            if (!CombatActive || IsDead || DashWait > 0 || IsDashing || !StatusAllowsDash()) return false;
             BeginDash(direction);
             return true;
         }
@@ -488,6 +489,7 @@ namespace MagicWars
             dashTime = DashDuration;
             dodgeTime = DashDuration + DashGrace;
             DashWait = DashCooldown;
+            OnDodgeStatus();
             if (dashTrail) { dashTrail.Clear(); dashTrail.emitting = true; }
             Fx.Sparks(transform.position + Vector3.up * .3f, Look.Trail, 10, 3.5f, .16f, .35f, -dashDirection);
             Fx.Pulse(transform.position + Vector3.up * .04f, Fx.Ring, .3f, 1.1f, WithAlpha(Look.Light, .9f), WithAlpha(Look.Trail, 0), .25f);
@@ -503,6 +505,7 @@ namespace MagicWars
             if (!Kit.CastSlot(0, this, origin, AimDirection, TargetPoint)) return false;
             PrimaryWait = PrimaryCooldown;
             PrimaryCasts++;
+            OnCast(0);
             recoil = 1;
             return true;
         }
@@ -514,6 +517,7 @@ namespace MagicWars
             if (!Kit.CastSlot(1, this, transform.position + Vector3.up * ArenaWorld.ShotHeight, AimDirection, TargetPoint)) return false;
             SecondaryWait = SecondaryCooldown;
             SecondaryCasts++;
+            OnCast(1);
             return true;
         }
 
@@ -524,6 +528,7 @@ namespace MagicWars
             if (!Kit.CastSlot(2, this, transform.position + Vector3.up * ArenaWorld.ShotHeight, AimDirection, TargetPoint)) return false;
             TertiaryWait = TertiaryCooldown;
             TertiaryCasts++;
+            OnCast(2);
             return true;
         }
 
@@ -555,7 +560,9 @@ namespace MagicWars
             if (Physics.SphereCast(start, MagicProjectile.Radius * .6f, AimDirection, out var hit, length, ~0, QueryTriggerInteraction.Ignore)
                 && hit.collider.GetComponentInParent<Wizard>() != this)
                 length = hit.distance;
-            bool show = IsLocalPlayer ? CombatActive : telegraph > 0;
+            // Dentro de un velo de sombras de su bando, la preparación no se ve (la persona conserva una guía muy tenue).
+            bool veiled = Veiled;
+            bool show = IsLocalPlayer ? CombatActive : telegraph > 0 && !veiled;
             aimLine.enabled = show;
             if (show)
             {
@@ -564,7 +571,7 @@ namespace MagicWars
                 var gradient = new Gradient();
                 if (IsLocalPlayer)
                 {
-                    float ready = PrimaryWait <= 0 ? 1 : .45f;
+                    float ready = (PrimaryWait <= 0 ? 1 : .45f) * (veiled ? .25f : 1);
                     aimLine.widthCurve = AnimationCurve.Linear(0, .16f, 1, .05f);
                     gradient.SetKeys(new[] { new GradientColorKey(Look.Light, 0), new GradientColorKey(Look.Trail, 1) },
                         new[] { new GradientAlphaKey(.75f * ready, 0), new GradientAlphaKey(.4f * ready, .6f), new GradientAlphaKey(0, 1) });
@@ -585,6 +592,7 @@ namespace MagicWars
             bool guides = CombatActive;
             rangeRing.enabled = guides;
             if (Kit) Kit.UpdateIndicators(this, guides);
+            if (Kit) Kit.UpdateGuides(this, guides);
             if (!guides) return;
             rangeRing.transform.position = transform.position + Vector3.up * .025f;
             rangeRing.transform.localScale = new Vector3(SecondaryRange, 1, SecondaryRange);
@@ -598,6 +606,7 @@ namespace MagicWars
             if (aimLine) aimLine.enabled = false;
             if (rangeRing) rangeRing.enabled = false;
             if (Kit) Kit.HideIndicators();
+            if (Kit) Kit.HideGuides();
             if (footRing) footRing.enabled = false;
             if (frostRing) frostRing.enabled = false;
             if (teamMark) teamMark.enabled = false;
@@ -621,8 +630,9 @@ namespace MagicWars
                 foreach (var r in bodyRenderers) if (r) r.enabled = visible;
             Fx.Tint(bodyRenderers, flashTime > 0 ? new Color(1, .35f, .3f) : IsDodging ? Look.Light : (Color?)null);
             // El ascua del bastón crece mientras el mago avisa de un ataque.
-            if (staffEmber) staffEmber.localScale = Vector3.one * (.24f + telegraph * .22f) * (1 + (Mathf.PerlinNoise(Time.time * 6, Team) - .5f) * .2f);
-            if (telegraph > 0 && UnityEngine.Random.value < .3f && staffEmber) Fx.Embers(staffEmber.position, Look.Trail, 1, .05f, .16f, .35f);
+            UpdateStatusVisuals(dt);
+            if (staffEmber) staffEmber.localScale = Vector3.one * (.24f + (Veiled ? 0 : telegraph) * .22f) * (1 + (Mathf.PerlinNoise(Time.time * 6, Team) - .5f) * .2f);
+            if (telegraph > 0 && !Veiled && UnityEngine.Random.value < .3f && staffEmber) Fx.Embers(staffEmber.position, Look.Trail, 1, .05f, .16f, .35f);
             if (footRing) Fx.SetColor(footRing, IsDodging ? WithAlpha(Look.Light, 1) : WithAlpha(Look.Marker, CombatActive ? .8f : .45f));
             // El emblema no gira con el mago: el triángulo apunta siempre hacia arriba en pantalla y el cuadrado queda recto.
             if (teamMark) teamMark.transform.rotation = Quaternion.Euler(0, Look.TeamIndex == 0 ? -90 : 45, 0);
@@ -648,6 +658,8 @@ namespace MagicWars
         {
             if (sourceTeam == Team) return false;
             if (IsDead || IsDodging || hurtWait > 0 || !CombatActive) return false;
+            damage = StatusModifyDamage(damage, sourceTeam, out bool bubbled);
+            if (bubbled) return false;
             if (ArmorRemaining > 0)
             {
                 // La armadura de escarcha absorbe parte de este golpe y se rompe.
@@ -702,6 +714,7 @@ namespace MagicWars
             SlowAmount = SlowRemaining = 0;
             ArmorRemaining = 0;
             if (armorShell) armorShell.gameObject.SetActive(false);
+            ClearNewStatus();
             HideIndicators();
             Vector3 p = transform.position;
             Fx.Sparks(p + Vector3.up * .8f, Look.Trail, 40, 7, .22f, .7f, Vector3.up);
@@ -733,6 +746,7 @@ namespace MagicWars
             pushing = OnIce = false;
             ArmorRemaining = 0;
             if (armorShell) armorShell.gameObject.SetActive(false);
+            ClearNewStatus();
             LastMoveInput = Vector3.zero;
             LastPushTime = LastPushStopTime = -10;
             primaryPressed = secondaryPressed = tertiaryPressed = dashPressed = -10;

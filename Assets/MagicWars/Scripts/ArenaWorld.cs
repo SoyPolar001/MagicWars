@@ -54,6 +54,7 @@ namespace MagicWars
         public static readonly int[][] ChosenTrios = { null, null };
         /// <summary>Materiales de Viento y Rayo (copias de los de piedra y fuego con su color, para no necesitar archivos nuevos).</summary>
         static Material windRobe, windGlow, windRobe2, windGlow2, boltRobe, boltGlow, boltRobe2, boltGlow2;
+        static Material earthRobe, earthGlow, earthRobe2, earthGlow2, natureRobe, natureGlow, natureRobe2, natureGlow2, shadowRobe, shadowGlow, shadowRobe2, shadowGlow2;
 
         public static ArenaMode Mode { get; private set; }
         /// <summary>Raíz de la arena actual y contenedor de objetos temporales (proyectiles, efectos, sonido).</summary>
@@ -190,6 +191,12 @@ namespace MagicWars
             Dress(WizardLook.WindRival, ref windRobe2, ref windGlow2);
             Dress(WizardLook.LightningPlayer, ref boltRobe, ref boltGlow);
             Dress(WizardLook.LightningRival, ref boltRobe2, ref boltGlow2);
+            Dress(WizardLook.EarthPlayer, ref earthRobe, ref earthGlow);
+            Dress(WizardLook.EarthRival, ref earthRobe2, ref earthGlow2);
+            Dress(WizardLook.NaturePlayer, ref natureRobe, ref natureGlow);
+            Dress(WizardLook.NatureRival, ref natureRobe2, ref natureGlow2);
+            Dress(WizardLook.ShadowPlayer, ref shadowRobe, ref shadowGlow);
+            Dress(WizardLook.ShadowRival, ref shadowRobe2, ref shadowGlow2);
             for (int i = 0; i < SlotBands.Length; i++)
             {
                 if (SlotBands[i]) continue;
@@ -366,6 +373,7 @@ namespace MagicWars
         static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
         {
             bool ice = element == Element.Ice, water = element == Element.Water, wind = element == Element.Wind, bolt = element == Element.Lightning;
+            bool earth = element == Element.Earth, nature = element == Element.Nature, shadow = element == Element.Shadow;
             var obj = new GameObject(name);
             obj.transform.SetParent(root);
             obj.transform.position = position;
@@ -388,12 +396,21 @@ namespace MagicWars
             Cone("Túnica", .51f, .22f, .95f, new Vector3(0, .18f, 0), look.RobeMaterial, wizard.Body);
             Shape("Cabeza", PrimitiveType.Sphere, new Vector3(0, 1.27f, 0), Vector3.one * .46f, Skin, wizard.Body, false);
             // Viento: ala muy ancha. Rayo: ala normal, pero con puntas en zigzag arriba.
-            Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), wind ? new Vector3(1.38f, .045f, 1.38f) : new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
-            Cone("Sombrero", .38f, 0, .8f, new Vector3(0, 1.55f, 0), look.RobeMaterial, wizard.Body);
+            // Sombra: capucha redonda en lugar de sombrero puntiagudo (silueta sin pico). Tierra: sombrero bajo y ancho.
+            if (shadow)
+            {
+                Shape("Capucha", PrimitiveType.Sphere, new Vector3(0, 1.38f, -.04f), new Vector3(.66f, .62f, .7f), look.RobeMaterial, wizard.Body, false);
+                Shape("Pico de la capucha", PrimitiveType.Sphere, new Vector3(0, 1.5f, -.3f), new Vector3(.3f, .3f, .36f), look.RobeMaterial, wizard.Body, false);
+            }
+            else
+            {
+                Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), wind ? new Vector3(1.38f, .045f, 1.38f) : earth ? new Vector3(1.2f, .09f, 1.2f) : new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
+                Cone("Sombrero", earth ? .42f : .38f, earth ? .2f : 0, earth ? .38f : .8f, new Vector3(0, 1.55f, 0), look.RobeMaterial, wizard.Body);
+            }
             // Batalla de magos: banda del color del jugador en el sombrero (se ve desde arriba aunque todos sean del mismo elemento).
-            if (look.BandMaterial) Shape("Banda del jugador", PrimitiveType.Cylinder, new Vector3(0, 1.6f, 0), new Vector3(.86f, .05f, .86f), look.BandMaterial, wizard.Body, false);
+            if (look.BandMaterial) Shape("Banda del jugador", PrimitiveType.Cylinder, new Vector3(0, shadow ? 1.12f : 1.6f, 0), shadow ? new Vector3(.7f, .05f, .7f) : new Vector3(.86f, .05f, .86f), look.BandMaterial, wizard.Body, false);
             Shape("Cinturón", PrimitiveType.Cylinder, new Vector3(0, .66f, 0), new Vector3(.78f, .055f, .78f), look.BeltMaterial ? look.BeltMaterial : Gold, wizard.Body, false);
-            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice || water || wind || bolt ? Stone : Gold, wizard.Body, false);
+            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice || water || wind || bolt || earth || nature || shadow ? Stone : Gold, wizard.Body, false);
             // El tamaño del ascua lo anima Wizard (crece cuando el mago avisa de un ataque). En el hielo es un cristal.
             var ember = Shape("Ascua del bastón", ice ? PrimitiveType.Cube : PrimitiveType.Sphere, new Vector3(.48f, 1.48f, .3f), Vector3.one * .24f, look.FlameMaterial, wizard.Body, false);
             if (ice)
@@ -454,8 +471,54 @@ namespace MagicWars
                     pad.transform.localRotation = Quaternion.Euler(0, 0, i == 0 ? 25 : -25);
                 }
             }
+            if (earth)
+            {
+                // Tierra: hombreras de roca cuadradas, piedras en el ala y un canto rodado sobre el bastón.
+                for (int i = 0; i < 2; i++)
+                    Shape("Hombrera de roca", PrimitiveType.Cube, new Vector3(i == 0 ? -.34f : .34f, 1.0f, 0), new Vector3(.3f, .24f, .34f), SpellMats.Rock, wizard.Body, false);
+                for (int i = 0; i < 4; i++)
+                {
+                    float a = (i * 90 + 45) * Mathf.Deg2Rad;
+                    var stone = Shape("Piedra del ala", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .48f, 1.6f, Mathf.Sin(a) * .48f), new Vector3(.16f, .14f, .16f), SpellMats.Rock, wizard.Body, false);
+                    stone.transform.localRotation = Quaternion.Euler(0, i * 90 + 45, 0);
+                }
+                var boulder = Shape("Canto del bastón", PrimitiveType.Cube, new Vector3(.48f, 1.72f, .3f), Vector3.one * .26f, SpellMats.Rock, wizard.Body, false);
+                boulder.transform.localRotation = Quaternion.Euler(20, 35, 15);
+            }
+            if (nature)
+            {
+                // Naturaleza: corona de hojas alrededor del ala, enredadera en el bastón y una flor encima.
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = i * 60 * Mathf.Deg2Rad;
+                    var leaf = Shape("Hoja del ala", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .58f, 1.55f, Mathf.Sin(a) * .58f), new Vector3(.34f, .03f, .14f), SpellMats.Vine, wizard.Body, false);
+                    leaf.transform.localRotation = Quaternion.Euler(0, -i * 60, -18);
+                }
+                for (int i = 0; i < 3; i++)
+                {
+                    var vine = Shape("Enredadera", PrimitiveType.Cube, new Vector3(.48f, .55f + i * .32f, .3f), new Vector3(.13f, .05f, .13f), SpellMats.Vine, wizard.Body, false);
+                    vine.transform.localRotation = Quaternion.Euler(0, i * 50, 0);
+                }
+                Shape("Flor del bastón", PrimitiveType.Sphere, new Vector3(.48f, 1.66f, .3f), new Vector3(.3f, .14f, .3f), SpellMats.Flower, wizard.Body, false);
+            }
+            if (shadow)
+            {
+                // Sombra: capa larga hacia atrás y un anillo que flota sobre el bastón.
+                var cloak = Shape("Capa", PrimitiveType.Cube, new Vector3(0, .55f, -.36f), new Vector3(.62f, 1.0f, .08f), look.RobeMaterial, wizard.Body, false);
+                cloak.transform.localRotation = Quaternion.Euler(-14, 0, 0);
+                var halo = new GameObject("Anillo del bastón").transform;
+                halo.SetParent(wizard.Body, false);
+                halo.localPosition = new Vector3(.48f, 1.7f, .3f);
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = i * 60 * Mathf.Deg2Rad;
+                    Shape("Fragmento", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .2f, 0, Mathf.Sin(a) * .2f), Vector3.one * .06f, look.FlameMaterial, halo, false);
+                }
+                halo.gameObject.AddComponent<Spinner>().Speed = -200;
+            }
             wizard.Kit = ice ? obj.AddComponent<IceSpells>() : water ? obj.AddComponent<WaterSpells>() : wind ? obj.AddComponent<WindSpells>()
-                : bolt ? obj.AddComponent<LightningSpells>() : obj.AddComponent<FireSpells>();
+                : bolt ? obj.AddComponent<LightningSpells>() : earth ? obj.AddComponent<EarthSpells>() : nature ? obj.AddComponent<NatureSpells>()
+                : shadow ? obj.AddComponent<ShadowSpells>() : obj.AddComponent<FireSpells>();
             wizard.Kit.Settings = ElementSettings.Current;
             if (human) wizard.Brain = obj.AddComponent<PlayerWizardInput>();
             else

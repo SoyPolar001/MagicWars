@@ -3,7 +3,7 @@ using UnityEngine;
 namespace MagicWars
 {
     /// <summary>
-    /// Habilidades de una clase: tres hechizos propios, de los que el jugador equipa dos (botón principal y secundario).
+    /// Habilidades de una clase: cinco hechizos propios, de los que el jugador equipa tres (botones principal, secundario y tercero).
     /// El mago (<see cref="Wizard"/>) aplica las reglas comunes —recargas, combate activo, vida, esquiva— y le pide a su kit que lance
     /// el hechizo del botón pulsado. Los valores salen de <see cref="ElementSettings"/>, editable en el Inspector.
     /// </summary>
@@ -82,7 +82,7 @@ namespace MagicWars
         {
             var info = SlotInfo(slot);
             if (info.Aim == SpellAim.Ground) point = ClampPoint(wizard, point, info);
-            return Cast(info.Id, wizard, origin, direction, point);
+            return NewSpells.Handles(info.Id) ? NewSpells.Cast(info.Id, wizard, origin, direction, point) : Cast(info.Id, wizard, origin, direction, point);
         }
 
         /// <summary>Compatibilidad: botón principal en la dirección indicada.</summary>
@@ -105,7 +105,72 @@ namespace MagicWars
 
         /// <summary>Situaciones preparadas de las pruebas: lanza cualquier hechizo de la clase (aunque no esté equipado) sin gastar recargas.</summary>
         public bool CastForTest(SpellId id, Wizard wizard, Vector3 point) =>
-            Cast(id, wizard, wizard.transform.position + Vector3.up * ArenaWorld.ShotHeight, wizard.AimDirection, point);
+            NewSpells.Handles(id) ? NewSpells.Cast(id, wizard, wizard.transform.position + Vector3.up * ArenaWorld.ShotHeight, wizard.AimDirection, point)
+                : Cast(id, wizard, wizard.transform.position + Vector3.up * ArenaWorld.ShotHeight, wizard.AimDirection, point);
+
+        MeshRenderer[] guideRings;
+        LineRenderer[] guideLines;
+
+        /// <summary>
+        /// Guías de los hechizos de la ampliación para quien juega: un anillo con el área en el punto (hechizos al suelo y alrededor de ti)
+        /// y una línea con el alcance (en línea). Se ven grises mientras el botón recarga.
+        /// </summary>
+        public void UpdateGuides(Wizard wizard, bool show)
+        {
+            if (guideRings == null)
+            {
+                guideRings = new MeshRenderer[SpellBook.Slots];
+                guideLines = new LineRenderer[SpellBook.Slots];
+                for (int s = 0; s < SpellBook.Slots; s++)
+                {
+                    guideRings[s] = Fx.Flat("Guía del hechizo " + (s + 1), Fx.DashedRing, wizard.transform.position, 1, wizard.Look.Light, transform);
+                    var o = new GameObject("Alcance del hechizo " + (s + 1));
+                    o.transform.SetParent(transform, false);
+                    var l = o.AddComponent<LineRenderer>();
+                    l.sharedMaterial = Fx.Solid;
+                    l.positionCount = 2;
+                    l.widthMultiplier = .05f;
+                    l.useWorldSpace = true;
+                    l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    guideLines[s] = l;
+                }
+            }
+            for (int s = 0; s < SpellBook.Slots; s++)
+            {
+                var info = SlotInfo(s);
+                bool extended = NewSpells.Handles(info.Id);
+                float area = extended ? info.Area() : 0, line = extended ? info.Line() : 0;
+                bool ready = wizard.SlotWait(s) <= 0;
+                Color color = ready ? WithAlpha(wizard.Look.Light, .55f) : new Color(.7f, .72f, .78f, .2f);
+                var ring = guideRings[s];
+                ring.enabled = show && area > 0;
+                if (ring.enabled)
+                {
+                    Vector3 p = info.Aim == SpellAim.Ground ? WaterPuddle.ClampToArena(ClampPoint(wizard, wizard.TargetPoint, info)) : new Vector3(wizard.transform.position.x, 0, wizard.transform.position.z);
+                    ring.transform.position = p + Vector3.up * (.03f + s * .002f);
+                    ring.transform.localScale = new Vector3(area, 1, area);
+                    ring.transform.rotation = Quaternion.Euler(0, Time.time * 40, 0);
+                    Fx.SetColor(ring, color);
+                }
+                var guide = guideLines[s];
+                guide.enabled = show && line > 0;
+                if (guide.enabled)
+                {
+                    Vector3 a = wizard.transform.position + Vector3.up * .07f;
+                    guide.SetPosition(0, a + wizard.AimDirection * .5f);
+                    guide.SetPosition(1, a + wizard.AimDirection * line);
+                    guide.startColor = color;
+                    guide.endColor = new Color(color.r, color.g, color.b, color.a * .3f);
+                }
+            }
+        }
+
+        public void HideGuides()
+        {
+            if (guideRings == null) return;
+            foreach (var r in guideRings) if (r) r.enabled = false;
+            foreach (var l in guideLines) if (l) l.enabled = false;
+        }
 
         /// <summary>Lanza un hechizo concreto de la clase.</summary>
         protected abstract bool Cast(SpellId id, Wizard wizard, Vector3 origin, Vector3 direction, Vector3 point);

@@ -309,6 +309,8 @@ namespace MagicWars.Testing
 
             for (var step = WaterCombo(); step.MoveNext();) yield return step.Current;
             for (var step = WaterPadPreview(); step.MoveNext();) yield return step.Current;
+            for (var step = FullDuelKeyboardAndPad(); step.MoveNext();) yield return step.Current;
+            for (var step = FullDuelTwoPads(); step.MoveNext();) yield return step.Current;
             ArenaWorld.Session.OpenMenu();
         }
 
@@ -497,6 +499,174 @@ namespace MagicWars.Testing
             LocalPlayers.SoloUsesPad = false;
             LocalPlayers.SoloPad = null;
             ArenaWorld.ChosenElements[0] = Element.Fire;
+        }
+
+        // ---------- Duelos completos con tres hechizos ----------
+
+        IEnumerator ExtraTap(GamepadButton button)
+        {
+            extraState = new GamepadState().WithButton(button);
+            yield return new WaitForSecondsRealtime(.12f);
+            extraState = default;
+            yield return new WaitForSecondsRealtime(.12f);
+        }
+
+        IEnumerator Stick(bool second, Vector2 right)
+        {
+            if (second) extraState = new GamepadState { rightStick = right }; else padState = new GamepadState { rightStick = right };
+            yield return new WaitForSecondsRealtime(.12f);
+            if (second) extraState = default; else padState = default;
+            yield return new WaitForSecondsRealtime(.12f);
+        }
+
+        /// <summary>Un mando lanza un botón (RT, LT o RB) apuntando con el stick derecho hacia <paramref name="aim"/>.</summary>
+        IEnumerator PadCast(bool second, int slot, Vector2 aim)
+        {
+            var s = new GamepadState { rightStick = aim };
+            if (slot == 0) s.rightTrigger = 1;
+            else if (slot == 1) s.leftTrigger = 1;
+            else s = s.WithButton(GamepadButton.RightShoulder);
+            if (second) extraState = s; else padState = s;
+            yield return new WaitForSecondsRealtime(.12f);
+            if (second) extraState = default; else padState = default;
+            yield return new WaitForSecondsRealtime(.05f);
+        }
+
+        static bool AllCooling(Wizard w) => w.PrimaryWait > 0 && w.SecondaryWait > 0 && w.TertiaryWait > 0;
+        static string Trio(Wizard w) => SpellBook.TrioName(w.Element, w.Kit.Loadout);
+
+        /// <summary>
+        /// Duelo local completo (teclado + mando): los dos de Tierra con tríos distintos elegidos y confirmados por separado;
+        /// tres lanzamientos cada uno, esquiva con los tres hechizos recargando y revancha con los mismos tríos.
+        /// </summary>
+        IEnumerator FullDuelKeyboardAndPad()
+        {
+            lines.Add("== Duelo local completo: teclado + mando, los dos de Tierra con tríos distintos ==");
+            var session = ArenaWorld.Session;
+            LocalPlayers.Reset();
+            session.OpenLocalLobby();
+            yield return PadTap(GamepadButton.South); // J2 se une
+            ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Earth;
+            ArenaWorld.ChosenTrios[0] = ArenaWorld.ChosenTrios[1] = null;
+            // J1 (teclado): Tab → botón 2; C → Coraza pétrea. J2 (mando): stick derecho ► en el botón 1 → Pilar de roca.
+            yield return KeyTap(Key.Tab);
+            Check(LocalPlayers.EditSlot[0] == 1 && LocalPlayers.EditSlot[1] == 0, "Tab: J1 edita su botón 2; J2 sigue en el 1");
+            yield return KeyTap(Key.C);
+            yield return Stick(false, Vector2.right);
+            var t1 = SpellBook.Normalize(Element.Earth, ArenaWorld.ChosenTrios[0]);
+            var t2 = SpellBook.Normalize(Element.Earth, ArenaWorld.ChosenTrios[1]);
+            Check(SpellBook.SlotSpell(Element.Earth, t1, 0) == SpellId.Pebble && SpellBook.SlotSpell(Element.Earth, t1, 1) == SpellId.StoneCarapace && SpellBook.SlotSpell(Element.Earth, t1, 2) == SpellId.RockPillar
+                  && SpellBook.SlotSpell(Element.Earth, t2, 0) == SpellId.RockPillar && SpellBook.SlotSpell(Element.Earth, t2, 1) == SpellId.SeismicFault && SpellBook.SlotSpell(Element.Earth, t2, 2) == SpellId.Pebble,
+                "Misma clase, tríos distintos: J1 " + SpellBook.TrioName(Element.Earth, t1) + " · J2 " + SpellBook.TrioName(Element.Earth, t2) + " (cambiar el de J2 no toca el de J1)");
+            Screenshot("10-sala-tierra-trios");
+            yield return PadTap(GamepadButton.South);
+            Check(LocalPlayers.Confirmed[1] && !LocalPlayers.Confirmed[0] && ArenaWorld.Mode != ArenaMode.LocalDuel, "J2 confirma con A; el duelo espera a J1");
+            yield return KeyTap(Key.Enter);
+            Check(ArenaWorld.Mode == ArenaMode.LocalDuel, "Enter confirma a J1 y empieza el duelo");
+            var p1 = ArenaWorld.Player;
+            var p2 = ArenaWorld.Rival;
+            Check(p1.Kit is EarthSpells && p2.Kit is EarthSpells && Trio(p1) == SpellBook.TrioName(Element.Earth, t1) && Trio(p2) == SpellBook.TrioName(Element.Earth, t2), "Cada mago de Tierra lleva su trío");
+            yield return new WaitForSecondsRealtime(3.3f);
+            Check(session.Duel.State == RoundState.Fight, "Empieza la ronda");
+            // J1: E (pilar entre los dos), Q (coraza) y clic (guijarro); luego Espacio con los tres recargando.
+            PointMouse(Vector3.Lerp(p1.transform.position, p2.transform.position, .3f), false);
+            yield return new WaitForSecondsRealtime(.1f);
+            yield return KeyTap(Key.E);
+            yield return KeyTap(Key.Q);
+            PointMouse(p2.transform.position + Vector3.up * ArenaWorld.ShotHeight, true);
+            yield return new WaitForSecondsRealtime(.08f);
+            PointMouse(p2.transform.position + Vector3.up * ArenaWorld.ShotHeight, false);
+            Check(p1.TertiaryCasts == 1 && p1.SecondaryCasts == 1 && p1.PrimaryCasts >= 1 && AllCooling(p1) && p1.DashWait == 0,
+                "J1 lanza sus tres hechizos (E pilar, Q coraza, clic guijarro): los tres recargando y la esquiva lista");
+            keyState = new KeyboardState(Key.Space, Key.D);
+            yield return new WaitForSecondsRealtime(.1f);
+            keyState = default;
+            Check(p1.DashWait > 0, "Espacio: J1 esquiva aunque sus tres hechizos estén recargando");
+            // J2: RT (pilar), LT (falla) y RB (guijarro) apuntando con el stick derecho; luego A.
+            yield return PadCast(false, 0, Vector2.down * .5f);
+            yield return PadCast(false, 1, Vector2.down);
+            yield return PadCast(false, 2, Vector2.down);
+            Check(p2.PrimaryCasts == 1 && p2.SecondaryCasts == 1 && p2.TertiaryCasts == 1 && AllCooling(p2) && p2.DashWait == 0,
+                "J2 lanza sus tres hechizos (RT pilar, LT falla, RB guijarro con el stick derecho): los tres recargando y la esquiva lista");
+            padState = new GamepadState { leftStick = Vector2.right }.WithButton(GamepadButton.South);
+            yield return new WaitForSecondsRealtime(.1f);
+            padState = default;
+            Check(p2.DashWait > 0, "A: J2 esquiva con los tres hechizos recargando");
+            Screenshot("11-duelo-tierra-tres-hechizos");
+            p2.TakeDamage(10000, Vector3.forward, Teams.Player);
+            yield return new WaitForSecondsRealtime(.3f);
+            float end = Time.realtimeSinceStartup + 4;
+            while (!session.Duel.CanRematch && Time.realtimeSinceStartup < end) yield return null;
+            yield return PadTap(GamepadButton.South);
+            Check(session.Duel.Round == 2 && Trio(p1) == SpellBook.TrioName(Element.Earth, t1) && Trio(p2) == SpellBook.TrioName(Element.Earth, t2) && p1.PrimaryWait == 0 && p2.TertiaryWait == 0,
+                "Revancha: cada uno conserva su trío y las recargas vuelven a cero");
+        }
+
+        /// <summary>Duelo local con dos mandos: los dos de Sombra con tríos distintos; tres lanzamientos y esquiva; desconexión y reconexión de J2.</summary>
+        IEnumerator FullDuelTwoPads()
+        {
+            lines.Add("== Duelo local completo: dos mandos, los dos de Sombra; desconexión y reconexión ==");
+            var session = ArenaWorld.Session;
+            LocalPlayers.Reset();
+            session.OpenLocalLobby();
+            session.ToggleLocalLayout();
+            yield return PadTap(GamepadButton.South);
+            yield return ExtraTap(GamepadButton.South);
+            Check(LocalPlayers.TwoPads && LocalPlayers.First == pad && LocalPlayers.Second == extra, "Dos mandos: A en cada uno ocupa J1 y J2");
+            ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Shadow;
+            ArenaWorld.ChosenTrios[0] = ArenaWorld.ChosenTrios[1] = null;
+            // J1: cruceta ▼ (botón 2) y stick ◄ → Marca de penumbra. J2: Y (recomendado).
+            yield return PadTap(GamepadButton.DpadDown);
+            yield return Stick(false, Vector2.left);
+            yield return ExtraTap(GamepadButton.North);
+            var t1 = SpellBook.Normalize(Element.Shadow, ArenaWorld.ChosenTrios[0]);
+            var t2 = SpellBook.Normalize(Element.Shadow, ArenaWorld.ChosenTrios[1]);
+            Check(SpellBook.SlotSpell(Element.Shadow, t1, 1) == SpellId.PenumbraMark && SpellBook.IsDefault(Element.Shadow, t2) && SpellBook.TrioName(Element.Shadow, t1) != SpellBook.TrioName(Element.Shadow, t2),
+                "J1 cambia su botón 2 a Marca de penumbra; J2 se queda con el trío recomendado (" + SpellBook.TrioName(Element.Shadow, t2) + ")");
+            Screenshot("12-sala-dos-mandos-sombra");
+            yield return PadTap(GamepadButton.South);
+            yield return ExtraTap(GamepadButton.South);
+            Check(ArenaWorld.Mode == ArenaMode.LocalDuel, "A en los dos mandos: empieza el duelo");
+            var p1 = ArenaWorld.Player;
+            var p2 = ArenaWorld.Rival;
+            yield return new WaitForSecondsRealtime(3.3f);
+            Check(session.Duel.State == RoundState.Fight && p1.Kit is ShadowSpells && p2.Kit is ShadowSpells, "Empieza la ronda de dos magos de Sombra");
+            // J1: RB (señuelo), LT (marca), RT (dardo) y A. J2: RB (señuelo), LT (eco), RT (dardo) y A.
+            yield return PadCast(false, 2, Vector2.left * .4f);
+            yield return PadCast(false, 1, Vector2.up);
+            yield return PadCast(false, 0, Vector2.up);
+            Check(p1.PrimaryCasts == 1 && p1.SecondaryCasts == 1 && p1.TertiaryCasts == 1 && AllCooling(p1) && p1.DashWait == 0, "J1 (mando): RB, LT y RT lanzan sus tres hechizos");
+            padState = new GamepadState { leftStick = Vector2.right }.WithButton(GamepadButton.South);
+            yield return new WaitForSecondsRealtime(.1f);
+            padState = default;
+            Check(p1.DashWait > 0, "J1 esquiva con los tres recargando");
+            yield return PadCast(true, 2, Vector2.right * .4f);
+            yield return PadCast(true, 1, Vector2.down * .6f);
+            yield return PadCast(true, 0, Vector2.down);
+            Check(p2.PrimaryCasts == 1 && p2.SecondaryCasts == 1 && p2.TertiaryCasts == 1 && AllCooling(p2) && p2.DashWait == 0, "J2 (mando): RB, LT y RT lanzan sus tres hechizos");
+            extraState = new GamepadState { leftStick = Vector2.left }.WithButton(GamepadButton.South);
+            yield return new WaitForSecondsRealtime(.1f);
+            extraState = default;
+            Check(p2.DashWait > 0, "J2 esquiva con los tres recargando");
+            Screenshot("13-duelo-dos-mandos-sombra");
+            // Desconexión y reconexión del mando de J2.
+            InputSystem.RemoveDevice(extra);
+            yield return new WaitForSecondsRealtime(.15f);
+            Check(session.InputLost && session.Paused, "Se desconecta el mando de J2: pausa de reconexión");
+            extra = InputSystem.AddDevice<Gamepad>("Prueba local - mando 2 (reconectado)");
+            yield return ExtraTap(GamepadButton.South);
+            Check(LocalPlayers.Second == extra && !session.InputLost, "El mando vuelve y recupera a J2");
+            yield return PadTap(GamepadButton.Start);
+            yield return new WaitForSecondsRealtime(.5f);
+            Check(!session.Paused && Trio(p2) == SpellBook.TrioName(Element.Shadow, t2) && ((PlayerWizardInput)p2.Brain).AssignedPad == extra, "Se reanuda: J2 conserva su mago y su trío con el mando reconectado");
+            p1.TakeDamage(10000, Vector3.forward, Teams.Rival);
+            yield return new WaitForSecondsRealtime(.3f);
+            float end = Time.realtimeSinceStartup + 4;
+            while (!session.Duel.CanRematch && Time.realtimeSinceStartup < end) yield return null;
+            yield return ExtraTap(GamepadButton.South);
+            Check(session.Duel.Round == 2 && Trio(p1) == SpellBook.TrioName(Element.Shadow, t1) && Trio(p2) == SpellBook.TrioName(Element.Shadow, t2), "Revancha con dos mandos: tríos conservados");
+            session.OpenMenu();
+            yield return new WaitForSecondsRealtime(.2f);
         }
 
         IEnumerator PadTap(GamepadButton button)

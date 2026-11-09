@@ -12,6 +12,13 @@ namespace MagicWars
     public sealed class IceWall : MonoBehaviour, IDamageable
     {
         public enum Phase { Warning, Standing, Gone }
+        /// <summary>Construcciones que comparten las reglas del muro: muro de hielo, espejo de escarcha, bloque de la prisión y pilar de roca.</summary>
+        public enum Variant { Wall, Mirror, Segment, Pillar }
+        public Variant Kind { get; private set; } = Variant.Wall;
+        /// <summary>El espejo de escarcha devuelve los proyectiles que no son de fuego.</summary>
+        public bool Reflects => Kind == Variant.Mirror;
+        public int Reflections { get; private set; }
+        public static int PillarPushes;
 
         /// <summary>Límite interior de la arena (los muros perimetrales están en x = ±11 y z = ±9).</summary>
         public const float ArenaHalfX = 10.35f, ArenaHalfZ = 8.35f;
@@ -58,11 +65,32 @@ namespace MagicWars
         /// </summary>
         public static bool CanPlace(Vector3 center, Quaternion rotation, out string reason) => CanPlace(center, rotation, out reason, null);
 
-        public static bool CanPlace(Vector3 center, Quaternion rotation, out string reason, IceWall ignore)
+        public static bool CanPlace(Vector3 center, Quaternion rotation, out string reason, IceWall ignore) =>
+            CanPlaceSized(center, rotation, SizeOf(Variant.Wall), false, out reason, ignore);
+
+        /// <summary>Tamaño (largo, alto, grosor) de cada construcción.</summary>
+        public static Vector3 SizeOf(Variant kind)
+        {
+            var v = V;
+            var e = ElementSettings.Earth;
+            switch (kind)
+            {
+                case Variant.Mirror: return new Vector3(v.LargoEspejo, v.AltoEspejo, .24f);
+                case Variant.Segment: return new Vector3(1.05f, 1.3f, .38f);
+                case Variant.Pillar: return new Vector3(e.LadoPilar, 1.9f, e.LadoPilar);
+                default: return new Vector3(v.LargoMuro, v.AltoMuro, v.GrosorMuro);
+            }
+        }
+
+        /// <summary>Las mismas comprobaciones de espacio que el muro, con el tamaño de cada construcción. El pilar aparta a quien esté encima.</summary>
+        public static bool CanPlaceVariant(Vector3 center, Quaternion rotation, Variant kind, out string reason) =>
+            CanPlaceSized(center, rotation, SizeOf(kind), kind == Variant.Pillar, out reason, null);
+
+        static bool CanPlaceSized(Vector3 center, Quaternion rotation, Vector3 size, bool ignoreCharacters, out string reason, IceWall ignore)
         {
             var v = V;
             center.y = 0;
-            Vector3 half = new Vector3(v.LargoMuro * .5f, 0, v.GrosorMuro * .5f);
+            Vector3 half = new Vector3(size.x * .5f, 0, size.z * .5f);
             for (int i = 0; i < 4; i++)
             {
                 Vector3 corner = center + rotation * new Vector3(i % 2 == 0 ? -half.x : half.x, 0, i < 2 ? -half.z : half.z);
@@ -70,7 +98,7 @@ namespace MagicWars
             }
             foreach (var wizard in ArenaWorld.Wizards)
             {
-                if (!wizard || !wizard.Alive) continue;
+                if (ignoreCharacters || !wizard || !wizard.Alive) continue;
                 if (DistanceToFootprint(center, rotation, half, wizard.transform.position) < Wizard.BodyRadius + CharacterClearance) { reason = "hay alguien en medio"; return false; }
             }
             // Muros que todavía están en aviso (aún sin colisión).
@@ -80,14 +108,15 @@ namespace MagicWars
                 if (Overlaps(other, center, rotation, half)) { reason = "ya hay un muro"; return false; }
             }
             // Caja desde 0,1 m de altura: no toca las baldosas del suelo.
-            float height = v.AltoMuro;
+            float height = size.y;
             var boxCenter = center + Vector3.up * (.1f + (height - .1f) * .5f);
             var extents = new Vector3(half.x + .04f, (height - .1f) * .5f, half.z + .04f);
             foreach (var collider in Physics.OverlapBox(boxCenter, extents, rotation, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (!collider || !collider.enabled) continue;
-                if (collider.GetComponentInParent<Wizard>() || collider.GetComponentInParent<PracticeTarget>()) { reason = "hay alguien en medio"; return false; }
+                if (collider.GetComponentInParent<Wizard>() || collider.GetComponentInParent<PracticeTarget>()) { if (ignoreCharacters) continue; reason = "hay alguien en medio"; return false; }
                 if (collider.GetComponentInParent<IceWall>()) { reason = "ya hay un muro"; return false; }
+                if (collider.GetComponentInParent<SpellTarget>()) { reason = "hay algo plantado"; return false; }
                 reason = "hay un obstáculo";
                 return false;
             }
@@ -142,6 +171,70 @@ namespace MagicWars
             return wall;
         }
 
+        /// <summary>Crea un espejo, un bloque de prisión o un pilar con las reglas del muro (aviso, vida, duración, limpieza).</summary>
+        public static IceWall CastVariant(Vector3 center, Quaternion rotation, Wizard caster, Variant kind)
+        {
+            if (kind == Variant.Wall) return Cast(center, rotation, caster);
+            var v = V;
+            var e = ElementSettings.Earth;
+            center.y = 0;
+            var look = caster ? caster.Look : WizardLook.IcePlayer;
+            var obj = new GameObject(kind == Variant.Mirror ? "Espejo de escarcha" : kind == Variant.Segment ? "Bloque de la prisión" : "Pilar de roca");
+            obj.transform.SetParent(ArenaWorld.Runtime, false);
+            obj.transform.SetPositionAndRotation(center, rotation);
+            var wall = obj.AddComponent<IceWall>();
+            wall.Kind = kind;
+            wall.Caster = caster;
+            wall.Look = look;
+            wall.values = v;
+            wall.Size = SizeOf(kind);
+            wall.MaxHealth = wall.Health = kind == Variant.Mirror ? v.VidaEspejo : kind == Variant.Segment ? v.VidaSegmento : e.VidaPilar;
+            wall.warning = kind == Variant.Mirror ? .25f : kind == Variant.Segment ? .05f : e.AvisoPilar;
+            wall.duration = kind == Variant.Mirror ? v.DuracionEspejo : kind == Variant.Segment ? v.DuracionPrision : e.DuracionPilar;
+            wall.BuildWarning();
+            Active.Add(wall);
+            if (kind != Variant.Segment) ArenaAudio.Play(Sfx.WallRise, center, .55f, .03f, kind == Variant.Pillar ? .6f : look.Pitch * 1.2f);
+            return wall;
+        }
+
+        /// <summary>Espejo de escarcha: devuelve un proyectil que no sea de fuego (cada reflejo le cuesta vida). Devuelve si lo reflejó.</summary>
+        public bool TryReflect(MagicProjectile shot)
+        {
+            if (!Reflects || !Alive || shot.Element == Element.Fire) return false;
+            Reflections++;
+            TotalReflections++;
+            Health = Mathf.Max(0, Health - V.CosteReflejo);
+            LastHitTime = Time.time;
+            hitPunch = 1;
+            Fx.Text(Top + Vector3.up * .5f, "¡REFLEJADO!", new Color(.8f, .95f, 1), .9f);
+            Fx.Sparks(shot.transform.position, new Color(.85f, .97f, 1), 12, 3.5f, .08f, .3f);
+            ArenaAudio.Play(Sfx.IceHit, transform.position, .8f, .05f, 1.5f);
+            if (Health <= 0) Shatter(Element.Neutral); else ApplyShape();
+            return true;
+        }
+
+        public static int TotalReflections;
+
+        /// <summary>Pilar: quien esté donde sale la roca es apartado al borde más cercano (o se queda si no cabe).</summary>
+        void PushOutCharacters()
+        {
+            Vector3 half = new Vector3(Size.x * .5f, 0, Size.z * .5f);
+            foreach (var w in ArenaWorld.Wizards)
+            {
+                if (!w || w.IsDead) continue;
+                if (DistanceToFootprint(transform.position, transform.rotation, half, w.transform.position) > Wizard.BodyRadius + .05f) continue;
+                Vector3 d = w.transform.position - transform.position;
+                d.y = 0;
+                if (d.sqrMagnitude < .01f) d = w.transform.forward;
+                Vector3 target = transform.position + d.normalized * (Size.x * .75f + Wizard.BodyRadius + .15f);
+                target.y = w.transform.position.y;
+                w.Teleport(target);
+                w.Push(d, .6f);
+                PillarPushes++;
+                Fx.Text(w.transform.position + Vector3.up * 2.4f, "¡APARTADO!", new Color(.85f, .72f, .5f), .85f);
+            }
+        }
+
         void BuildWarning()
         {
             var o = new GameObject("Aviso del muro");
@@ -166,13 +259,14 @@ namespace MagicWars
         void Rise()
         {
             // Comprobación final: si alguien entró en la silueta durante el aviso, el muro no se alza.
-            if (!CanPlace(transform.position, transform.rotation, out string reason, this))
+            if (Kind == Variant.Pillar) PushOutCharacters();
+            if (!CanPlaceSized(transform.position, transform.rotation, Size, Kind == Variant.Pillar, out string reason, this))
             {
                 Fx.Text(transform.position + Vector3.up * 1.2f, "¡Muro bloqueado!", new Color(1, .6f, .55f), .85f);
                 Fx.Sparks(transform.position + Vector3.up * .3f, Look.Light, 12, 2.5f, .1f, .35f, Vector3.up);
                 ArenaAudio.Play(Sfx.Denied, transform.position, .6f, 0);
                 // No castiga del todo: la recarga se queda en un segundo como mucho.
-                if (Caster) Caster.ShortenWait(SpellId.IceWall, 1);
+                if (Caster) Caster.ShortenWait(Kind == Variant.Mirror ? SpellId.FrostMirror : Kind == Variant.Pillar ? SpellId.RockPillar : SpellId.IceWall, 1);
                 End("bloqueado", false);
                 return;
             }
@@ -194,11 +288,18 @@ namespace MagicWars
         {
             block = new GameObject("Bloque de hielo").transform;
             block.SetParent(transform, false);
-            var material = ArenaWorld.WallIce ? ArenaWorld.WallIce : ArenaWorld.Teal;
-            var crystal = Look.FlameMaterial ? Look.FlameMaterial : material;
+            var material = Kind == Variant.Pillar ? SpellMats.Rock : Kind == Variant.Mirror ? SpellMats.Crystal : ArenaWorld.WallIce ? ArenaWorld.WallIce : ArenaWorld.Teal;
+            var crystal = Kind == Variant.Pillar ? ArenaWorld.DarkStone : Look.FlameMaterial ? Look.FlameMaterial : material;
             ArenaWorld.Shape("Hielo", PrimitiveType.Cube, new Vector3(0, .5f, 0), new Vector3(Size.x, 1, Size.z), material, block, false);
+            if (Kind == Variant.Mirror)
+            {
+                // Marco del espejo: se distingue del muro por su borde brillante y su poco grosor.
+                ArenaWorld.Shape("Marco", PrimitiveType.Cube, new Vector3(0, 1.02f, 0), new Vector3(Size.x + .1f, .06f, Size.z + .06f), crystal, block, false);
+                ArenaWorld.Shape("Marco", PrimitiveType.Cube, new Vector3(-Size.x * .5f, .5f, 0), new Vector3(.08f, 1, Size.z + .06f), crystal, block, false);
+                ArenaWorld.Shape("Marco", PrimitiveType.Cube, new Vector3(Size.x * .5f, .5f, 0), new Vector3(.08f, 1, Size.z + .06f), crystal, block, false);
+            }
             // Picos irregulares en la parte de arriba para que se lea como hielo.
-            float[] xs = { -.4f, -.12f, .18f, .38f };
+            float[] xs = Kind == Variant.Mirror ? new float[0] : Kind == Variant.Pillar ? new[] { -.2f, .25f } : new[] { -.4f, -.12f, .18f, .38f };
             for (int i = 0; i < xs.Length; i++)
             {
                 var spike = ArenaWorld.Shape("Pico", PrimitiveType.Cube, new Vector3(xs[i] * Size.x, 1.02f + (i % 2) * .06f, 0), new Vector3(Size.z * .7f, .22f + (i % 2) * .1f, Size.z * .7f), crystal, block, false);
@@ -283,7 +384,7 @@ namespace MagicWars
             for (int i = 0; i < cracks.Length; i++) cracks[i].SetActive(health < .75f - i * .25f);
             // Al derretirse se oscurece (hielo mojado); en el último segundo parpadea antes de desaparecer.
             bool ending = duration - timer < 1 && Mathf.Repeat(timer, .2f) < .07f;
-            Color tint = Color.Lerp(new Color(.2f, .38f, .7f), new Color(.52f, .8f, 1), health);
+            Color tint = Kind == Variant.Pillar ? Color.Lerp(new Color(.45f, .38f, .32f), Color.white, health) : Color.Lerp(new Color(.2f, .38f, .7f), new Color(.52f, .8f, 1), health);
             if (Time.time - LastHitTime < .08f) tint = Time.time - LastFireHit < .08f ? new Color(1, .65f, .4f) : Color.white;
             if (ending) tint = Color.Lerp(tint, Color.white, .6f);
             Fx.Tint(renderers, tint);
@@ -298,7 +399,7 @@ namespace MagicWars
         {
             if (!Alive) return false;
             var v = values ?? V;
-            float scale = element == Element.Fire ? v.MultiplicadorFuego : element == Element.Ice ? v.MultiplicadorHielo : 1;
+            float scale = Kind == Variant.Pillar ? 1 : element == Element.Fire ? v.MultiplicadorFuego : element == Element.Ice ? v.MultiplicadorHielo : 1;
             int dealt = Mathf.Max(element == Element.Ice && scale <= 0 ? 0 : 1, Mathf.RoundToInt(damage * scale));
             Health = Mathf.Max(0, Health - dealt);
             LastHitTime = Time.time;
@@ -325,13 +426,14 @@ namespace MagicWars
 
         void Shatter(Element element)
         {
-            bool melted = element == Element.Fire;
+            bool melted = element == Element.Fire && Kind != Variant.Pillar;
             Vector3 p = transform.position + Vector3.up * .6f;
             Fx.Sparks(p, Look.Light, 34, 6, .14f, .6f, Vector3.up);
             Fx.Sparks(p, Color.white, 14, 4, .1f, .4f);
             if (melted) Fx.Embers(transform.position, new Color(.92f, .95f, 1, .85f), 26, Size.x * .45f, .55f, 1.3f);
             Fx.Pulse(transform.position + Vector3.up * .04f, Fx.Disc, .5f, Size.x * .7f, WithAlpha(melted ? new Color(.35f, .55f, .85f) : Look.Light, .6f), WithAlpha(Look.Trail, 0), melted ? 1.4f : .45f);
-            Fx.Text(p + Vector3.up * 2.4f, melted ? "¡MURO DERRETIDO!" : "¡MURO ROTO!", melted ? new Color(1, .7f, .4f) : Look.Light, 1.2f);
+            string what = Kind == Variant.Mirror ? "ESPEJO" : Kind == Variant.Pillar ? "PILAR" : Kind == Variant.Segment ? "BLOQUE" : "MURO";
+            Fx.Text(p + Vector3.up * 2.4f, melted ? "¡" + what + (Kind == Variant.Mirror ? " DERRETIDO!" : " DERRETIDO!") : "¡" + what + " ROTO!", melted ? new Color(1, .7f, .4f) : Look.Light, 1.2f);
             ArenaAudio.Play(Sfx.WallShatter, transform.position, .9f, .04f);
             ArenaCamera.Shake(.25f);
             End(melted ? "derretido" : "roto", false);

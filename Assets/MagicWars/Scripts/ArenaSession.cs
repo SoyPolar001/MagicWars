@@ -53,7 +53,7 @@ namespace MagicWars
         /// <summary>Falso durante la prueba automática con teclado: los mandos reales no tocan el menú.</summary>
         public static bool PadsInMenu = true;
 
-        public static readonly Element[] Selectable = { Element.Fire, Element.Ice, Element.Water, Element.Wind, Element.Lightning };
+        public static readonly Element[] Selectable = { Element.Fire, Element.Ice, Element.Water, Element.Wind, Element.Lightning, Element.Earth, Element.Nature, Element.Shadow };
 
         /// <summary>Elemento anterior (-1) o siguiente (+1) de la lista, sin dar la vuelta.</summary>
         public static Element Step(Element element, int direction)

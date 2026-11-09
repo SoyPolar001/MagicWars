@@ -151,6 +151,14 @@ namespace MagicWars
                 off.y = 0;
                 if (off.magnitude < beacon.Radius + .6f) { move += (off.sqrMagnitude > .01f ? off.normalized : -toward) * 1.8f; Decide(self, "sale de la zona de una baliza enemiga"); }
             }
+            // Zonas, líneas y rejillas de los hechizos de la ampliación (ascuas, raíces, derrumbe, arco...).
+            foreach (var effect in TimedEffect.All)
+            {
+                if (!effect || effect.Finished || effect.Team == self.Team) continue;
+                if (!effect.Dangerous(self, out Vector3 away)) continue;
+                move += away * 1.8f;
+                Decide(self, "se aparta de " + Lower(SpellBook.Get(effect.Spell).Name));
+            }
             // Si apenas avanza (atascado contra una columna), cambia de sentido.
             if (move.sqrMagnitude > .1f && self.Motor.velocity.magnitude < 1f) stuck += dt; else stuck = 0;
             if (stuck > .35f) { strafeSign = -strafeSign; stuck = 0; nextStrafeFlip = now + Random.Range(1f, 2f); }
@@ -198,6 +206,10 @@ namespace MagicWars
                     Decide(self, "se protege con la armadura de escarcha ante un disparo");
                     acted = true;
                 }
+                else if (DefendAgainstShot(ref command, self, kit, threat, me, across))
+                {
+                    acted = true;
+                }
                 else if (self.DashWait <= 0 && Random.value < s.ProbabilidadDeEsquiva)
                 {
                     command.DashPressed = true;
@@ -223,6 +235,9 @@ namespace MagicWars
                 // La chispa es precisa: la mitad de error.
                 float error = attackSpell == SpellId.Spark ? s.ErrorDePunteria * .5f : s.ErrorDePunteria;
                 lockedDirection = Quaternion.Euler(0, Random.Range(-error, error), 0) * toward;
+                // Una vaina propia con un rival al lado: la detona de un disparo. Un señuelo rival cerca: a veces cae en el engaño.
+                if (PodToDetonate(self, me, out Vector3 pod)) { lockedDirection = Flat(pod - me).normalized; Decide(self, "detona su vaina explosiva con un disparo"); }
+                else if (DecoyToShoot(self, me, out Vector3 decoy)) { lockedDirection = Flat(decoy - me).normalized; Decide(self, "dispara a un señuelo (cae en el engaño)"); }
                 AttacksStarted++;
             }
             if (winding)
@@ -241,8 +256,11 @@ namespace MagicWars
             else if (!acted)
             {
                 // 5) Los demás hechizos equipados, cada uno con su decisión.
-                for (int slot = 0; slot < spells.Length && !acted; slot++)
+                // Empieza cada vez por un botón distinto: así usa sus tres hechizos y no solo el primero.
+                utilityStart = (utilityStart + 1) % spells.Length;
+                for (int k = 0; k < spells.Length && !acted; k++)
                 {
+                    int slot = (utilityStart + k) % spells.Length;
                     if (slot == attackSlot) continue;
                     var spell = spells[slot];
                     if (!SlotReady(self, slot)) continue;
@@ -268,7 +286,213 @@ namespace MagicWars
 
         static bool IsShot(SpellId id) =>
             id == SpellId.Fireball || id == SpellId.IceShard || id == SpellId.WaterPulse || id == SpellId.EmberFan ||
-            id == SpellId.AirBlade || id == SpellId.Spark || id == SpellId.ChainLightning;
+            id == SpellId.AirBlade || id == SpellId.Spark || id == SpellId.ChainLightning ||
+            id == SpellId.Pebble || id == SpellId.Thorn || id == SpellId.ShadowDart;
+
+        int utilityStart;
+
+        static string Lower(string s) => s.ToLowerInvariant();
+        static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
+
+        /// <summary>Defensas de la ampliación ante un disparo que llega: espejo, burbuja, coraza, ojo del huracán o señuelo.</summary>
+        bool DefendAgainstShot(ref WizardCommand command, Wizard self, SpellKit kit, MagicProjectile threat, Vector3 me, Vector3 across)
+        {
+            int mirror = SlotWith(kit, SpellId.FrostMirror), bubble = SlotWith(kit, SpellId.GuardBubble), carapace = SlotWith(kit, SpellId.StoneCarapace);
+            int eye = SlotWith(kit, SpellId.HurricaneEye), decoy = SlotWith(kit, SpellId.Decoy);
+            Vector3 toShot = Flat(threat.transform.position - me);
+            if (mirror >= 0 && SlotReady(self, mirror) && threat.Element != Element.Fire && toShot.magnitude > 2.2f && Random.value < .75f)
+            {
+                Press(ref command, mirror, me + toShot.normalized * 1.6f);
+                Decide(self, "levanta un espejo de escarcha ante un disparo");
+                return true;
+            }
+            if (bubble >= 0 && SlotReady(self, bubble) && Random.value < .75f)
+            {
+                Press(ref command, bubble, me);
+                Decide(self, "se protege con la burbuja guardiana");
+                return true;
+            }
+            if (carapace >= 0 && SlotReady(self, carapace) && Random.value < .55f)
+            {
+                Press(ref command, carapace, me);
+                Decide(self, "se cubre con la coraza pétrea ante un disparo");
+                return true;
+            }
+            if (decoy >= 0 && SlotReady(self, decoy) && Random.value < .5f)
+            {
+                Press(ref command, decoy, me + across * 1.5f);
+                command.Move = -across * Tuning.Velocidad;
+                Decide(self, "deja un señuelo y se aparta");
+                return true;
+            }
+            if (eye >= 0 && SlotReady(self, eye) && Random.value < .35f)
+            {
+                Press(ref command, eye, me);
+                Decide(self, "se envuelve en el ojo del huracán");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>¿Hay una vaina propia, a la vista y a tiro, con un rival junto a ella?</summary>
+        bool PodToDetonate(Wizard self, Vector3 me, out Vector3 pod)
+        {
+            pod = Vector3.zero;
+            float radius = ElementSettings.Nature.RadioVaina;
+            foreach (var e in TimedEffect.All)
+            {
+                if (!(e is SeedPod p) || p.Finished || !p.Alive || p.Caster != self) continue;
+                if ((p.Center - Flat(me)).magnitude > 10 || !HasLineOfSight(self, me, p.Center)) continue;
+                foreach (var w in ArenaWorld.Wizards)
+                    if (w && !w.IsDead && w.Team != self.Team && (Flat(w.transform.position) - p.Center).magnitude < radius) { pod = p.Center; return true; }
+            }
+            return false;
+        }
+
+        /// <summary>Un señuelo rival cerca de su objetivo: a veces lo toma por el mago de verdad.</summary>
+        bool DecoyToShoot(Wizard self, Vector3 me, out Vector3 target)
+        {
+            target = Vector3.zero;
+            foreach (var e in TimedEffect.All)
+            {
+                if (!(e is Decoy d) || d.Finished || d.Team == self.Team) continue;
+                if ((d.Center - Flat(me)).magnitude > 11 || !HasLineOfSight(self, me, d.Center)) continue;
+                if (Random.value > .5f) return false;
+                target = d.Center;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>Hechizos de la ampliación que no son el disparo principal: cada uno con una decisión que tiene sentido para él.</summary>
+        bool UseNewUtility(ref WizardCommand command, Wizard self, DuelAITuning s, SpellId spell, int slot, Vector3 me, Vector3 seen, Vector3 toward, float distance)
+        {
+            var info = SpellBook.Get(spell);
+            float range = info.Range();
+            Vector3 side = new Vector3(-toward.z, 0, toward.x) * strafeSign;
+            bool opponentHeld = Opponent && (Opponent.IsRooted || Opponent.IsSlowed);
+            switch (spell)
+            {
+                case SpellId.EmberTrail:
+                    if (distance > 5) return false;
+                    Press(ref command, slot, me);
+                    Decide(self, "deja un rastro de ascuas con el rival cerca");
+                    return true;
+                case SpellId.FlameNova:
+                    if (distance > ElementSettings.Fire.RadioNova + .4f) return false;
+                    Press(ref command, slot, me);
+                    Decide(self, "estalla la nova ígnea con un rival encima");
+                    return true;
+                case SpellId.FrostMirror:
+                    if (distance > 9 || Random.value > .3f) return false;
+                    Press(ref command, slot, me + toward * Mathf.Clamp(distance * .4f, info.MinRange(), range));
+                    Decide(self, "levanta un espejo de escarcha hacia el rival");
+                    return true;
+                case SpellId.FrostPrison:
+                    if (distance > range || !opponentHeld && Random.value > .4f) return false;
+                    Press(ref command, slot, seen);
+                    Decide(self, "encierra a un rival en la prisión de escarcha");
+                    return true;
+                case SpellId.GuardBubble:
+                {
+                    // Para un aliado herido; si no, para sí mismo cuando el rival está cerca.
+                    foreach (var ally in ArenaWorld.Wizards)
+                        if (ally && ally != self && !ally.IsDead && ally.Team == self.Team && ally.Health < Wizard.MaxHealth * .6f && (Flat(ally.transform.position) - Flat(me)).magnitude < range)
+                        {
+                            Press(ref command, slot, ally.transform.position);
+                            Decide(self, "protege a un aliado herido con la burbuja");
+                            return true;
+                        }
+                    if (distance > 5) return false;
+                    Press(ref command, slot, me);
+                    Decide(self, "se protege con la burbuja guardiana");
+                    return true;
+                }
+                case SpellId.BreakingWave:
+                    if (distance > ElementSettings.Water.AlcanceOla - .5f || Random.value > .6f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "empuja con la ola rompiente");
+                    return true;
+                case SpellId.CrossCut:
+                case SpellId.Rockfall:
+                case SpellId.Roots:
+                case SpellId.Bramble:
+                case SpellId.DarkEcho:
+                    if (distance > range + .5f || Random.value >= s.ProbabilidadDeSello + .2f) return false;
+                    Press(ref command, slot, seen);
+                    Decide(self, (spell == SpellId.CrossCut ? "lanza el tajo cruzado" : spell == SpellId.Rockfall ? "provoca un derrumbe" : spell == SpellId.Roots ? "intenta atrapar con raíces" :
+                        spell == SpellId.Bramble ? "siembra un zarzal" : "lanza el eco oscuro") + " donde vio al rival");
+                    return true;
+                case SpellId.HurricaneEye:
+                    if (distance > ElementSettings.Wind.RadioHuracan + 1.2f) return false;
+                    Press(ref command, slot, me);
+                    Decide(self, "se envuelve en el ojo del huracán");
+                    return true;
+                case SpellId.VoltLance:
+                    if (distance > ElementSettings.Lightning.AlcanceLanza - .5f || !opponentHeld && Random.value > .5f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, opponentHeld ? "carga la lanza voltaica contra un rival frenado" : "carga la lanza voltaica");
+                    return true;
+                case SpellId.ConductorArc:
+                    if (distance > range + 1) return false;
+                    Press(ref command, slot, seen + side * .5f);
+                    Decide(self, "tiende un arco conductor hacia el rival");
+                    return true;
+                case SpellId.RockPillar:
+                    if (distance > range + .5f) return false;
+                    if (Random.value < .5f) { Press(ref command, slot, seen); Decide(self, "levanta un pilar bajo el rival"); }
+                    else { Press(ref command, slot, me + toward * Mathf.Clamp(distance * .5f, 1.4f, range)); Decide(self, "levanta un pilar como cobertura"); }
+                    return true;
+                case SpellId.SeismicFault:
+                    if (distance > ElementSettings.Earth.Tramos * ElementSettings.Earth.LargoTramo + .3f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "lanza la falla sísmica");
+                    return true;
+                case SpellId.StoneCarapace:
+                    if (distance > 4.5f && self.Health > Wizard.MaxHealth * .5f) return false;
+                    Press(ref command, slot, me);
+                    Decide(self, "se cubre con la coraza pétrea");
+                    return true;
+                case SpellId.LifeFlower:
+                {
+                    bool hurt = self.Health < Wizard.MaxHealth * .75f;
+                    foreach (var ally in ArenaWorld.Wizards)
+                        if (ally && ally != self && !ally.IsDead && ally.Team == self.Team && ally.Health < Wizard.MaxHealth * .75f && (Flat(ally.transform.position) - Flat(me)).magnitude < 4) hurt = true;
+                    if (!hurt || TimedEffect.Find<LifeFlower>(f => f.Caster == self)) return false;
+                    Press(ref command, slot, me - toward * 1.2f);
+                    Decide(self, "planta una flor vital junto a los heridos");
+                    return true;
+                }
+                case SpellId.SeedPod:
+                    if (distance > range + 1.5f) return false;
+                    Press(ref command, slot, seen - toward * .9f + side * .4f);
+                    Decide(self, "planta una vaina explosiva junto al rival");
+                    return true;
+                case SpellId.ShadowVeil:
+                    if (distance > 9 || Random.value > .4f) return false;
+                    Press(ref command, slot, me);
+                    Decide(self, "se oculta bajo el velo de sombras");
+                    return true;
+                case SpellId.Decoy:
+                    if (distance > 8 || Random.value > .35f) return false;
+                    Press(ref command, slot, me + side * 2);
+                    Decide(self, "deja un señuelo a su lado");
+                    return true;
+                case SpellId.PenumbraMark:
+                    if (distance > ElementSettings.Shadow.AlcanceMarca - .5f || Opponent && Opponent.IsMarked) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "marca al rival con la penumbra");
+                    return true;
+            }
+            return false;
+        }
+
+        static void Aim(ref WizardCommand command, Vector3 seen, int slot)
+        {
+            command.HasAim = true;
+            command.AimPoint = seen + Vector3.up * ArenaWorld.ShotHeight;
+            SetPressed(ref command, slot);
+        }
 
         static int SlotWith(SpellKit kit, SpellId id) => kit ? kit.SlotOf(id) : -1;
         static bool SlotReady(Wizard self, int slot) => self.SlotWait(slot) <= 0;
@@ -276,7 +500,9 @@ namespace MagicWars
         /// <summary>Distancia a la que el bot se atreve a usar un disparo (los de corto alcance obligan a acercarse).</summary>
         static float AttackRange(SpellId id) =>
             id == SpellId.EmberFan ? ElementSettings.Fire.AlcanceAbanico + .4f :
-            id == SpellId.ChainLightning ? ElementSettings.Lightning.AlcanceDescarga : 15;
+            id == SpellId.ChainLightning ? ElementSettings.Lightning.AlcanceDescarga :
+            id == SpellId.Pebble ? ElementSettings.Earth.AlcanceGuijarro : id == SpellId.Thorn ? ElementSettings.Nature.AlcanceEspina :
+            id == SpellId.ShadowDart ? ElementSettings.Shadow.AlcanceDardo : 15;
 
         static void SetPressed(ref WizardCommand command, int slot)
         {
@@ -362,6 +588,9 @@ namespace MagicWars
                     Press(ref command, slot, point);
                     return true;
                 }
+                case SpellId.Pebble:
+                case SpellId.Thorn:
+                case SpellId.ShadowDart:
                 case SpellId.ChainLightning:
                 case SpellId.EmberFan:
                 case SpellId.Spark:
@@ -383,8 +612,11 @@ namespace MagicWars
                     command.AimPoint = seen + Vector3.up * ArenaWorld.ShotHeight;
                     SetPressed(ref command, slot);
                     return true;
+                default:
+                    if (!NewSpells.Handles(spell)) return false;
+                    nextSealTry = now + 1.2f;
+                    return UseNewUtility(ref command, self, s, spell, slot, me, seen, toward, distance);
             }
-            return false;
         }
 
         /// <summary>¿Hay otro enemigo a menos de <paramref name="range"/> m del rival al que mira?</summary>

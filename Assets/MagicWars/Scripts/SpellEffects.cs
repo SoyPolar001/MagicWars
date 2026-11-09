@@ -18,10 +18,12 @@ namespace MagicWars
             StormBeacon.Active.Clear();
             foreach (var l in LightningBolt.Active.ToArray()) if (l) ArenaWorld.Dispose(l.gameObject);
             LightningBolt.Active.Clear();
+            // Ampliación: zonas, rastros, flores, vainas, señuelos, ecos y velos.
+            TimedEffect.ClearAll();
         }
 
         /// <summary>¿Queda algún efecto de los hechizos nuevos en la arena?</summary>
-        public static int Count => AirBlade.Active.Count + Whirlwind.Active.Count + UndertowMark.Active.Count + StormBeacon.Active.Count;
+        public static int Count => AirBlade.Active.Count + Whirlwind.Active.Count + UndertowMark.Active.Count + StormBeacon.Active.Count + TimedEffect.All.Count;
 
         public static void ResetStats()
         {
@@ -431,6 +433,7 @@ namespace MagicWars
                 {
                     if (!d.Alive) continue;
                     if (d is Wizard w && (w.Team == caster.Team || w.IsDodging)) continue;
+                    if (!(d is IceWall) && d.Team == caster.Team) continue; // flores y señuelos propios
                     first = d;
                     end = hit.point == Vector3.zero ? d.transform.position + Vector3.up * ArenaWorld.ShotHeight : hit.point;
                     break;

@@ -472,24 +472,30 @@ namespace MagicWars.Editor
             Require(JsonUtility.ToJson(ElementSettings.Fire) == JsonUtility.ToJson(new FireValues()) &&
                     JsonUtility.ToJson(ElementSettings.Ice) == JsonUtility.ToJson(new IceValues()),
                 "Fire and ice keep their current values");
-            Require(ArenaSession.Selectable.Length == 5 && ArenaSession.Selectable[2] == Element.Water && ArenaSession.Selectable[3] == Element.Wind && ArenaSession.Selectable[4] == Element.Lightning &&
+            Require(ArenaSession.Selectable.Length == 8 && ArenaSession.Selectable[2] == Element.Water && ArenaSession.Selectable[3] == Element.Wind && ArenaSession.Selectable[4] == Element.Lightning &&
+                    ArenaSession.Selectable[5] == Element.Earth && ArenaSession.Selectable[6] == Element.Nature && ArenaSession.Selectable[7] == Element.Shadow &&
                     ArenaSession.Step(Element.Fire, 1) == Element.Ice && ArenaSession.Step(Element.Ice, 1) == Element.Water && ArenaSession.Step(Element.Water, 1) == Element.Wind &&
-                    ArenaSession.Step(Element.Lightning, 1) == Element.Lightning,
-                "Five selectable classes (right arrow: fire → ice → water → wind → lightning)");
-            // Etapa 8: quince hechizos, tres por clase, con nombre y descripción; parejas predeterminadas; los seis de siempre sin cambios.
+                    ArenaSession.Step(Element.Lightning, 1) == Element.Earth && ArenaSession.Step(Element.Shadow, 1) == Element.Shadow,
+                "Eight selectable classes (fire, ice, water, wind, lightning, earth, nature, shadow)");
+            // Ampliación: cuarenta hechizos, cinco por clase, distintos, con nombre, descripción, recarga e icono.
             int spells = 0;
+            var all = new System.Collections.Generic.HashSet<SpellId>();
             foreach (var element in ArenaSession.Selectable)
             {
-                var three = SpellBook.ForElement(element);
-                Require(three.Length == 3 && three[0] != three[1] && three[1] != three[2] && three[0] != three[2], ElementSettings.Name(element) + " has three distinct spells");
-                foreach (var id in three)
+                var five = SpellBook.ForElement(element);
+                var distinct = new System.Collections.Generic.HashSet<SpellId>(five);
+                Require(five.Length == 5 && distinct.Count == 5, ElementSettings.Name(element) + " has five distinct spells");
+                foreach (var id in five)
                 {
                     var info = SpellBook.Get(id);
-                    Require(info.Element == element && !string.IsNullOrEmpty(info.Name) && !string.IsNullOrEmpty(info.Info()) && info.Cooldown() > 0, info.Name + " has a name, a description and a cooldown");
+                    Require(info.Id == id && info.Element == element && !string.IsNullOrEmpty(info.Name) && !string.IsNullOrEmpty(info.Short) && !string.IsNullOrEmpty(info.Info()) && info.Cooldown() > 0 && !string.IsNullOrEmpty(info.Glyph),
+                        info.Name + " has a name, a short name, a description, a cooldown and an icon");
+                    Require(info.Aim != SpellAim.Ground || info.Range() > 0, info.Name + " (ground) has a range");
+                    all.Add(id);
                     spells++;
                 }
             }
-            Require(spells == 15, "Fifteen spells in total");
+            Require(spells == 40 && all.Count == 40 && System.Enum.GetValues(typeof(SpellId)).Length == 40, "Forty different spells in total (8 classes × 5)");
             Require(SpellBook.SlotSpell(Element.Fire, null, 0) == SpellId.Fireball && SpellBook.SlotSpell(Element.Fire, null, 1) == SpellId.EmberSeal &&
                     SpellBook.SlotSpell(Element.Ice, null, 0) == SpellId.IceShard && SpellBook.SlotSpell(Element.Ice, null, 1) == SpellId.IceWall &&
                     SpellBook.SlotSpell(Element.Water, null, 0) == SpellId.WaterPulse && SpellBook.SlotSpell(Element.Water, null, 1) == SpellId.Puddle &&

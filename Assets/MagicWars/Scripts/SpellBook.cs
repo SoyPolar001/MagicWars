@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MagicWars
 {
-    /// <summary>Los quince hechizos: tres por clase.</summary>
+    /// <summary>Los cuarenta hechizos: cinco por clase (los quince anteriores conservan su número).</summary>
     public enum SpellId
     {
         Fireball, EmberSeal, EmberFan,
@@ -11,6 +11,14 @@ namespace MagicWars
         WaterPulse, Puddle, Undertow,
         AirBlade, GaleStep, Whirlwind,
         Spark, ChainLightning, StormBeacon,
+        EmberTrail, FlameNova,
+        FrostMirror, FrostPrison,
+        GuardBubble, BreakingWave,
+        CrossCut, HurricaneEye,
+        VoltLance, ConductorArc,
+        Pebble, RockPillar, SeismicFault, StoneCarapace, Rockfall,
+        Thorn, Roots, LifeFlower, SeedPod, Bramble,
+        ShadowDart, Decoy, PenumbraMark, DarkEcho, ShadowVeil,
     }
 
     /// <summary>Cómo se apunta un hechizo: en una dirección, a un punto del suelo o sobre uno mismo.</summary>
@@ -29,6 +37,10 @@ namespace MagicWars
         public string Glyph = "●";
         public int Shape;
         public SpellInfo With(string glyph, int shape) { Glyph = glyph; Shape = shape; return this; }
+        /// <summary>Guía genérica en el suelo para quien juega: radio del área (al suelo) o largo de la línea (en línea). 0 = sin guía genérica.</summary>
+        public Func<float> Area = () => 0;
+        public Func<float> Line = () => 0;
+        public SpellInfo Guide(Func<float> area, Func<float> line = null) { Area = area ?? (() => 0); Line = line ?? (() => 0); return this; }
         public string AimLabel => Aim == SpellAim.Ground ? "al suelo" : Aim == SpellAim.Self ? "sobre ti" : "en línea";
     }
 
@@ -47,18 +59,22 @@ namespace MagicWars
 
         static readonly SpellId[][] byElement =
         {
-            new[] { SpellId.Fireball, SpellId.EmberSeal, SpellId.EmberFan },
-            new[] { SpellId.IceShard, SpellId.IceWall, SpellId.FrostArmor },
-            new[] { SpellId.Fireball, SpellId.EmberSeal, SpellId.EmberFan }, // Neutro (no se usa)
-            new[] { SpellId.WaterPulse, SpellId.Puddle, SpellId.Undertow },
-            new[] { SpellId.AirBlade, SpellId.GaleStep, SpellId.Whirlwind },
-            new[] { SpellId.Spark, SpellId.ChainLightning, SpellId.StormBeacon },
+            new[] { SpellId.Fireball, SpellId.EmberSeal, SpellId.EmberFan, SpellId.EmberTrail, SpellId.FlameNova },
+            new[] { SpellId.IceShard, SpellId.IceWall, SpellId.FrostArmor, SpellId.FrostMirror, SpellId.FrostPrison },
+            new[] { SpellId.Fireball, SpellId.EmberSeal, SpellId.EmberFan, SpellId.EmberTrail, SpellId.FlameNova }, // Neutro (no se usa)
+            new[] { SpellId.WaterPulse, SpellId.Puddle, SpellId.Undertow, SpellId.GuardBubble, SpellId.BreakingWave },
+            new[] { SpellId.AirBlade, SpellId.GaleStep, SpellId.Whirlwind, SpellId.CrossCut, SpellId.HurricaneEye },
+            new[] { SpellId.Spark, SpellId.ChainLightning, SpellId.StormBeacon, SpellId.VoltLance, SpellId.ConductorArc },
+            new[] { SpellId.Pebble, SpellId.RockPillar, SpellId.SeismicFault, SpellId.StoneCarapace, SpellId.Rockfall },
+            new[] { SpellId.Thorn, SpellId.Roots, SpellId.LifeFlower, SpellId.SeedPod, SpellId.Bramble },
+            new[] { SpellId.ShadowDart, SpellId.Decoy, SpellId.PenumbraMark, SpellId.DarkEcho, SpellId.ShadowVeil },
         };
 
         /// <summary>Trío recomendado de cada clase (índices en el orden de los botones).</summary>
         static readonly int[][] recommended =
         {
             new[] { 0, 1, 2 }, new[] { 0, 1, 2 }, new[] { 0, 1, 2 }, new[] { 0, 1, 2 }, new[] { 0, 2, 1 }, new[] { 0, 1, 2 },
+            new[] { 0, 2, 1 }, new[] { 0, 1, 2 }, new[] { 0, 3, 1 },
         };
 
         public static SpellId[] ForElement(Element element) => byElement[Mathf.Clamp((int)element, 0, byElement.Length - 1)];
@@ -141,6 +157,9 @@ namespace MagicWars
             WaterValues A() => ElementSettings.Water;
             WindValues V() => ElementSettings.Wind;
             LightningValues R() => ElementSettings.Lightning;
+            EarthValues T() => ElementSettings.Earth;
+            NatureValues N() => ElementSettings.Nature;
+            ShadowValues O() => ElementSettings.Shadow;
             var list = new[]
             {
                 S(SpellId.Fireball, Element.Fire, "Bola de fuego", "Bola", SpellAim.Direction, () => $"{F().DanoBola} de daño · recarga {F().RecargaBola:0.00} s · derrite el muro de hielo", () => F().RecargaBola).With("●", 0),
@@ -158,6 +177,39 @@ namespace MagicWars
                 S(SpellId.Spark, Element.Lightning, "Chispa", "Chispa", SpellAim.Direction, () => $"Disparo muy rápido ({V2(R().VelocidadChispa)} m/s) y preciso · {R().DanoChispa} de daño", () => R().RecargaChispa).With("•", 2),
                 S(SpellId.ChainLightning, Element.Lightning, "Descarga en cadena", "Descarga", SpellAim.Direction, () => $"Rayo instantáneo de {R().AlcanceDescarga:0} m · {R().DanoDescarga} de daño y salta a otro rival a {R().DistanciaSalto:0.0} m ({R().DanoSalto}) si lo ve", () => R().RecargaDescarga).With("ϟ", 1),
                 S(SpellId.StormBeacon, Element.Lightning, "Baliza de tormenta", "Baliza", SpellAim.Ground, () => $"Marca el suelo (radio {R().RadioBaliza:0.0} m) y descarga tras {R().AvisoBaliza:0.0} s de aviso · {R().DanoBaliza} de daño", () => R().RecargaBaliza, () => R().AlcanceBaliza).With("▲", 3),
+                // Fuego
+                S(SpellId.EmberTrail, Element.Fire, "Rastro de ascuas", "Rastro", SpellAim.Self, () => $"Durante {F().DuracionRastro:0} s dejas ascuas al caminar · {F().DanoAscua} de daño a quien las pisa", () => F().RecargaRastro).With("∴", 1),
+                S(SpellId.FlameNova, Element.Fire, "Nova ígnea", "Nova", SpellAim.Self, () => $"Tras {F().AvisoNova:0.00} s de aviso estalla a tu alrededor ({F().RadioNova:0.0} m): {F().DanoNova} de daño y empuja", () => F().RecargaNova).With("✺", 3).Guide(() => F().RadioNova),
+                // Hielo
+                S(SpellId.FrostMirror, Element.Ice, "Espejo de escarcha", "Espejo", SpellAim.Ground, () => $"Lámina de hielo ({I().DuracionEspejo:0.0} s) que devuelve los proyectiles rivales; el fuego la derrite", () => I().RecargaEspejo, () => I().AlcanceEspejo, () => I().DistanciaMinimaEspejo).With("◧", 1).Guide(() => .9f),
+                S(SpellId.FrostPrison, Element.Ice, "Prisión de escarcha", "Prisión", SpellAim.Ground, () => $"Tras {I().AvisoPrision:0.0} s, un anillo de bloques ({I().DuracionPrision:0} s) con una salida hacia ti", () => I().RecargaPrision, () => I().AlcancePrision).With("◌", 3).Guide(() => I().RadioPrision),
+                // Agua
+                S(SpellId.GuardBubble, Element.Water, "Burbuja guardiana", "Burbuja", SpellAim.Ground, () => $"Al aliado junto al punto (o a ti): bloquea el siguiente golpe y estalla empujando · {A().DuracionBurbuja:0} s", () => A().RecargaBurbuja, () => A().AlcanceBurbuja).With("◍", 0).Guide(() => 1.2f),
+                S(SpellId.BreakingWave, Element.Water, "Ola rompiente", "Ola", SpellAim.Direction, () => $"Frente de {A().AnchoOla:0} m que avanza {A().AlcanceOla:0} m: {A().DanoOla} de daño y empuja {A().EmpujeOla:0.0} m a cada rival", () => A().RecargaOla).With("≋", 2).Guide(null, () => A().AlcanceOla),
+                // Viento
+                S(SpellId.CrossCut, Element.Wind, "Tajo cruzado", "Tajo", SpellAim.Ground, () => $"Dos ráfagas salen de los lados del punto y se cruzan en él · {V().DanoTajo} de daño cada una", () => V().RecargaTajo, () => V().AlcanceTajo).With("╳", 2).Guide(() => V().DistanciaTajo),
+                S(SpellId.HurricaneEye, Element.Wind, "Ojo del huracán", "Huracán", SpellAim.Self, () => $"Anillo de viento que te sigue {V().DuracionHuracan:0} s: el borde daña y empuja; dentro se está a salvo", () => V().RecargaHuracan).With("⊙", 3).Guide(() => V().RadioHuracan),
+                // Rayo
+                S(SpellId.VoltLance, Element.Lightning, "Lanza voltaica", "Lanza", SpellAim.Direction, () => $"Carga visible de {R().CargaLanza:0.00} s y rayo de {R().AlcanceLanza:0} m que atraviesa magos · {R().DanoLanza} de daño", () => R().RecargaLanza).With("↟", 1).Guide(null, () => R().AlcanceLanza),
+                S(SpellId.ConductorArc, Element.Lightning, "Arco conductor", "Arco", SpellAim.Ground, () => $"Línea eléctrica entre tu posición y el punto ({R().DuracionArco:0} s) · {R().DanoArco} de daño a quien la cruce", () => R().RecargaArco, () => R().AlcanceArco).With("↔", 3).Guide(() => .5f),
+                // Tierra
+                S(SpellId.Pebble, Element.Earth, "Guijarro", "Guijarro", SpellAim.Direction, () => $"Piedra que rebota una vez en una cobertura · {T().DanoGuijarro} de daño", () => T().RecargaGuijarro).With("◘", 0),
+                S(SpellId.RockPillar, Element.Earth, "Pilar de roca", "Pilar", SpellAim.Ground, () => $"Tras {T().AvisoPilar:0.0} s sale un pilar ({T().DuracionPilar:0} s) que aparta a quien esté encima y sirve de cobertura", () => T().RecargaPilar, () => T().AlcancePilar).With("▮", 1).Guide(() => T().LadoPilar * .7f),
+                S(SpellId.SeismicFault, Element.Earth, "Falla sísmica", "Falla", SpellAim.Direction, () => $"Grieta de {T().Tramos} tramos que avanza desde ti · {T().DanoFalla} de daño y ralentiza; la cobertura la detiene", () => T().RecargaFalla).With("⚋", 2).Guide(null, () => T().Tramos * T().LargoTramo + .5f),
+                S(SpellId.StoneCarapace, Element.Earth, "Coraza pétrea", "Coraza", SpellAim.Self, () => $"{T().DuracionCoraza:0} s: recibes el {(1 - T().ReduccionCoraza) * 100:0} % del daño pero vas más lento; esquivar la rompe", () => T().RecargaCoraza).With("■", 3),
+                S(SpellId.Rockfall, Element.Earth, "Derrumbe", "Derrumbe", SpellAim.Ground, () => $"Rejilla de 3 × 3: tras {T().AvisoDerrumbe:0.0} s caen rocas ({T().DanoDerrumbe}) salvo en tres huecos seguros marcados", () => T().RecargaDerrumbe, () => T().AlcanceDerrumbe).With("▦", 1).Guide(() => T().LadoDerrumbe * 1.5f),
+                // Naturaleza
+                S(SpellId.Thorn, Element.Nature, "Espina", "Espina", SpellAim.Direction, () => $"{N().DanoEspina} de daño y la espina hace {N().DanoEspinaRetardada} más a los {N().RetardoEspina:0.0} s (esquivar la arranca)", () => N().RecargaEspina).With("†", 2),
+                S(SpellId.Roots, Element.Nature, "Raíces", "Raíces", SpellAim.Ground, () => $"Aviso de {N().AvisoRaices:0.00} s y sujetan {N().DuracionRaices:0.0} s a los rivales que sigan dentro", () => N().RecargaRaices, () => N().AlcanceRaices).With("ψ", 3).Guide(() => N().RadioRaices),
+                S(SpellId.LifeFlower, Element.Nature, "Flor vital", "Flor", SpellAim.Ground, () => $"Flor de {N().VidaFlor} de vida que cura {N().CuraFlor} cada {N().IntervaloFlor:0} s a los aliados cercanos ({N().PulsosFlor} pulsos)", () => N().RecargaFlor, () => N().AlcanceFlor).With("✿", 0).Guide(() => N().RadioFlor),
+                S(SpellId.SeedPod, Element.Nature, "Vaina explosiva", "Vaina", SpellAim.Ground, () => $"Estalla al recibir un golpe de cualquiera · {N().DanoVaina} de daño a tus rivales a {N().RadioVaina:0.0} m", () => N().RecargaVaina, () => N().AlcanceVaina).With("❦", 0).Guide(() => N().RadioVaina),
+                S(SpellId.Bramble, Element.Nature, "Zarzal", "Zarzal", SpellAim.Ground, () => $"Zona de espinos ({N().DuracionZarzal:0} s) que ralentiza y daña {N().DanoZarzal} cada 0,6 s a quien la cruce", () => N().RecargaZarzal, () => N().AlcanceZarzal).With("♣", 3).Guide(() => N().RadioZarzal),
+                // Sombra
+                S(SpellId.ShadowDart, Element.Shadow, "Dardo umbrío", "Dardo", SpellAim.Direction, () => $"Gana fuerza con la distancia: de {O().DanoDardoBase} a quemarropa hasta {O().DanoDardoMax} de lejos", () => O().RecargaDardo).With("➶", 2),
+                S(SpellId.Decoy, Element.Shadow, "Señuelo", "Señuelo", SpellAim.Ground, () => $"Copia quieta ({O().DuracionSenuelo:0} s) que imita tu gesto al lanzar; un golpe la deshace", () => O().RecargaSenuelo, () => O().AlcanceSenuelo).With("☻", 3).Guide(() => .6f),
+                S(SpellId.PenumbraMark, Element.Shadow, "Marca de penumbra", "Marca", SpellAim.Direction, () => $"{O().DanoMarca} de daño y marca {O().DuracionMarca:0} s: el siguiente acierto de tu bando hace {O().BonusMarca} más", () => O().RecargaMarca).With("◈", 2),
+                S(SpellId.DarkEcho, Element.Shadow, "Eco oscuro", "Eco", SpellAim.Ground, () => $"Golpe de {O().DanoEco} en el punto que se repite a los {O().RetardoEco:0.0} s (el anillo avisa)", () => O().RecargaEco, () => O().AlcanceEco).With("◉", 0).Guide(() => O().RadioEco),
+                S(SpellId.ShadowVeil, Element.Shadow, "Velo de sombras", "Velo", SpellAim.Ground, () => $"Cúpula fija ({O().DuracionVelo:0} s): los tuyos dentro no muestran su preparación; los proyectiles sí se ven", () => O().RecargaVelo, () => O().AlcanceVelo).With("◐", 3).Guide(() => O().RadioVelo),
             };
             return list;
         }
