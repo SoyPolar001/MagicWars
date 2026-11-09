@@ -480,6 +480,92 @@ namespace MagicWars
                     p.Draw(Seg(.06f, .82f, .94f, .82f, .05f));
                     p.Draw(Circle(.5f, .66f, .07f));
                     break;
+                // Ataques de la etapa «40 hechizos de ataque»
+                case SpellId.GlacialRidge:
+                    p.Draw(Poly(.1f, .84f, .22f, .58f, .34f, .84f));
+                    p.Draw(Poly(.34f, .84f, .48f, .4f, .62f, .84f));
+                    p.Draw(Poly(.62f, .84f, .77f, .16f, .92f, .84f));
+                    p.Draw(Seg(.06f, .88f, .94f, .88f, .05f));
+                    break;
+                case SpellId.Fragmentation:
+                    p.Draw(Poly(.12f, .5f, .32f, .34f, .52f, .5f, .32f, .66f));
+                    p.Draw(Seg(.58f, .44f, .82f, .2f, .08f));
+                    p.Draw(Seg(.58f, .56f, .82f, .8f, .08f));
+                    p.Draw(Poly(.92f, .1f, .74f, .18f, .84f, .28f));
+                    p.Draw(Poly(.92f, .9f, .74f, .82f, .84f, .72f));
+                    break;
+                case SpellId.IceDisc:
+                    p.Draw(Ellipse(.26f, .74f, .18f, .09f));
+                    p.Draw(Path(.06f, .38f, .66f, .62f, .16f, .9f, .56f));
+                    p.Draw(Seg(.4f, .08f, .94f, .08f, .05f));
+                    break;
+                case SpellId.IceFangs:
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float x = .22f + i * .28f;
+                        p.Draw(Poly(x - .11f, .14f, x + .11f, .14f, x, .44f));
+                        p.Draw(Poly(x - .11f, .86f, x + .11f, .86f, x, .56f));
+                    }
+                    break;
+                case SpellId.Geyser:
+                    p.Draw(Box(.5f, .55f, .11f, .3f));
+                    p.Draw(Circle(.36f, .2f, .08f));
+                    p.Draw(Circle(.5f, .14f, .09f));
+                    p.Draw(Circle(.64f, .2f, .08f));
+                    p.Draw(Ellipse(.5f, .88f, .38f, .07f));
+                    break;
+                case SpellId.PressureBubble:
+                    p.Draw(Ring(.42f, .56f, .27f, .07f));
+                    p.Draw(Circle(.34f, .48f, .06f));
+                    p.Draw(Seg(.74f, .26f, .88f, .12f, .06f));
+                    p.Draw(Seg(.8f, .44f, .95f, .42f, .06f));
+                    p.Draw(Seg(.58f, .18f, .62f, .04f, .06f));
+                    break;
+                case SpellId.GaleSlash:
+                    p.Draw(Arc(.5f, .66f, .36f, 200, 340, .13f));
+                    p.Draw(Circle(.5f, .8f, .08f));
+                    break;
+                case SpellId.WanderingTornado:
+                    p.Draw(Seg(.16f, .18f, .84f, .18f, .09f));
+                    p.Draw(Seg(.26f, .37f, .74f, .37f, .09f));
+                    p.Draw(Seg(.36f, .56f, .64f, .56f, .09f));
+                    p.Draw(Seg(.44f, .74f, .56f, .74f, .09f));
+                    p.Draw(Circle(.52f, .88f, .05f));
+                    break;
+                case SpellId.BasaltStake:
+                    p.Draw(Poly(.38f, .84f, .5f, .16f, .62f, .84f));
+                    p.Draw(Seg(.08f, .88f, .92f, .88f, .05f));
+                    p.Draw(Ring(.5f, .88f, .3f, .04f));
+                    p.Erase(Box(.5f, 1.05f, .5f, .16f));
+                    break;
+                case SpellId.QuarryHammer:
+                    p.Draw(Box(.62f, .28f, .26f, .14f));
+                    p.Draw(Seg(.56f, .38f, .18f, .86f, .09f));
+                    p.Erase(Seg(.46f, .28f, .78f, .28f, .03f));
+                    break;
+                case SpellId.BriarLash:
+                    p.Draw(Path(.07f, .1f, .82f, .3f, .6f, .46f, .7f, .62f, .44f, .88f, .2f));
+                    p.Draw(Poly(.3f, .6f, .22f, .5f, .36f, .52f));
+                    p.Draw(Poly(.62f, .44f, .54f, .34f, .68f, .36f));
+                    p.Draw(Circle(.88f, .2f, .07f));
+                    break;
+                case SpellId.CarnivorousFlower:
+                    p.Draw(Circle(.5f, .42f, .3f));
+                    p.Erase(Poly(.5f, .42f, .96f, .2f, .96f, .64f));
+                    p.Draw(Poly(.64f, .3f, .7f, .4f, .76f, .26f));
+                    p.Draw(Poly(.64f, .54f, .7f, .44f, .76f, .58f));
+                    p.Draw(Seg(.5f, .7f, .5f, .92f, .07f));
+                    break;
+                case SpellId.SpectralExecutioner:
+                    p.Draw(Seg(.28f, .92f, .6f, .14f, .07f));
+                    p.Draw(Arc(.36f, .3f, .3f, 200, 330, .1f));
+                    p.Draw(Circle(.74f, .74f, .08f));
+                    break;
+                case SpellId.UmbralFissure:
+                    p.Draw(Seg(.5f, .86f, .16f, .12f, .1f));
+                    p.Draw(Seg(.5f, .86f, .84f, .12f, .1f));
+                    p.Draw(Circle(.5f, .88f, .07f));
+                    break;
                 default:
                     p.Draw(Circle(.5f, .5f, .3f));
                     break;

@@ -81,6 +81,9 @@ namespace MagicWars
             // Con el abanico de brasas como disparo, se acerca más (es de corto alcance).
             if (self.Kit && ShortRangeOnly(self.Kit))
                 s.DistanciaPreferida = Mathf.Min(s.DistanciaPreferida, 3.2f);
+            // Golpes cercanos listos (tajo de vendaval, martillo, latigazo): se acerca a su distancia buena.
+            float reach = self.Kit ? PreferredReach(self) : 0;
+            if (reach > 0) s.DistanciaPreferida = Mathf.Min(s.DistanciaPreferida, reach);
             Tuning = s;
             var command = new WizardCommand();
             float now = Time.time;
@@ -253,6 +256,11 @@ namespace MagicWars
                     nextAttack = now + s.IntervaloDeAtaque * Random.Range(.75f, 1.25f);
                 }
             }
+            else if (!acted && !sight && now >= nextSealTry && TryBankShot(ref command, self, kit, me, seen))
+            {
+                // 4 bis) Sin línea directa: tiro de esquina con el disco de hielo (rebota en una pared de la arena).
+                nextSealTry = now + 1.2f;
+            }
             else if (!acted)
             {
                 // 5) Los demás hechizos equipados, cada uno con su decisión.
@@ -290,6 +298,65 @@ namespace MagicWars
             id == SpellId.Pebble || id == SpellId.Thorn || id == SpellId.ShadowDart;
 
         int utilityStart;
+
+        /// <summary>Distancia a la que conviene estar para el golpe cercano que esté listo (0 si no hay ninguno).</summary>
+        static float PreferredReach(Wizard self)
+        {
+            float best = 0;
+            for (int i = 0; i < SpellBook.Slots; i++)
+            {
+                if (self.SlotWait(i) > 0) continue;
+                var id = self.Kit.SlotSpell(i);
+                float r = id == SpellId.GaleSlash ? ElementSettings.Wind.RadioVendaval * .75f
+                    : id == SpellId.QuarryHammer ? (ElementSettings.Earth.InicioPunta + ElementSettings.Earth.AlcanceMartillo) * .5f
+                    : id == SpellId.BriarLash ? ElementSettings.Nature.LargoLatigo - .6f : 0;
+                if (r > 0 && (best == 0 || r < best)) best = r;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Tiro de esquina: refleja la posición del rival en cada pared de la arena y comprueba que el camino de ida (hasta la pared) y
+        /// el de vuelta (hasta el rival) están libres y caben en el recorrido del disco. Apunta a la pared y lanza.
+        /// </summary>
+        bool TryBankShot(ref WizardCommand command, Wizard self, SpellKit kit, Vector3 me, Vector3 seen)
+        {
+            int slot = SlotWith(kit, SpellId.IceDisc);
+            if (slot < 0 || !SlotReady(self, slot)) return false;
+            float hx = IceWall.ArenaHalfX - .3f, hz = IceWall.ArenaHalfZ - .3f, range = ElementSettings.Ice.AlcanceDisco;
+            Vector3 a = Flat(me), b = Flat(seen);
+            var mirrors = new[] { new Vector3(2 * hx - b.x, 0, b.z), new Vector3(-2 * hx - b.x, 0, b.z), new Vector3(b.x, 0, 2 * hz - b.z), new Vector3(b.x, 0, -2 * hz - b.z) };
+            for (int k = 0; k < mirrors.Length; k++)
+            {
+                Vector3 m = mirrors[k], d = m - a;
+                if (d.magnitude > range || d.sqrMagnitude < .01f) continue;
+                float t = k < 2 ? ((k == 0 ? hx : -hx) - a.x) / d.x : ((k == 2 ? hz : -hz) - a.z) / d.z;
+                if (t <= 0 || t >= 1 || float.IsNaN(t)) continue;
+                Vector3 wall = a + d * t;
+                if (!HasLineOfSight(self, a, wall) || !HasLineOfSight(self, wall, b)) continue;
+                command.HasAim = true;
+                command.AimPoint = a + d.normalized * 6 + Vector3.up * ArenaWorld.ShotHeight;
+                SetPressed(ref command, slot);
+                Decide(self, "busca un tiro de esquina con el disco de hielo");
+                return true;
+            }
+            return false;
+        }
+
+        static void AimAlong(ref WizardCommand command, Vector3 me, Vector3 direction, int slot)
+        {
+            command.HasAim = true;
+            command.AimPoint = Flat(me) + direction.normalized * 6 + Vector3.up * ArenaWorld.ShotHeight;
+            SetPressed(ref command, slot);
+        }
+
+        /// <summary>Otro rival vivo cerca del objetivo (para los ataques que alcanzan a varios).</summary>
+        Wizard SecondNear(Wizard self, Vector3 around, float range)
+        {
+            foreach (var w in ArenaWorld.Wizards)
+                if (w && w != Opponent && !w.IsDead && w.Team != self.Team && (Flat(w.transform.position) - Flat(around)).magnitude <= range) return w;
+            return null;
+        }
 
         static string Lower(string s) => s.ToLowerInvariant();
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0, v.z);
@@ -483,6 +550,102 @@ namespace MagicWars
                     Aim(ref command, seen, slot);
                     Decide(self, "marca al rival con la penumbra");
                     return true;
+                // ---------- Ataques de la etapa «40 hechizos de ataque» ----------
+                case SpellId.GlacialRidge:
+                    if (distance > ElementSettings.Ice.PicosCresta * ElementSettings.Ice.LargoPico + .2f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "lanza la cresta glacial en línea");
+                    return true;
+                case SpellId.Fragmentation:
+                {
+                    var v = ElementSettings.Ice;
+                    if (distance > v.AlcanceFragmentacion + 1 || distance < v.MinimoFragmentacion) return false;
+                    var other = SecondNear(self, seen, 5);
+                    if (other)
+                    {
+                        // Se abre antes de los dos: cada fragmento busca a uno.
+                        Vector3 mid = (Flat(seen) + Flat(other.transform.position)) * .5f;
+                        Press(ref command, slot, mid - (mid - Flat(me)).normalized * 2.2f);
+                        Decide(self, "abre la fragmentación delante de dos rivales");
+                    }
+                    else { Press(ref command, slot, seen + toward * .6f); Decide(self, "lanza el cristal de fragmentación"); }
+                    return true;
+                }
+                case SpellId.IceDisc:
+                    if (distance > 12 || Random.value > .5f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "lanza el disco de hielo en línea");
+                    return true;
+                case SpellId.IceFangs:
+                case SpellId.Geyser:
+                case SpellId.SpectralExecutioner:
+                    if (distance > range + .3f || Random.value >= s.ProbabilidadDeSello + .25f) return false;
+                    Press(ref command, slot, seen);
+                    Decide(self, spell == SpellId.IceFangs ? "cierra los colmillos de hielo sobre el rival" : spell == SpellId.Geyser ? "levanta un géiser bajo el rival" : "invoca al verdugo junto al rival");
+                    return true;
+                case SpellId.PressureBubble:
+                    if (distance > range + .5f) return false;
+                    Press(ref command, slot, seen);
+                    Decide(self, "lanza la burbuja de presión");
+                    return true;
+                case SpellId.GaleSlash:
+                    if (distance > ElementSettings.Wind.RadioVendaval + .2f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "barre con el tajo de vendaval de cerca");
+                    return true;
+                case SpellId.WanderingTornado:
+                    if (distance > 9 || Random.value > .6f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "suelta un tornado errante hacia el rival");
+                    return true;
+                case SpellId.BasaltStake:
+                    if (distance > range + .2f || !opponentHeld && Random.value > .45f) return false;
+                    Press(ref command, slot, seen);
+                    Decide(self, opponentHeld ? "clava la estaca a un rival frenado" : "clava una estaca de basalto");
+                    return true;
+                case SpellId.QuarryHammer:
+                {
+                    var v = ElementSettings.Earth;
+                    if (distance < v.InicioPunta - .35f || distance > v.AlcanceMartillo + .15f) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, "golpea con el extremo del martillo");
+                    return true;
+                }
+                case SpellId.BriarLash:
+                    if (distance > ElementSettings.Nature.LargoLatigo) return false;
+                    Aim(ref command, seen, slot);
+                    Decide(self, distance > ElementSettings.Nature.LargoLatigo - 1.2f ? "busca sujetar con la punta del latigazo" : "lanza el latigazo de zarza");
+                    return true;
+                case SpellId.CarnivorousFlower:
+                {
+                    var v = ElementSettings.Nature;
+                    if (distance > v.AlcanceCarnivora + v.AlcanceMordisco * .6f || TimedEffect.Find<CarnivorousFlower>(f => f.Caster == self)) return false;
+                    Press(ref command, slot, seen - toward * Mathf.Min(1.2f, distance * .5f));
+                    Decide(self, "planta una flor carnívora junto al rival");
+                    return true;
+                }
+                case SpellId.UmbralFissure:
+                {
+                    var v = ElementSettings.Shadow;
+                    if (distance > v.LargoFisura) return false;
+                    var other = SecondNear(self, seen, 5);
+                    Vector3 dir;
+                    if (other)
+                    {
+                        // Entre los dos: cada rama busca a uno.
+                        Vector3 toOther = Flat(other.transform.position) - Flat(me);
+                        dir = (toward + toOther.normalized).normalized;
+                        Decide(self, "abre la fisura umbría entre dos rivales");
+                    }
+                    else
+                    {
+                        // Uno solo: gira la V para que una rama pase por encima.
+                        dir = Quaternion.Euler(0, -v.AnguloFisura * strafeSign, 0) * toward;
+                        Decide(self, "abre la fisura umbría con una rama sobre el rival");
+                    }
+                    AimAlong(ref command, me, dir, slot);
+                    return true;
+                }
             }
             return false;
         }

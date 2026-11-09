@@ -454,6 +454,8 @@ namespace MagicWars
     {
         public static int Casts, Hits;
         Vector3 a, b, point;
+        /// <summary>Retraso de la segunda ráfaga: más que la protección tras un golpe (0,5 s), para que las dos cuenten.</summary>
+        public const float SecondDelay = .6f;
         readonly HashSet<Wizard> hitA = new HashSet<Wizard>(), hitB = new HashSet<Wizard>();
         Transform bladeA, bladeB;
         LineRenderer lineA, lineB;
@@ -465,7 +467,7 @@ namespace MagicWars
             point = WaterPuddle.ClampToArena(point);
             var c = new GameObject("Tajo cruzado").AddComponent<CrossCut>();
             c.warning = v.AvisoTajo;
-            c.Setup(caster, SpellId.CrossCut, point, v.AvisoTajo + .45f);
+            c.Setup(caster, SpellId.CrossCut, point, v.AvisoTajo + .45f + SecondDelay);
             Vector3 toward = Flat(point) - Flat(caster.transform.position);
             if (toward.sqrMagnitude < .01f) toward = caster.AimDirection;
             Vector3 side = new Vector3(toward.normalized.z, 0, -toward.normalized.x);
@@ -508,7 +510,7 @@ namespace MagicWars
             if (Life < warning) return;
             float t = Mathf.Clamp01((Life - warning) / .45f);
             Move(bladeA, a, t, hitA);
-            Move(bladeB, b, t, hitB);
+            if (Life >= warning + SecondDelay) Move(bladeB, b, Mathf.Clamp01((Life - warning - SecondDelay) / .45f), hitB);
         }
 
         void Move(Transform blade, Vector3 from, float t, HashSet<Wizard> hit)
@@ -588,7 +590,7 @@ namespace MagicWars
                 float dist = d.magnitude;
                 if (dist < v.RadioOjo || dist > v.RadioHuracan + Wizard.BodyRadius) continue;
                 if (next.TryGetValue(w, out float t) && Time.time < t) continue;
-                next[w] = Time.time + .5f;
+                next[w] = Time.time + .6f;
                 if (CombatRules.Hit(w, v.DanoHuracan, d.normalized, Team, Element.Wind)) Hits++;
                 w.Push(dist > .01f ? d / dist : Vector3.forward, v.EmpujeHuracan);
             }
@@ -1123,37 +1125,57 @@ namespace MagicWars
                 if (e is SeedPod p && !p.Finished && p.Caster == caster) { mine++; if (!oldest || p.Life > oldest.Life) oldest = p; }
             if (mine >= v.MaxVainas && oldest) oldest.End();
             var s = new GameObject("Vaina explosiva").AddComponent<SeedPod>();
-            s.Setup(caster, SpellId.SeedPod, point, v.VidaVaina);
+            s.Setup(caster, SpellId.SeedPod, point, v.MechaVaina + 1);
             s.MaxHealth = s.Health = 1;
             s.Body(.3f, 1.05f);
             s.pod = SpellEffects.Part("Vaina", PrimitiveType.Sphere, new Vector3(0, .45f, 0), new Vector3(.5f, .7f, .5f), SpellMats.Vine, s.transform).transform;
             SpellEffects.Part("Punta", PrimitiveType.Sphere, new Vector3(0, .85f, 0), Vector3.one * .18f, caster.Look.FlameMaterial ? caster.Look.FlameMaterial : SpellMats.Flower, s.transform);
             Fx.Flat("Alcance de la vaina", Fx.DashedRing, s.Center + Vector3.up * .04f, v.RadioVaina, A(caster.Look.Light, .45f), s.transform);
+            // Mecha: un anillo que se cierra y una chispa que baja por el tallo hasta la vaina.
+            s.fuseRing = Fx.Flat("Mecha de la vaina", Fx.Ring, s.Center + Vector3.up * .05f, .55f, new Color(1, .75f, .3f, .9f), s.transform);
+            s.spark = SpellEffects.Part("Chispa de la mecha", PrimitiveType.Sphere, new Vector3(0, 1.25f, 0), Vector3.one * .14f, SpellMats.Ember, s.transform).transform;
             Planted++;
             ArenaAudio.Play(Sfx.PuddleSplash, point, .5f, .05f, 1.4f);
             return s;
         }
 
+        Transform spark;
+        MeshRenderer fuseRing;
+        /// <summary>Estalló por un golpe (no por acabarse la mecha).</summary>
+        public bool Triggered { get; private set; }
+        public static int FuseBursts, HitBursts;
+        public float FuseLeft => Mathf.Max(0, ElementSettings.Nature.MechaVaina - Life);
+
         protected override void Tick(float dt)
         {
-            if (pod) pod.localScale = new Vector3(.5f, .7f, .5f) * (1 + Mathf.Sin(Life * 6) * .05f);
+            var v = ElementSettings.Nature;
+            float p = Mathf.Clamp01(Life / v.MechaVaina);
+            if (pod) pod.localScale = new Vector3(.5f, .7f, .5f) * (1 + Mathf.Sin(Life * (6 + p * 30)) * (.05f + p * .08f));
+            if (spark) { spark.localPosition = new Vector3(0, Mathf.Lerp(1.25f, .7f, p), 0); if (Random.value < .5f) Fx.Sparks(spark.position, new Color(1, .7f, .3f), 1, 1.2f, .05f, .2f, Vector3.up); }
+            if (fuseRing) { fuseRing.transform.localScale = Vector3.one * Mathf.Lerp(1, .15f, p); Fx.SetColor(fuseRing, new Color(1, .75f, .3f, p > .7f && Mathf.Sin(Life * 40) > 0 ? 1 : .7f)); }
+            if (Life >= v.MechaVaina) Explode(false);
         }
 
         public override bool TakeDamage(int damage, Vector3 direction, int sourceTeam)
         {
             if (!Alive) return false;
-            Explode();
+            Explode(true);
             return true;
         }
 
-        void Explode()
+        void Explode(bool byHit)
         {
+            if (Finished) return;
             var v = ElementSettings.Nature;
             Exploded++;
+            Triggered = byHit;
+            if (byHit) HitBursts++; else FuseBursts++;
             Vector3 c = Center;
             Health = 0;
             End();
-            Hits += AreaHits.Strike(c, v.RadioVaina, v.DanoVaina, Team, Element.Nature, v.EmpujeVaina);
+            int hits = AreaHits.Strike(c, v.RadioVaina, v.DanoVaina, Team, Element.Nature, v.EmpujeVaina);
+            Hits += hits;
+            Drill.Report(SpellId.SeedPod, Caster, hits, byHit);
             Fx.Pulse(c + Vector3.up * .05f, Fx.Ring, .3f, v.RadioVaina * 1.1f, new Color(.7f, 1, .4f, 1), new Color(.7f, 1, .4f, 0), .3f);
             Fx.Sparks(c + Vector3.up * .5f, new Color(.6f, .9f, .3f), 26, 6, .14f, .45f);
             ArenaAudio.Play(Sfx.SealBoom, c, .8f, .05f, 1.3f);

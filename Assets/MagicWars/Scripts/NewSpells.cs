@@ -86,6 +86,24 @@ namespace MagicWars
                 case SpellId.PenumbraMark: return Shot(ProjectileKind.ShadowMark, wizard, origin, direction, Sfx.WallFade, 1.7f);
                 case SpellId.DarkEcho: DarkEcho.Cast(wizard, point); return true;
                 case SpellId.ShadowVeil: ShadowVeil.Cast(wizard, point); return true;
+                // ---------- Ataques de la etapa «40 hechizos de ataque» ----------
+                case SpellId.GlacialRidge: GlacialRidge.Cast(wizard, direction); return true;
+                case SpellId.Fragmentation: Fragmentation.Cast(wizard, point); return true;
+                case SpellId.IceDisc: IceDisc.Cast(wizard, direction); return true;
+                case SpellId.IceFangs: IceFangs.Cast(wizard, point); return true;
+                case SpellId.Geyser: Geyser.Cast(wizard, point); return true;
+                case SpellId.PressureBubble: PressureBubble.Cast(wizard, point); return true;
+                case SpellId.GaleSlash: GaleSlash.Cast(wizard, direction); return true;
+                case SpellId.WanderingTornado: WanderingTornado.Cast(wizard, direction); return true;
+                case SpellId.BasaltStake: BasaltStake.Cast(wizard, point); return true;
+                case SpellId.QuarryHammer: QuarryHammer.Cast(wizard, direction); return true;
+                case SpellId.BriarLash: BriarLash.Cast(wizard, direction); return true;
+                case SpellId.CarnivorousFlower:
+                    if (!AreaHits.FreeSpot(point, .4f, out string carnivoreReason)) return Denied(point, carnivoreReason);
+                    CarnivorousFlower.Plant(wizard, point);
+                    return true;
+                case SpellId.SpectralExecutioner: SpectralExecutioner.Cast(wizard, point); return true;
+                case SpellId.UmbralFissure: UmbralFissure.Cast(wizard, direction); return true;
             }
             return false;
         }

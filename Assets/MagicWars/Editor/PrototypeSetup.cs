@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -39,10 +40,18 @@ namespace MagicWars.Editor
 
                 Directory.CreateDirectory("PrototypeChecks");
                 Capture(1280, 720, "PrototypeChecks/arena-duelo-1280x720.png");
-                ValidateIce();
-                ValidateSelections();
-                ValidateSettings();
-                ValidateWater();
+                // Muro de hielo, charco y los demás hechizos retirados en la etapa de ataque: sus sistemas siguen en el código y se siguen
+                // validando con las listas antiguas (solo aquí); el juego usa las nuevas, que comprueba ValidateAttackCatalog.
+                SpellBook.Legacy = true;
+                try
+                {
+                    ValidateIce();
+                    ValidateSelections();
+                    ValidateSettings();
+                    ValidateWater();
+                }
+                finally { SpellBook.Legacy = false; }
+                ValidateAttackCatalog();
                 ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Fire;
                 ArenaWorld.Restart(ArenaMode.Training);
                 foreach (var (width, height) in new[] { (1280, 720), (1920, 1080), (1024, 768), (2560, 1080), (720, 1280) })
@@ -417,6 +426,43 @@ namespace MagicWars.Editor
             Require(!IceWall.CanPlace(center.transform.position, facing, out string onTarget) && onTarget == "hay alguien en medio", "Wall cannot be placed on a practice dummy");
         }
 
+        /// <summary>Etapa «40 hechizos de ataque»: cinco ataques por clase, sucesores en el mismo hueco y tríos recomendados.</summary>
+        static void ValidateAttackCatalog()
+        {
+            var all = new System.Collections.Generic.HashSet<SpellId>();
+            foreach (SpellId id in Enum.GetValues(typeof(SpellId)))
+                Require(SpellBook.Get(id).Id == id, "Spell table entry matches its id: " + id);
+            foreach (var e in ArenaSession.Selectable)
+            {
+                var five = SpellBook.ForElement(e);
+                Require(five.Length == 5 && five.Distinct().Count() == 5 && five.All(id => SpellBook.Get(id).Element == e && !SpellBook.Retired(id)),
+                    ElementSettings.Name(e) + ": five distinct attacks of its class, none of the retired spells");
+                foreach (var id in five)
+                {
+                    var info = SpellBook.Get(id);
+                    Require(info.Cooldown() > 0 && info.Info().Length > 10 && SpellGuide.Counter(id).Length > 10, info.Name + ": cooldown, description and counter text");
+                    all.Add(id);
+                }
+                var d = SpellBook.DefaultTrio(e);
+                Require(d.Length == 3 && d.Distinct().Count() == 3 && d[0] == 0, ElementSettings.Name(e) + ": recommended trio starts with the quick attack (" + SpellBook.TrioName(e, null) + ")");
+            }
+            Require(all.Count == 40, "Forty distinct attacks across eight classes");
+            var retired = new[] { SpellId.IceWall, SpellId.FrostArmor, SpellId.FrostMirror, SpellId.FrostPrison, SpellId.Puddle, SpellId.GuardBubble, SpellId.GaleStep, SpellId.Whirlwind,
+                SpellId.RockPillar, SpellId.StoneCarapace, SpellId.Roots, SpellId.LifeFlower, SpellId.Decoy, SpellId.ShadowVeil };
+            var expected = new[] { SpellId.GlacialRidge, SpellId.Fragmentation, SpellId.IceDisc, SpellId.IceFangs, SpellId.Geyser, SpellId.PressureBubble, SpellId.GaleSlash, SpellId.WanderingTornado,
+                SpellId.BasaltStake, SpellId.QuarryHammer, SpellId.BriarLash, SpellId.CarnivorousFlower, SpellId.SpectralExecutioner, SpellId.UmbralFissure };
+            for (int i = 0; i < retired.Length; i++)
+                Require(SpellBook.Retired(retired[i]) && SpellBook.Successor(retired[i]) == expected[i], SpellBook.Get(retired[i]).Name + " → " + SpellBook.Get(expected[i]).Name + " (same slot in its class)");
+            // Un trío guardado con hechizos retirados carga sus sucesores en los mismos botones.
+            var oldIce = new[] { 0, 1, 2 }; // Esquirla + Muro + Armadura en la versión anterior
+            Require(SpellBook.SlotSpell(Element.Ice, oldIce, 1) == SpellId.GlacialRidge && SpellBook.SlotSpell(Element.Ice, oldIce, 2) == SpellId.Fragmentation,
+                "A saved ice trio (shard, wall, armor) now loads shard, glacial ridge and fragmentation in the same buttons");
+            var oldShadow = new[] { 0, 3, 1 };
+            Require(SpellBook.SlotSpell(Element.Shadow, oldShadow, 2) == SpellId.SpectralExecutioner, "A saved shadow trio with the decoy now loads the spectral executioner in its button");
+            // Las dos listas no se mezclan: las pruebas antiguas activan las retiradas solo mientras validan sus sistemas.
+            Require(!SpellBook.Legacy && SpellBook.ForElement(Element.Water)[1] == SpellId.Geyser, "The game uses the attack lists (legacy lists off)");
+        }
+
         static void ValidateSelections()
         {
             foreach (var (a, b) in new[] { (Element.Fire, Element.Fire), (Element.Ice, Element.Ice), (Element.Fire, Element.Ice), (Element.Ice, Element.Fire) })
@@ -495,7 +541,7 @@ namespace MagicWars.Editor
                     spells++;
                 }
             }
-            Require(spells == 40 && all.Count == 40 && System.Enum.GetValues(typeof(SpellId)).Length == 40, "Forty different spells in total (8 classes × 5)");
+            Require(spells == 40 && all.Count == 40 && System.Enum.GetValues(typeof(SpellId)).Length == 54, "Forty different spells in total (8 classes × 5), plus the 14 replaced in the attack stage");
             Require(SpellBook.SlotSpell(Element.Fire, null, 0) == SpellId.Fireball && SpellBook.SlotSpell(Element.Fire, null, 1) == SpellId.EmberSeal &&
                     SpellBook.SlotSpell(Element.Ice, null, 0) == SpellId.IceShard && SpellBook.SlotSpell(Element.Ice, null, 1) == SpellId.IceWall &&
                     SpellBook.SlotSpell(Element.Water, null, 0) == SpellId.WaterPulse && SpellBook.SlotSpell(Element.Water, null, 1) == SpellId.Puddle &&

@@ -70,7 +70,9 @@ namespace MagicWars
         public bool Returning { get; private set; }
         public readonly HashSet<IDamageable> HitOut = new HashSet<IDamageable>(), HitBack = new HashSet<IDamageable>();
         Vector3 direction;
-        float traveled, life, speed, range;
+        float traveled, life, speed, range, hover;
+        /// <summary>Pausa al final de la ida: separa los dos golpes más de 0,5 s (si no, la protección tras un golpe anularía la vuelta).</summary>
+        public const float Hover = .55f;
         int damage;
         Transform spinner;
 
@@ -123,6 +125,7 @@ namespace MagicWars
             float distHome = dir.magnitude;
             if (Returning && distHome < .55f) { Returned++; Fx.Sparks(transform.position, Caster.Look.Light, 6, 2, .07f, .25f); ArenaWorld.Dispose(gameObject); return; }
             dir = dir.sqrMagnitude > .0001f ? dir.normalized : direction;
+            if (Returning && hover > 0) { hover -= dt; return; }
             float step = Mathf.Min(speed * dt, Returning ? distHome : float.MaxValue);
             var hits = Physics.SphereCastAll(transform.position, .32f, dir, step, ~0, QueryTriggerInteraction.Ignore);
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -160,6 +163,7 @@ namespace MagicWars
         {
             if (Returning) return;
             Returning = true;
+            hover = Hover;
             Fx.Pulse(transform.position, Fx.Ring, .2f, .7f, WithAlpha(Caster.Look.Light, .8f), WithAlpha(Caster.Look.Light, 0), .25f, true);
         }
 
@@ -252,7 +256,7 @@ namespace MagicWars
     public sealed class UndertowMark : MonoBehaviour
     {
         public static readonly List<UndertowMark> Active = new List<UndertowMark>();
-        public static int Casts, Pulls;
+        public static int Casts, Pulls, Damaged;
         public Wizard Victim { get; private set; }
         public Vector3 Point { get; private set; }
         float life;
@@ -282,6 +286,8 @@ namespace MagicWars
             }
             Casts++;
             ArenaAudio.Play(Sfx.PuddleSplash, point, .8f, .05f, .8f);
+            // El tirón inicial daña al atrapado, aunque esté en terreno abierto o ya encima del punto.
+            if (best && CombatRules.Hit(best, v.DanoCorriente, Vector3.zero, caster.Team, Element.Water)) { Damaged++; mark.Victim = best; }
             if (best && bestDistance > .3f && best.Pull(point, Mathf.Min(v.ArrastreCorriente, bestDistance - .2f)))
             {
                 mark.Victim = best;
@@ -297,7 +303,7 @@ namespace MagicWars
                 mark.line.startColor = WithAlpha(caster.Look.Light, .9f);
                 mark.line.endColor = WithAlpha(caster.Look.Light, .2f);
             }
-            else Fx.Text(point + Vector3.up * 1.1f, "Nadie en la corriente", new Color(.7f, .85f, 1), .75f);
+            else if (!best) Fx.Text(point + Vector3.up * 1.1f, "Nadie en la corriente", new Color(.7f, .85f, 1), .75f);
             Active.Add(mark);
             return mark;
         }

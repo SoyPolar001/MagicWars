@@ -112,6 +112,39 @@ namespace MagicWars
         [Etiqueta("Multiplicador del fuego", .1f, 5)] public float MultiplicadorFuego = 2;
         [Tooltip("El hielo apenas lo daña: su daño contra el muro se multiplica por este valor.")]
         [Etiqueta("Multiplicador del hielo", 0, 2)] public float MultiplicadorHielo = .5f;
+
+        [Header("Cresta glacial (sustituye al muro de hielo)")]
+        [Etiqueta("Daño", 1, 120)] public int DanoCresta = 26;
+        [Etiqueta("Picos", 2, 14)] public int PicosCresta = 8;
+        [Etiqueta("Separación entre picos (m)", .4f, 2)] public float LargoPico = 1;
+        [Etiqueta("Tiempo entre picos (s)", .01f, .3f)] public float IntervaloPico = .045f;
+        [Etiqueta("Ancho de la hilera (m)", .2f, 1.5f)] public float AnchoCresta = .55f;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaCresta = 4;
+
+        [Header("Fragmentación (sustituye a la armadura)")]
+        [Etiqueta("Daño del cristal", 1, 120)] public int DanoCristal = 22;
+        [Etiqueta("Daño de cada fragmento", 1, 120)] public int DanoFragmento = 18;
+        [Etiqueta("Velocidad (m/s)", 4, 30)] public float VelocidadCristal = 15;
+        [Etiqueta("Alcance hasta el punto (m)", 2, 14)] public float AlcanceFragmentacion = 8;
+        [Etiqueta("Distancia mínima (m)", .5f, 6)] public float MinimoFragmentacion = 2;
+        [Etiqueta("Ángulo de cada fragmento (°)", 5, 80)] public float AnguloFragmentos = 38;
+        [Etiqueta("Recorrido de los fragmentos (m)", 1, 10)] public float LargoFragmentos = 4.5f;
+        [Etiqueta("Recarga (s)", .3f, 15)] public float RecargaFragmentacion = 3;
+
+        [Header("Disco de hielo (sustituye al espejo)")]
+        [Etiqueta("Daño", 1, 120)] public int DanoDisco = 20;
+        [Etiqueta("Velocidad (m/s)", 4, 30)] public float VelocidadDisco = 11;
+        [Etiqueta("Recorrido total (m)", 4, 30)] public float AlcanceDisco = 16;
+        [Etiqueta("Rebotes", 0, 4)] public int RebotesDisco = 2;
+        [Etiqueta("Recarga (s)", .3f, 15)] public float RecargaDisco = 3.5f;
+
+        [Header("Colmillos de hielo (sustituye a la prisión)")]
+        [Etiqueta("Daño", 1, 150)] public int DanoColmillos = 32;
+        [Etiqueta("Largo de la franja (m)", 1, 8)] public float LargoColmillos = 4;
+        [Etiqueta("Ancho de la franja (m)", .6f, 4)] public float AnchoColmillos = 1.6f;
+        [Etiqueta("Aviso (s)", .2f, 2)] public float AvisoColmillos = .7f;
+        [Etiqueta("Alcance (m)", 1, 12)] public float AlcanceColmillos = 7;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaColmillos = 6;
     }
 
     /// <summary>Valores del mago de agua.</summary>
@@ -162,6 +195,25 @@ namespace MagicWars
         [Etiqueta("Alcance (m)", 2, 14)] public float AlcanceOla = 7;
         [Etiqueta("Velocidad (m/s)", 2, 20)] public float VelocidadOla = 9;
         [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaOla = 6;
+
+        [Header("Géiser (sustituye al charco)")]
+        [Etiqueta("Daño", 1, 120)] public int DanoGeiser = 24;
+        [Etiqueta("Radio (m)", .5f, 3)] public float RadioGeiser = 1.5f;
+        [Etiqueta("Aviso (s)", .2f, 2)] public float AvisoGeiser = .6f;
+        [Etiqueta("Empuje (m)", 0, 5)] public float EmpujeGeiser = 1.6f;
+        [Etiqueta("Alcance (m)", 1, 14)] public float AlcanceGeiser = 8;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaGeiser = 5;
+
+        [Header("Corriente de retorno: daño del tirón")]
+        [Etiqueta("Daño al atrapar", 0, 80)] public int DanoCorriente = 12;
+
+        [Header("Burbuja de presión (sustituye a la burbuja guardiana)")]
+        [Etiqueta("Daño", 1, 120)] public int DanoBurbujaPresion = 28;
+        [Etiqueta("Radio del estallido (m)", .5f, 4)] public float RadioBurbujaPresion = 1.7f;
+        [Etiqueta("Velocidad (m/s)", 1, 15)] public float VelocidadBurbujaPresion = 5.5f;
+        [Etiqueta("Alcance (m)", 2, 14)] public float AlcanceBurbujaPresion = 8;
+        [Etiqueta("Empuje (m)", 0, 5)] public float EmpujeBurbujaPresion = 1.4f;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaBurbujaPresion = 5;
     }
 
     /// <summary>Valores del mago de viento.</summary>
@@ -201,6 +253,22 @@ namespace MagicWars
         [Etiqueta("Daño por roce", 0, 40)] public int DanoHuracan = 6;
         [Etiqueta("Empuje hacia fuera (m)", 0, 4)] public float EmpujeHuracan = 1.2f;
         [Etiqueta("Recarga (s)", .5f, 25)] public float RecargaHuracan = 9;
+
+        [Header("Tajo de vendaval (sustituye al paso)")]
+        [Etiqueta("Daño", 1, 120)] public int DanoVendaval = 26;
+        [Etiqueta("Radio (m)", 1, 5)] public float RadioVendaval = 2.4f;
+        [Etiqueta("Abertura (°)", 30, 360)] public float AnguloVendaval = 180;
+        [Etiqueta("Empuje (m)", 0, 5)] public float EmpujeVendaval = 1.2f;
+        [Etiqueta("Recarga (s)", .3f, 15)] public float RecargaVendaval = 2.5f;
+
+        [Header("Tornado errante (sustituye al remolino)")]
+        [Etiqueta("Daño por roce", 1, 60)] public int DanoTornado = 9;
+        [Tooltip("Mínimo 0,55 s: un mago no recibe daño durante 0,5 s después de un golpe.")]
+        [Etiqueta("Intervalo por rival (s)", .55f, 3)] public float IntervaloTornado = .6f;
+        [Etiqueta("Radio (m)", .4f, 3)] public float RadioTornado = 1;
+        [Etiqueta("Velocidad (m/s)", .5f, 8)] public float VelocidadTornado = 2.8f;
+        [Etiqueta("Duración (s)", .5f, 8)] public float DuracionTornado = 3.6f;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaTornado = 7;
     }
 
     /// <summary>Valores del mago de rayo.</summary>
@@ -282,6 +350,24 @@ namespace MagicWars
         [Etiqueta("Aviso (s)", .2f, 3)] public float AvisoDerrumbe = .9f;
         [Etiqueta("Alcance (m)", 1, 12)] public float AlcanceDerrumbe = 7;
         [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaDerrumbe = 8;
+
+        [Header("Estaca de basalto (sustituye al pilar)")]
+        [Etiqueta("Daño", 1, 150)] public int DanoEstaca = 34;
+        [Etiqueta("Radio de la punta (m)", .3f, 2)] public float RadioEstaca = .75f;
+        [Etiqueta("Aviso (s)", .1f, 2)] public float AvisoEstaca = .45f;
+        [Etiqueta("Alcance (m)", 1, 10)] public float AlcanceEstaca = 6;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaEstaca = 3.5f;
+
+        [Header("Martillo de cantera (sustituye a la coraza)")]
+        [Etiqueta("Daño del mango", 1, 120)] public int DanoMartillo = 20;
+        [Etiqueta("Daño del extremo", 1, 150)] public int DanoMartilloPunta = 40;
+        [Etiqueta("Alcance (m)", 1, 6)] public float AlcanceMartillo = 3;
+        [Tooltip("Desde esta distancia hasta el alcance, el golpe es del extremo (el más fuerte).")]
+        [Etiqueta("Inicio del extremo (m)", .5f, 5)] public float InicioPunta = 2.1f;
+        [Etiqueta("Ancho (m)", .4f, 3)] public float AnchoMartillo = 1.2f;
+        [Etiqueta("Preparación (s)", 0, 1)] public float PreparacionMartillo = .3f;
+        [Etiqueta("Empuje del extremo (m)", 0, 4)] public float EmpujeMartillo = 1;
+        [Etiqueta("Recarga (s)", .3f, 15)] public float RecargaMartillo = 4;
     }
 
     /// <summary>Valores del mago de naturaleza.</summary>
@@ -331,6 +417,28 @@ namespace MagicWars
         [Etiqueta("Ralentización", 0, .9f)] public float RalentizacionZarzal = .45f;
         [Etiqueta("Alcance (m)", 1, 12)] public float AlcanceZarzal = 7;
         [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaZarzal = 8;
+
+        [Header("Latigazo de zarza (sustituye a las raíces)")]
+        [Etiqueta("Daño", 1, 120)] public int DanoLatigo = 18;
+        [Etiqueta("Largo (m)", 1, 12)] public float LargoLatigo = 6;
+        [Etiqueta("Tiempo en extenderse (s)", .05f, 1)] public float TiempoLatigo = .25f;
+        [Tooltip("Si la punta (el último metro) alcanza al rival, lo sujeta este tiempo (con la misma inmunidad que las raíces).")]
+        [Etiqueta("Sujeción con la punta (s)", 0, 2)] public float DuracionSujecion = .6f;
+        [Etiqueta("Recarga (s)", .3f, 15)] public float RecargaLatigo = 3.5f;
+
+        [Header("Flor carnívora (sustituye a la flor vital)")]
+        [Etiqueta("Daño del mordisco", 1, 120)] public int DanoMordisco = 30;
+        [Etiqueta("Vida de la flor", 1, 300)] public int VidaCarnivora = 40;
+        [Etiqueta("Tiempo en abrirse (s)", .1f, 3)] public float AperturaCarnivora = .8f;
+        [Etiqueta("Alcance del mordisco (m)", .5f, 5)] public float AlcanceMordisco = 2.2f;
+        [Etiqueta("Tiempo entre mordiscos (s)", .55f, 5)] public float IntervaloMordisco = 1.4f;
+        [Etiqueta("Duración (s)", 1, 15)] public float DuracionCarnivora = 5;
+        [Etiqueta("Alcance (m)", 1, 10)] public float AlcanceCarnivora = 6;
+        [Etiqueta("Recarga (s)", .5f, 25)] public float RecargaCarnivora = 8;
+
+        [Header("Vaina explosiva: mecha")]
+        [Tooltip("Estalla sola al acabar la mecha; un golpe la adelanta.")]
+        [Etiqueta("Mecha (s)", .3f, 8)] public float MechaVaina = 2.4f;
     }
 
     /// <summary>Valores del mago de sombra.</summary>
@@ -370,6 +478,22 @@ namespace MagicWars
         [Etiqueta("Duración (s)", .5f, 12)] public float DuracionVelo = 5;
         [Etiqueta("Alcance (m)", 1, 10)] public float AlcanceVelo = 6;
         [Etiqueta("Recarga (s)", .5f, 25)] public float RecargaVelo = 10;
+
+        [Header("Verdugo espectral (sustituye al señuelo)")]
+        [Etiqueta("Daño", 1, 150)] public int DanoVerdugo = 34;
+        [Etiqueta("Aviso del corte (s)", .1f, 2)] public float AvisoVerdugo = .55f;
+        [Etiqueta("Largo del corte (m)", 1, 6)] public float LargoCorte = 3;
+        [Etiqueta("Ancho del corte (m)", .3f, 2)] public float AnchoCorte = .9f;
+        [Etiqueta("Alcance (m)", 1, 12)] public float AlcanceVerdugo = 7;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaVerdugo = 6;
+
+        [Header("Fisura umbría (sustituye al velo)")]
+        [Etiqueta("Daño de cada rama", 1, 120)] public int DanoFisura = 24;
+        [Etiqueta("Largo de cada rama (m)", 1, 12)] public float LargoFisura = 6.5f;
+        [Etiqueta("Abertura de cada rama (°)", 5, 60)] public float AnguloFisura = 22;
+        [Etiqueta("Ancho de cada rama (m)", .2f, 1.5f)] public float AnchoFisura = .5f;
+        [Etiqueta("Tiempo en abrirse (s)", .05f, 1.5f)] public float TiempoFisura = .35f;
+        [Etiqueta("Recarga (s)", .5f, 20)] public float RecargaFisura = 5;
     }
 
     /// <summary>
