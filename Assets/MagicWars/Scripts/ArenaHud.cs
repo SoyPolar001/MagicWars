@@ -12,7 +12,7 @@ namespace MagicWars
         readonly float[] previousWait = new float[3];
         PracticeTarget[] targets;
         GUIStyle label, shadow;
-        Texture2D pixel, vignette;
+        Texture2D pixel, vignette, disc;
         float scale, w, h;
 
         /// <summary>Último fotograma en que se dibujó la interfaz (lo comprueba la prueba automática).</summary>
@@ -67,9 +67,18 @@ namespace MagicWars
                     vignette.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.55f, 1.05f, r))));
                 }
             vignette.Apply();
+            // Círculo suave para dibujar obstáculos redondos y puntos en la vista previa de las arenas.
+            disc = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Círculo" };
+            for (int y = 0; y < 64; y++)
+                for (int x = 0; x < 64; x++)
+                {
+                    float d = new Vector2(x + .5f - 32, y + .5f - 32).magnitude;
+                    disc.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(32 - d)));
+                }
+            disc.Apply();
         }
 
-        void OnDestroy() { if (vignette) Destroy(vignette); }
+        void OnDestroy() { if (vignette) Destroy(vignette); if (disc) Destroy(disc); }
 
         void Box(Rect rect, Color color)
         {
@@ -545,6 +554,7 @@ namespace MagicWars
                 float frac = remaining - Mathf.Floor(remaining);
                 float pop = 1 + Mathf.Clamp01(frac - .7f) * 1.2f;
                 Box(new Rect(0, h / 2 - 90, w, 150), new Color(.02f, .03f, .055f, .45f));
+                if (session.IsBattle) Text(new Rect(0, h / 2 - 124, w, 30), "ARENA · " + ArenaMaps.Name(ArenaMaps.Current).ToUpperInvariant(), 20, new Color(.6f, .82f, 1), TextAnchor.MiddleCenter, true);
                 Text(new Rect(0, h / 2 - 92, w, 30), duel.Cup ? $"COPA · RONDA {duel.Round}{(duel.Replay ? " (REPETICIÓN)" : "")} · A {duel.Goal} VICTORIAS" : "RONDA " + duel.Round, 18, new Color(.8f, .84f, .9f), TextAnchor.MiddleCenter, true);
                 Text(new Rect(0, h / 2 - 66, w, 100), number.ToString(), Mathf.RoundToInt(72 * pop), new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
                 Text(new Rect(0, h / 2 + 30, w, 24), "Prepárate: el combate empieza al terminar la cuenta", 14, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
@@ -633,16 +643,18 @@ namespace MagicWars
         void DrawBattleLobby()
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .94f));
-            float gap = 12, cardW = Mathf.Min(560, (w - 40 - gap) / 2), cardH = 100;
+            // A la derecha, el panel de la arena (elección, vista previa y arenas alternas) si cabe.
+            float panelW = w >= 1080 ? 250 : 0, side = panelW > 0 ? panelW + 16 : 0;
+            float gap = 12, cardW = Mathf.Min(560, (w - 40 - gap - side) / 2), cardH = 100;
             bool oneColumn = cardW < 380;
-            if (oneColumn) { cardW = Mathf.Min(560, w - 30); cardH = 80; }
+            if (oneColumn) { cardW = Mathf.Min(560, w - 30); cardH = 80; side = panelW = 0; }
             int rows = oneColumn ? BattleRoster.Size : 3;
             float gridW = oneColumn ? cardW : cardW * 2 + gap, gridH = rows * cardH + (rows - 1) * (oneColumn ? 6 : gap);
-            float y = Mathf.Max(6, (h - (gridH + 316)) / 2), x0 = (w - gridW) / 2;
+            float y = Mathf.Max(6, (h - (gridH + 316)) / 2), x0 = (w - gridW - side) / 2;
             bool cup = BattleRoster.IsCup, teams = BattleRoster.TeamMode;
             Text(new Rect(0, y, w, 40), cup ? "COPA DE LA ACADEMIA" : "BATALLA DE MAGOS", 32, cup ? Gold : Color.white, TextAnchor.MiddleCenter, true);
             Text(new Rect(0, y + 38, w, 22), (cup ? $"Gana la copa quien llegue antes a {BattleRoster.CupGoal} victorias · un empate repite la ronda" : "Partida rápida · de 2 a 6 participantes")
-                + (teams ? " · dos equipos" : " · todos contra todos"), 15, Muted, TextAnchor.MiddleCenter);
+                + (teams ? " · dos equipos" : " · todos contra todos") + " · " + (cup && BattleRoster.RotateMaps ? "arenas alternas" : ArenaMaps.Name(BattleRoster.Map)), 15, Muted, TextAnchor.MiddleCenter);
             // Opciones: formato, meta, individual o equipos, reparto.
             float oy = y + 66, ox = x0;
             if (Chip(new Rect(ox, oy, 150, 34), "PARTIDA RÁPIDA", !cup, Muted, "batalla.formato.rapida")) BattleRoster.SetFormat(BattleFormat.Quick);
@@ -669,6 +681,7 @@ namespace MagicWars
                 int col = oneColumn ? 0 : i % 2, row = oneColumn ? i : i / 2;
                 SlotCard(i, new Rect(x0 + col * (cardW + gap), gy + row * (cardH + (oneColumn ? 6 : gap)), cardW, cardH), oneColumn);
             }
+            if (panelW > 0) DrawMapPanel(new Rect(x0 + gridW + 16, oy, panelW, gy - oy + gridH), cup, teams);
             float by = gy + gridH + 10;
             int humans = BattleRoster.Humans, bots = BattleRoster.Bots;
             string problem = BattleRoster.StartProblem;
@@ -710,6 +723,64 @@ namespace MagicWars
             Text(new Rect(0, by, w, 19), "Teclado: Espacio unirse · A / D tu elemento · B bot · ↑ / ↓ elegir participante · Q / E elemento del bot · Supr quitarlo · Enter empezar · Esc volver", 12, Color.white, TextAnchor.MiddleCenter);
             Text(new Rect(0, by + 19, w, 19), "F partida rápida / copa · V meta (2, 3 o 5) · T individual / equipos · R repartir equilibrado · G cambiar de equipo al elegido (o a ti)", 12, Color.white, TextAnchor.MiddleCenter);
             Text(new Rect(0, by + 38, w, 19), "Mando: A unirse · ◄ ► elemento · X bot · ▲ ▼ elegir · LB / RB elemento del bot · Y quitarlo · B salir · Select copa · L3 meta · RT equipos · R3 repartir · LT equipo · Start", 12, Muted, TextAnchor.MiddleCenter);
+        }
+
+        /// <summary>Panel de la arena en la sala: elegir mapa, vista previa de su distribución y «Alternar arenas» (copa).</summary>
+        void DrawMapPanel(Rect r, bool cup, bool teams)
+        {
+            Box(r, new Color(.05f, .07f, .1f, .95f));
+            Mark("batalla.arena", r);
+            Text(new Rect(r.x + 10, r.y + 6, r.width - 20, 18), "ARENA", 13, Gold, TextAnchor.UpperLeft, true);
+            Text(new Rect(r.x + 10, r.y + 6, r.width - 20, 18), "M · stick der. ▲", 11, Muted, TextAnchor.UpperRight);
+            float cw = (r.width - 26) / 2;
+            for (int i = 0; i < ArenaMaps.All.Length; i++)
+            {
+                var id = ArenaMaps.All[i];
+                if (Chip(new Rect(r.x + 10 + i * (cw + 6), r.y + 28, cw, 30), ArenaMaps.Get(id).Short, BattleRoster.Map == id, new Color(.55f, .75f, 1), "batalla.mapa." + id))
+                    BattleRoster.SetMap(id);
+            }
+            var map = ArenaMaps.Get(BattleRoster.Map);
+            Text(new Rect(r.x + 10, r.y + 64, r.width - 20, 18), map.Name, 14, Color.white, TextAnchor.UpperLeft, true);
+            float pw = r.width - 20, ph = pw * 19f / 23f;
+            var preview = new Rect(r.x + 10, r.y + 86, pw, ph);
+            Mark("batalla.vista." + map.Id, preview);
+            DrawMapPreview(preview, map, teams);
+            float ly = preview.yMax + 6;
+            Box(new Rect(r.x + 10, ly + 4, 10, 10), map.TallColor);
+            Text(new Rect(r.x + 24, ly, r.width - 30, 16), "bloquea el paso y los disparos", 11, Muted);
+            Box(new Rect(r.x + 10, ly + 20, 10, 10), map.LowColor);
+            Text(new Rect(r.x + 24, ly + 16, r.width - 30, 16), "bajo: bloquea el paso, no los disparos", 11, Muted);
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(r.x + 11, ly + 37, 8, 8), disc);
+            Text(new Rect(r.x + 24, ly + 32, r.width - 30, 16), teams ? "inicio (▲ sur · ■ norte)" : "puntos de inicio", 11, Muted);
+            var rotate = new Rect(r.x + 10, Mathf.Min(r.yMax - 36, ly + 54), r.width - 20, 28);
+            if (Chip(rotate, cup ? (BattleRoster.RotateMaps ? "ALTERNAR ARENAS: SÍ" : "ALTERNAR ARENAS: NO") : "ALTERNAR (SOLO EN COPA)", cup && BattleRoster.RotateMaps, Gold, "batalla.alternar", cup))
+                BattleRoster.SetRotateMaps(!BattleRoster.RotateMaps);
+        }
+
+        /// <summary>Vista desde arriba de una arena (norte arriba): suelo, muros, obstáculos altos y bajos, y puntos de inicio.</summary>
+        void DrawMapPreview(Rect r, ArenaMapDef map, bool teams)
+        {
+            float s = r.width / 23f;
+            Vector2 P(float x, float z) => new Vector2(r.x + (x + 11.5f) * s, r.y + (9.5f - z) * s);
+            Box(r, A(map.TallColor, .55f));
+            var floorMin = P(-ArenaMaps.HalfX, ArenaMaps.HalfZ);
+            Box(new Rect(floorMin.x, floorMin.y, ArenaMaps.HalfX * 2 * s, ArenaMaps.HalfZ * 2 * s), A(map.Floor, .9f));
+            foreach (var b in map.Blocks)
+            {
+                Color c = b.Kind == BlockKind.Tall ? map.TallColor : map.LowColor;
+                var tl = P(b.Center.x - b.Size.x * .5f, b.Center.z + b.Size.y * .5f);
+                var rect = new Rect(tl.x, tl.y, b.Size.x * s, b.Size.y * s);
+                if (b.Round) { GUI.color = new Color(0, 0, 0, .55f); GUI.DrawTexture(new Rect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), disc); GUI.color = c; GUI.DrawTexture(rect, disc); GUI.color = Color.white; }
+                else { Box(new Rect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), new Color(0, 0, 0, .55f)); Box(rect, c); }
+            }
+            float d = Mathf.Max(5, s * .7f);
+            if (teams)
+                for (int t = 0; t < 2; t++)
+                    foreach (var p in map.TeamSpawns[t]) { var q = P(p.x, p.z); GUI.color = BattleRoster.TeamColors[t]; GUI.DrawTexture(new Rect(q.x - d / 2, q.y - d / 2, d, d), disc); }
+            else
+                foreach (var p in map.Spawns) { var q = P(p.x, p.z); GUI.color = Color.white; GUI.DrawTexture(new Rect(q.x - d / 2, q.y - d / 2, d, d), disc); }
+            GUI.color = Color.white;
         }
 
         void SlotCard(int i, Rect r, bool compact)
@@ -882,7 +953,7 @@ namespace MagicWars
             Mark("copa.marcador", box);
             Box(box, new Color(.025f, .04f, .065f, .9f));
             Box(new Rect(box.x, box.y, box.width, 3), Gold);
-            string round = "Ronda " + duel.Round + (duel.Replay ? " (repite)" : "");
+            string round = "Ronda " + duel.Round + (duel.Replay ? " (repite)" : "") + " · " + ArenaMaps.Def.Short.ToLowerInvariant();
             if (beside)
             {
                 Text(new Rect(box.x + 8, box.y + 5, bw - 12, 18), narrow ? "COPA a " + duel.Goal : "COPA · a " + duel.Goal + " victorias", 13, Gold, TextAnchor.UpperLeft, true);
@@ -973,7 +1044,14 @@ namespace MagicWars
                 : teams ? "Último equipo con magos en pie · " + string.Join(" · ", TeamMembers(duel, wt))
                 : (winner.IsLocalPlayer ? "Persona con " + (BattleRoster.Slots[winner.Slot].Kind == SlotKind.Keyboard ? "teclado y ratón" : "mando") : "Bot") + " · mago de " + ElementSettings.Name(winner.Element).ToLowerInvariant() + " · último mago en pie";
             Text(new Rect(0, y + 92, w, 24), detail, 16, A(Color.white, fade), TextAnchor.MiddleCenter);
-            float ly = y + 126, lw = Mathf.Min(520, w - 40), lx = (w - lw) / 2;
+            if (duel.Cup && !duel.CupOver)
+            {
+                string arena = duel.RotateMaps ? (duel.Draw ? "Se repite en " : "Siguiente arena: ") + ArenaMaps.Name(duel.NextMap) : "Arena: " + ArenaMaps.Name(ArenaMaps.Current);
+                var arenaRect = new Rect(0, y + 112, w, 20);
+                Mark("copa.siguiente-arena", arenaRect);
+                Text(arenaRect, arena, 15, A(new Color(.6f, .82f, 1), fade), TextAnchor.MiddleCenter, true);
+            }
+            float ly = y + 136, lw = Mathf.Min(520, w - 40), lx = (w - lw) / 2;
             Mark("batalla.marcador", new Rect(lx, ly, lw, 10));
             if (teams)
             {

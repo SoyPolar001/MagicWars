@@ -17,8 +17,11 @@ namespace MagicWars.Testing
     /// </summary>
     public sealed partial class BattleAutoPilot
     {
+        /// <summary>Serie de pruebas que se ejecuta: batalla (etapa 5), copa (6), arenas (7) o hechizos (8).</summary>
+        public enum TestSuite { Battle, Cup, Maps, Spells }
+        public static TestSuite Suite = TestSuite.Battle;
         /// <summary>Serie de la copa en lugar de la de la batalla.</summary>
-        public static bool CupSuite;
+        public static bool CupSuite { get => Suite == TestSuite.Cup; set => Suite = value ? TestSuite.Cup : TestSuite.Battle; }
 
         /// <summary>Los gatillos del mando virtual son ejes: se pulsan a fondo y se sueltan.</summary>
         IEnumerator PadTrigger(int pad, bool right)

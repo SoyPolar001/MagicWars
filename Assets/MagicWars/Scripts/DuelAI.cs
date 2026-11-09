@@ -31,6 +31,13 @@ namespace MagicWars
         /// <summary>Veces que ha cambiado de objetivo y si alguna vez ha atacado a otro bot (para las pruebas).</summary>
         public int TargetSwitches { get; private set; }
         public bool EverTargetedBot { get; private set; }
+        /// <summary>Prueba: si tiene valor, el bot solo camina hasta ese punto usando la navegación (sin atacar).</summary>
+        public Vector3? GoTo;
+        /// <summary>Veces que ha seguido un camino de la rejilla porque el directo estaba bloqueado (para las pruebas).</summary>
+        public int PathFollows { get; private set; }
+        readonly List<Vector3> path = new List<Vector3>();
+        float nextPath = -10;
+        Vector3 pathGoal;
         /// <summary>Valores con los que está decidiendo ahora (según la dificultad elegida).</summary>
         public DuelAITuning Tuning { get; private set; }
 
@@ -59,6 +66,8 @@ namespace MagicWars
             strafeSign = Random.value < .5f ? -1 : 1;
             nextStrafeFlip = now + Random.Range(1.2f, 2.5f);
             nextRetarget = 0;
+            path.Clear();
+            nextPath = -10;
             State = "Esperando";
         }
 
@@ -70,6 +79,12 @@ namespace MagicWars
             Tuning = s;
             var command = new WizardCommand();
             float now = Time.time;
+            if (GoTo.HasValue)
+            {
+                State = "Caminando (prueba)";
+                Vector3 dir = PathDirection(self.transform.position, GoTo.Value, now, true);
+                return new WizardCommand { Move = dir * s.Velocidad, HasAim = true, AimPoint = self.transform.position + (dir.sqrMagnitude > .01f ? dir : self.AimDirection) * 5 + Vector3.up * ArenaWorld.ShotHeight };
+            }
             if (ArenaWorld.Mode == ArenaMode.Battle)
             {
                 if (!Opponent || Opponent.IsDead || now >= nextRetarget) Retarget(self, now);
@@ -99,13 +114,21 @@ namespace MagicWars
 
             // 2) Movimiento: mantener distancia y moverse de lado.
             Vector3 move = Vector3.zero;
-            if (distance > s.DistanciaPreferida + 1.2f) move += toward;
+            // Si el camino recto hacia el rival está cortado (fuente, jardinera, muro de hielo...) o no lo ve, sigue la rejilla.
+            Vector3 approach = toward;
+            bool routed = false;
+            if (!sight || ArenaNav.StraightBlocked(me, me + toward * Mathf.Min(distance, 2.2f)))
+            {
+                Vector3 viaPath = PathDirection(me, seen, now, false);
+                if (viaPath.sqrMagnitude > .01f) { approach = viaPath; routed = true; }
+            }
+            if (distance > s.DistanciaPreferida + 1.2f || routed && !sight) move += approach;
             else if (distance < s.DistanciaPreferida - 1.2f) move -= toward;
             if (now >= nextStrafeFlip) { strafeSign = -strafeSign; nextStrafeFlip = now + Random.Range(1.2f, 2.8f); }
             Vector3 side = new Vector3(-toward.z, 0, toward.x) * strafeSign;
             if (OutOfBounds(me + side * 1.5f)) { strafeSign = -strafeSign; side = -side; }
-            move += side * (sight ? .7f : 1.1f);
-            if (!sight) move += toward * .4f; // sin visión: rodea la cobertura acercándose un poco
+            move += side * (sight ? .7f : routed ? .25f : 1.1f);
+            if (!sight && !routed) move += toward * .4f; // sin visión: rodea la cobertura acercándose un poco
             move += BoundsPush(me);
             // Si apenas avanza (atascado contra una columna), cambia de sentido.
             if (move.sqrMagnitude > .1f && self.Motor.velocity.magnitude < 1f) stuck += dt; else stuck = 0;
@@ -201,6 +224,35 @@ namespace MagicWars
             if (!best) return;
             TargetSwitches++;
             if (!best.IsLocalPlayer) EverTargetedBot = true;
+        }
+
+        /// <summary>
+        /// Dirección hacia el siguiente punto del camino de la rejilla (se recalcula cada medio segundo o si el destino se mueve).
+        /// Mira el punto más lejano del camino al que se puede ir en línea recta, para no ir en zigzag.
+        /// </summary>
+        Vector3 PathDirection(Vector3 me, Vector3 goal, float now, bool exact)
+        {
+            if (now >= nextPath || (goal - pathGoal).sqrMagnitude > 2.25f || path.Count == 0)
+            {
+                nextPath = now + .5f;
+                pathGoal = goal;
+                path.Clear();
+                path.AddRange(ArenaNav.FindPath(me, goal));
+                if (path.Count > 0) PathFollows++;
+            }
+            while (path.Count > 0 && (new Vector3(path[0].x - me.x, 0, path[0].z - me.z)).sqrMagnitude < .35f * .35f) path.RemoveAt(0);
+            if (path.Count == 0)
+            {
+                Vector3 d = goal - me;
+                d.y = 0;
+                return exact && d.magnitude > .2f ? d.normalized * Mathf.Clamp01(d.magnitude) : Vector3.zero;
+            }
+            int pick = 0;
+            for (int i = Mathf.Min(path.Count - 1, 6); i > 0; i--)
+                if (!ArenaNav.StraightBlocked(me, path[i])) { pick = i; break; }
+            Vector3 to = path[pick] - me;
+            to.y = 0;
+            return to.sqrMagnitude > .0001f ? to.normalized : Vector3.zero;
         }
 
         static Wizard FindOpponent(Wizard self)

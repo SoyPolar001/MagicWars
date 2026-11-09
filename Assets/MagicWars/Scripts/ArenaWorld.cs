@@ -81,6 +81,7 @@ namespace MagicWars
             WaterPuddle.Active.Clear();
             ChosenElements[0] = ChosenElements[1] = Element.Fire;
             BattleRoster.Reset();
+            ArenaMaps.Reset();
             ShowMenuOnStart = true;
             ArenaSession.MenuPadOnly = null;
             LocalPlayers.Reset();
@@ -213,26 +214,8 @@ namespace MagicWars
             sun.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(48, -35, 0);
 
-            Shape("Isla de piedra", PrimitiveType.Cube, new Vector3(0, -.48f, 0), new Vector3(23, .8f, 19), DarkStone, root.transform);
-            for (int x = -5; x <= 5; x++)
-                for (int z = -4; z <= 4; z++)
-                    Shape("Baldosa", PrimitiveType.Cube, new Vector3(x * 2, -.1f, z * 2), new Vector3(1.96f, .2f, 1.96f), ((x + z) & 1) == 0 ? Stone : DarkStone, root.transform);
-            Shape("Muro norte", PrimitiveType.Cube, new Vector3(0, .45f, 9), new Vector3(23, .9f, .65f), Stone, root.transform);
-            Shape("Muro sur", PrimitiveType.Cube, new Vector3(0, .25f, -9), new Vector3(23, .5f, .65f), Stone, root.transform);
-            Shape("Muro oeste", PrimitiveType.Cube, new Vector3(-11, .45f, 0), new Vector3(.65f, .9f, 18), Stone, root.transform);
-            Shape("Muro este", PrimitiveType.Cube, new Vector3(11, .45f, 0), new Vector3(.65f, .9f, 18), Stone, root.transform);
-            foreach (var p in new[] { new Vector3(-4, 0, -1), new Vector3(4, 0, -1), new Vector3(-4, 0, 4), new Vector3(4, 0, 4) })
-            {
-                Shape("Base de columna", PrimitiveType.Cube, p + Vector3.up * .17f, new Vector3(1.8f, .34f, 1.8f), Gold, root.transform);
-                Shape("Cobertura", PrimitiveType.Cylinder, p + Vector3.up * .85f, new Vector3(1.3f, .85f, 1.3f), Stone, root.transform);
-                Shape("Remate", PrimitiveType.Cube, p + Vector3.up * 1.7f, new Vector3(1.65f, .2f, 1.65f), Gold, root.transform);
-            }
-            foreach (var p in new[] { new Vector3(-9, 0, -7), new Vector3(9, 0, -7), new Vector3(-9, 0, 7), new Vector3(9, 0, 7) })
-            {
-                Shape("Brasero", PrimitiveType.Cylinder, p + Vector3.up * .5f, new Vector3(.7f, .5f, .7f), Gold, root.transform);
-                var flame = Shape("Llama", PrimitiveType.Sphere, p + Vector3.up * 1.15f, new Vector3(.45f, .7f, .45f), Fire, root.transform, false);
-                flame.AddComponent<Flicker>();
-            }
+            // Arena: en la batalla, la elegida en la sala; en los demás modos, el Patio de las Brasas.
+            ArenaMaps.Build(mode == ArenaMode.Battle ? BattleRoster.Map : ArenaMapId.Patio, root.transform);
 
             Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : Element.Fire;
             string firstName = "Aprendiz de " + ElementSettings.Name(first).ToLowerInvariant();
@@ -289,18 +272,12 @@ namespace MagicWars
         static void BuildBattle(Transform root)
         {
             Wizard keyboard = null, firstHuman = null;
-            int order = 0;
-            var teamOrder = new int[2];
+            var homes = BattleHomes();
             for (int slot = 0; slot < BattleRoster.Size; slot++)
             {
                 var place = BattleRoster.Slots[slot];
                 if (!place.Taken) continue;
-                // Por equipos: cada equipo empieza en su lado de la arena (▲ al sur, ■ al norte).
-                Vector3 spawn = BattleRoster.TeamMode
-                    ? BattleRoster.TeamSpawns[place.Team][teamOrder[place.Team]++ % BattleRoster.TeamSpawns[place.Team].Length]
-                    : BattleRoster.Spawns[order++ % BattleRoster.Spawns.Length];
-                Vector3 facing = -new Vector3(spawn.x, 0, spawn.z);
-                facing = facing.sqrMagnitude > .01f ? facing.normalized : Vector3.forward;
+                Vector3 spawn = homes[slot].position, facing = homes[slot].facing;
                 string element = ElementSettings.Name(place.Element);
                 string name = BattleRoster.Label(slot) + " · " + (place.Human ? element + (place.Kind == SlotKind.Keyboard ? " (teclado y ratón)" : " (mando)") : "bot de " + element.ToLowerInvariant());
                 var look = WizardLook.ForSlot(place.Element, slot, SlotBand(slot));
@@ -315,6 +292,48 @@ namespace MagicWars
             }
             Player = keyboard ? keyboard : firstHuman;
             root.gameObject.AddComponent<DuelMatch>();
+        }
+
+        /// <summary>
+        /// Punto de inicio y orientación de cada lugar de la batalla en el mapa actual: por equipos, cada equipo en su lado
+        /// (▲ al sur, ■ al norte); en individual, repartidos por orden para que siempre queden separados.
+        /// </summary>
+        public static (Vector3 position, Vector3 facing)[] BattleHomes()
+        {
+            var map = ArenaMaps.Def;
+            var homes = new (Vector3, Vector3)[BattleRoster.Size];
+            int order = 0;
+            var teamOrder = new int[2];
+            for (int slot = 0; slot < BattleRoster.Size; slot++)
+            {
+                var place = BattleRoster.Slots[slot];
+                if (!place.Taken) continue;
+                Vector3 spawn = BattleRoster.TeamMode
+                    ? map.TeamSpawns[place.Team][teamOrder[place.Team]++ % map.TeamSpawns[place.Team].Length]
+                    : map.Spawns[order++ % map.Spawns.Length];
+                Vector3 facing = -new Vector3(spawn.x, 0, spawn.z);
+                homes[slot] = (spawn, facing.sqrMagnitude > .01f ? facing.normalized : Vector3.forward);
+            }
+            return homes;
+        }
+
+        /// <summary>
+        /// Cambia la arena entre dos rondas (copa con arenas alternas): limpia hechizos y efectos, construye el nuevo mapa
+        /// y mueve el punto de inicio de cada mago. Los magos (con su clase, hechizos, equipo y dispositivo) son los mismos.
+        /// </summary>
+        public static void SwapMap(ArenaMapId id)
+        {
+            if (!Root || ArenaMaps.Current == id && ArenaMaps.Root) return;
+            DuelMatch.ClearCombat(false);
+            Fx.ClearTransient();
+            ArenaMaps.Build(id, Root.transform);
+            var homes = BattleHomes();
+            foreach (var wizard in Wizards)
+            {
+                if (!wizard || wizard.Slot < 0) continue;
+                wizard.HomePosition = homes[wizard.Slot].position;
+                wizard.HomeFacing = homes[wizard.Slot].facing;
+            }
         }
 
         /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>

@@ -33,13 +33,18 @@ namespace MagicWars.Testing
         static void Boot()
         {
             var args = Environment.GetCommandLineArgs();
-            bool cup = args.Contains("-magicwars-cuptest");
-            if (!cup && !args.Contains("-magicwars-battletest")) return;
-            CupSuite = cup;
-            if (cup) Output = "PrototypeChecks/copa";
-            int outputIndex = Array.IndexOf(args, cup ? "-magicwars-cup-out" : "-magicwars-battle-out");
-            if (outputIndex >= 0 && outputIndex + 1 < args.Length) Output = args[outputIndex + 1];
-            new GameObject(cup ? "Prueba de la Copa de la Academia" : "Prueba de la batalla de magos").AddComponent<BattleAutoPilot>();
+            // -magicwars-battletest, -magicwars-cuptest, -magicwars-maptest o -magicwars-spelltest (con su -…-out <carpeta>).
+            var suites = new[] { ("battle", TestSuite.Battle, "batalla"), ("cup", TestSuite.Cup, "copa"), ("map", TestSuite.Maps, "arenas"), ("spell", TestSuite.Spells, "hechizos") };
+            foreach (var (key, suite, folder) in suites)
+            {
+                if (!args.Contains("-magicwars-" + key + "test")) continue;
+                Suite = suite;
+                Output = "PrototypeChecks/" + folder;
+                int outputIndex = Array.IndexOf(args, "-magicwars-" + key + "-out");
+                if (outputIndex >= 0 && outputIndex + 1 < args.Length) Output = args[outputIndex + 1];
+                new GameObject("Prueba automática · " + folder).AddComponent<BattleAutoPilot>();
+                return;
+            }
         }
 
         void Awake() { DontDestroyOnLoad(gameObject); }
@@ -234,7 +239,9 @@ namespace MagicWars.Testing
         IEnumerator Run()
         {
             yield return Wait(.5f);
-            var steps = CupSuite ? new Func<IEnumerator>[] { FirstCup, CupWithPads, SixPadsTeams }
+            var steps = Suite == TestSuite.Cup ? new Func<IEnumerator>[] { FirstCup, CupWithPads, SixPadsTeams }
+                : Suite == TestSuite.Maps ? MapSteps()
+                : Suite == TestSuite.Spells ? SpellSteps()
                 : new Func<IEnumerator>[] { FirstTest, TwoParticipants, KeyboardAndFivePads, SixPadsSameElement };
             foreach (var step in steps)
                 for (var e = step(); e.MoveNext();) yield return e.Current;

@@ -509,6 +509,8 @@ namespace MagicWars
                 if (k.vKey.wasPressedThisFrame) BattleRoster.CycleGoal();
                 if (k.tKey.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
                 if (k.rKey.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.Balance();
+                if (k.mKey.wasPressedThisFrame) BattleRoster.ToggleMap();
+                if (k.kKey.wasPressedThisFrame) BattleRoster.SetRotateMaps(!BattleRoster.RotateMaps);
                 if (k.gKey.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : own);
                 if (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) BattleRoster.MoveBotCursor(-1);
                 if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) BattleRoster.MoveBotCursor(1);
@@ -539,6 +541,8 @@ namespace MagicWars
                 if (pad.leftStickButton.wasPressedThisFrame) BattleRoster.CycleGoal();
                 if (pad.rightTrigger.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
                 if (pad.rightStickButton.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.Balance();
+                if (pad.rightStick.up.wasPressedThisFrame) BattleRoster.ToggleMap();
+                if (pad.rightStick.down.wasPressedThisFrame) BattleRoster.SetRotateMaps(!BattleRoster.RotateMaps);
                 if (pad.leftTrigger.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : slot);
                 if (pad.startButton.wasPressedThisFrame && StartBattle()) return;
             }

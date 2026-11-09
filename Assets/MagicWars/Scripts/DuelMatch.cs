@@ -59,6 +59,12 @@ namespace MagicWars
         /// <summary>La ronda actual repite una que acabó en empate (sin puntos).</summary>
         public bool Replay { get; private set; }
         public bool CanStartNewCup => State == RoundState.Over && Timer >= RematchDelay && CupOver;
+        /// <summary>Copa con arenas alternas (se fija al empezar).</summary>
+        public bool RotateMaps { get; private set; }
+        /// <summary>Arena de cada ronda jugada (incluidas las repeticiones), en orden.</summary>
+        public readonly List<ArenaMapId> MapHistory = new List<ArenaMapId>();
+        /// <summary>Arena en la que se jugará la ronda siguiente: la otra tras una ronda decidida; la misma tras un empate.</summary>
+        public ArenaMapId NextMap => Cup && RotateMaps && !Draw && State == RoundState.Over ? ArenaMaps.Next(ArenaMaps.Current) : ArenaMaps.Current;
 
         /// <summary>Equipos (o magos, en individual) que siguen con alguien en pie.</summary>
         public int AliveSides
@@ -94,6 +100,9 @@ namespace MagicWars
             TeamMode = IsBattle && BattleRoster.TeamMode;
             Cup = IsBattle && BattleRoster.IsCup;
             Goal = Cup ? BattleRoster.CupGoal : 0;
+            RotateMaps = Cup && BattleRoster.RotateMaps;
+            MapHistory.Clear();
+            MapHistory.Add(ArenaMaps.Current);
             Fighters.Clear();
             foreach (var wizard in ArenaWorld.Wizards) if (wizard) Fighters.Add(wizard);
             foreach (var wizard in Fighters) wizard.Died += OnWizardDied;
@@ -191,7 +200,11 @@ namespace MagicWars
             // En la copa, un empate repite la ronda: mismo número y sin puntos.
             Replay = Cup && Draw;
             if (!Replay) Round++;
+            // Copa con arenas alternas: una ronda decidida da paso a la otra arena; un empate repite la actual.
+            var next = NextMap;
+            if (next != ArenaMaps.Current) ArenaWorld.SwapMap(next);
             ResetRound();
+            MapHistory.Add(ArenaMaps.Current);
             return true;
         }
 
@@ -206,7 +219,11 @@ namespace MagicWars
             Replay = false;
             CupOver = false;
             CupNumber++;
+            // Una copa nueva empieza en la arena elegida en la sala.
+            if (ArenaMaps.Current != BattleRoster.Map) ArenaWorld.SwapMap(BattleRoster.Map);
             ResetRound();
+            MapHistory.Clear();
+            MapHistory.Add(ArenaMaps.Current);
             return true;
         }
 

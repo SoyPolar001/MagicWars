@@ -7,6 +7,8 @@ namespace MagicWars
 
     public sealed class MagicProjectile : MonoBehaviour
     {
+        /// <summary>Disparos de cada tipo que han chocado con una cobertura o un muro de la arena (para observar partidas).</summary>
+        public static readonly int[] CoverHits = new int[16];
         public const float HostileSpeed = 7, Lifetime = 2.2f, Radius = .18f;
         public const int HostileDamage = 25;
         /// <summary>Proyectiles en vuelo (la IA los mira para decidir si esquiva).</summary>
@@ -185,6 +187,8 @@ namespace MagicWars
             spent = true;
             bool damaged = false;
             var target = hit.collider.GetComponentInParent<IDamageable>();
+            // Estadística para observar partidas: disparos que acaban en una cobertura (no en un personaje ni en un muro de hielo).
+            if (target == null) CoverHits[(int)Kind]++;
             if (target != null && (target is IceWall || target.Team != Team))
                 damaged = CombatRules.Hit(target, Damage, direction, Team, Element, SlowAmount, SlowDuration, PushDistance);
             // Los golpes a magos y muros ya suenan en su propio código.

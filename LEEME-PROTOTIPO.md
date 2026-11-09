@@ -7,7 +7,7 @@
 - **1 · Arena de entrenamiento**: muñecos y centinelas para practicar.
 - **2 · Duelo de práctica**: uno contra uno ante un mago de fuego controlado por la computadora.
 - **3 · Duelo local**: dos personas, teclado y ratón contra un mando o dos mandos.
-- **4 · Batalla de magos**: de 2 a 6 participantes en la misma pantalla, personas y bots; partida rápida o **Copa de la Academia**, individual o por equipos.
+- **4 · Batalla de magos**: de 2 a 6 participantes en la misma pantalla, personas y bots; partida rápida o **Copa de la Academia**, individual o por equipos, en el **Patio de las Brasas** o el **Claustro de las Fuentes** (en la copa, también alternándolas).
 - **5 · Ajustes**: volumen general, temblor de cámara y dificultad del rival y de los bots.
 - **6 · Salir** (solo en el ejecutable).
 
@@ -262,6 +262,24 @@ Por ejemplo, tú solo contra cinco bots, con agua: **4**, **Espacio**, **D D** (
 - **Combate por equipos**: los hechizos directos no afectan a los aliados (bola de fuego, esquirla, pulso de agua con su empuje y sello: los disparos atraviesan a los aliados y el sello no los daña). El terreno es de todos: cualquiera resbala en el hielo, se cubre tras un muro (que frena los disparos de todos, también los de su equipo) o aprovecha un charco. Los bots solo eligen enemigos vivos. Si caes, la ronda sigue mientras tu equipo tenga alguien en pie; el aviso te dice cuántos aliados quedan. Si los dos últimos equipos caen con menos de 0,15 s de diferencia, es empate.
 - **Reconocer a cada uno**: se conservan J1–J6 y sus colores. Además cada mago tiene bajo los pies el **emblema de su equipo con forma** (contorno de triángulo o de cuadrado, que no depende del color), «▲ J3» o «■ J3» en la etiqueta sobre la cabeza y en su panel; los paneles de arriba se agrupan por equipos (▲ a la izquierda, ■ a la derecha) y tu panel dice «TÚ».
 
+## Arenas: Patio de las Brasas y Claustro de las Fuentes
+
+Las dos arenas miden lo mismo (23 × 19 m) y se ven enteras con la misma cámara. En los modos de una persona y en el duelo local se juega en el Patio; en la Batalla de magos se elige en la sala.
+
+- **Patio de las Brasas** (la de siempre): cuatro columnas con base dorada en el centro y braseros en las esquinas.
+- **Claustro de las Fuentes**: piedra clara y azul.
+  - **Fuente central baja**: no se puede cruzar, pero los disparos pasan por encima; solo el **surtidor** del centro los frena. Su agua es oscura, verdosa y con ondas lentas y un chorro, distinta del charco jugable (azul vivo, a ras de suelo).
+  - **Dos arcadas** (paredes altas) separan el centro de **dos rutas laterales**. A cada lado hay un **pilar** en mitad de la ruta, **pilares de puerta** en los accesos y, delante de cada salida, un **pilar central**.
+  - **Jardineras bajas** (azules con seto): bloquean el paso, no los disparos.
+  - **Qué es cada cosa**: lo claro con remate azul es alto y bloquea paso y disparos; lo azul es bajo y solo bloquea el paso. El charco no se puede colocar sobre la fuente ni sobre un obstáculo (la vista previa se pone roja); el muro de hielo tampoco (silueta roja, «No cabe»).
+  - **Para cada clase**:
+    - **Hielo**: los pasos entre la fuente y las arcadas (2,9 m) y los accesos a las rutas se pueden cerrar con un muro, pero siempre queda otro camino.
+    - **Agua**: los pilares aislados dejan ángulos para sacar a alguien de su cobertura con un empujón.
+    - **Fuego**: las rutas laterales y la fuente dejan líneas de tiro largas que el rival rompe moviéndose tras un pilar o una arcada.
+- **En la sala**: panel **ARENA** a la derecha, con los dos mapas (clic, **M** o stick derecho ▲ en un mando), su **vista previa** desde arriba (obstáculos altos, bajos y puntos de inicio) y, en la copa, **ALTERNAR ARENAS** (clic, **K** o stick derecho ▼).
+- **Copa con arenas alternas**: empieza en la arena elegida. Cada ronda decidida pasa a la otra y un empate repite la misma. La arena se anuncia en la cuenta atrás y en el resultado («Siguiente arena: …» o «Se repite en …»). Marcador, equipos, clases, hechizos y dispositivos se conservan; al cambiar de mapa no queda nada de la ronda anterior (muros, charcos, sellos ni proyectiles). «Otra copa» vuelve a la arena elegida.
+- **Bots**: cuando el camino recto está cortado (la fuente, una jardinera, un muro de hielo) o no ven al rival, siguen una ruta calculada sobre una rejilla de 0,5 m. Si un muro de hielo cierra un paso, buscan otro.
+
 ## Código
 
 En `Assets/MagicWars/Scripts`:
@@ -273,6 +291,7 @@ En `Assets/MagicWars/Scripts`:
 - `IceWall.cs`: el muro de hielo (colocación, aviso, vida, duración, derretido).
 - `MagicProjectile.cs`: bola de fuego, esquirla, pulso de agua, disparo de centinela y sello de brasas (que el agua puede apagar). `Combat.cs`: bandos, aspecto de cada mago y regla de impacto (el fuego multiplica su daño contra el muro).
 - `PlayerWizardInput.cs` y `LocalPlayers.cs`: control humano (teclado, ratón y mandos asignados).
+- `ArenaMaps.cs`: las dos arenas (obstáculos altos y bajos, puntos de inicio, construcción, agua de la fuente); `ArenaNav.cs`: rejilla de navegación y caminos de los bots.
 - `BattleRoster.cs`: sala de la Batalla de magos (seis lugares, teclado único, mandos, bots, colores J1–J6, puntos de inicio, formato y meta de la copa, equipos y reparto equilibrado).
 - `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes.
 - `DuelMatch.cs`: rondas del duelo y de la batalla (cuenta atrás, combate, eliminados, último en pie o último equipo, empate, marcador, copa con meta, repetición tras empate, campeón y otra copa; limpia proyectiles, sellos, muros y charcos).
@@ -292,7 +311,8 @@ En `Assets/MagicWars/Scripts`:
 - **Magic Wars → Prueba automática en Play**: juega sola en el editor con teclado y ratón simulados (entrenamiento y duelo con fuego, duelo y entrenamiento con hielo, pausa, menú, victoria, derrota, revanchas; ajustes desde el menú y la pausa, temblor al 0 % y al 50 %, cómo juega el rival en Fácil y en Difícil; y el agua: entrenamiento, vista previa con ratón, congelar, resbalar, deshielar, duración máxima, sello apagado a tiempo y tarde, duelo contra la IA con empujones, pausa y R sin charcos). Informe en `PrototypeChecks/editor/informe.txt`.
 - **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento, elección con mando en el modo de una persona, ajustes solo con mando (menú y pausa) y **la ronda de agua contra hielo**: J1 pone el charco entre dos columnas, J2 lo congela con RT, J1 empuja a J2 al hielo, J2 arranca despacio y recupera el control al salir, J1 también resbala en su propio charco, y reinicio y revancha sin charcos; además, la vista previa del charco con el stick derecho y LT. Informe en `PrototypeChecks/local/informe.txt`.
 - **Magic Wars → Prueba de la batalla de magos en Play**: un teclado, un segundo teclado, un ratón y siete mandos virtuales. (1) Teclado y ratón con agua + cinco bots: unirse, elegir agua, segundo teclado rechazado, séptimo participante rechazado, cambiar y quitar bots, puntos de inicio separados, indicadores en pantalla, J1 cae primero, la pelea entre bots sigue hasta el último en pie, y revancha con los mismos seis y el marcador. (2) Dos participantes (mando + bot): reglas para empezar, victoria y revancha con el mando. (3) Teclado y ratón + cinco mandos: cada dispositivo elige su elemento y mueve y dispara solo con su mago; eliminados que esperan y empate cuando los dos últimos caen por la misma explosión. (4) Seis mandos, todos de agua: se distinguen los seis, interacciones entre bandos (congelar, deshielar, apagar un sello, muro, empujón), desconectar y reconectar el mando de J4 en plena ronda (vuelve al mismo mago), sustituirlo con otro mando, y revancha. Informe en `PrototypeChecks/batalla/informe.txt`.
-- **Magic Wars → Prueba de la Copa de la Academia en Play**: (1) tu primera copa (teclado y ratón con agua, dos bots aliados contra tres, meta 2) desde el menú hasta el campeón, con una ronda en la que caes primero y tus aliados siguen, un empate que repite la ronda sin puntos, limpieza de la arena entre rondas, otra copa con el marcador a cero y vuelta a la sala; (2) copa con teclado, dos mandos y tres bots: formato, meta, equipos, cambios de equipo y reparto con el mando, desconexión y reconexión durante la copa, y copa individual hasta el campeón; (3) seis mandos de agua en 3 contra 3: emblemas, hechizos que respetan a los aliados (daño, ralentización, empuje y sello), terreno compartido, muro que cubre a todos y empate. Informe en `PrototypeChecks/copa/informe.txt`. En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
+- **Magic Wars → Prueba de la Copa de la Academia en Play**: (1) tu primera copa (teclado y ratón con agua, dos bots aliados contra tres, meta 2) desde el menú hasta el campeón, con una ronda en la que caes primero y tus aliados siguen, un empate que repite la ronda sin puntos, limpieza de la arena entre rondas, otra copa con el marcador a cero y vuelta a la sala; (2) copa con teclado, dos mandos y tres bots: formato, meta, equipos, cambios de equipo y reparto con el mando, desconexión y reconexión durante la copa, y copa individual hasta el campeón; (3) seis mandos de agua en 3 contra 3: emblemas, hechizos que respetan a los aliados (daño, ralentización, empuje y sello), terreno compartido, muro que cubre a todos y empate. Informe en `PrototypeChecks/copa/informe.txt`.
+- **Magic Wars → Prueba de las arenas en Play**: elegir arena y alternarlas (teclado y mando); puntos de inicio con 2 y 6 participantes (individual y equipos) en las dos arenas: separados, en suelo libre y con camino a todos; un bot que rodea la fuente por el oeste y por el este, y que con un muro de hielo cerrando el paso oeste llega por el otro lado; ángulos del Claustro (línea de fuego que corta un pilar, empujón que saca de la cobertura); copa con arenas alternas (Patio → Claustro → Claustro tras empate → Patio, cada mapa limpio y los mismos magos); y una ronda observada en el Claustro con estadísticas de fuego, hielo, agua y navegación. Informe en `PrototypeChecks/arenas/informe.txt` (`-magicwars-maptest` en el ejecutable). En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local y `MagicWars.exe -magicwars-battletest -magicwars-battle-out <carpeta>` la de la batalla y `MagicWars.exe -magicwars-cuptest -magicwars-cup-out <carpeta>` la de la copa. No toques el ratón ni el teclado mientras se ejecuta.
 - **Ajustes guardados en el ejecutable**: en PowerShell, desde la carpeta del proyecto, `.\Herramientas\probar-ajustes-exe.ps1`. Abre el juego tres veces: cambia los ajustes (teclado, mando virtual y un clic de ratón real enviado a la ventana) y sale por el menú; al reabrir comprueba que siguen igual y que se aplican (volumen, rival en Difícil, cámara quieta) y restaura con un clic; al abrir por tercera vez comprueba los originales y borra su perfil de prueba. Informes y capturas en `PrototypeChecks/ejecutable/ajustes/`; `registro.txt` muestra lo que quedó en el registro de Windows tras cada arranque.
 
@@ -304,6 +324,7 @@ Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.PlayMod
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.LocalPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BattlePlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.CupPlaySmokeTest.Run
+Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.MapPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
@@ -320,7 +341,9 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | `etapa4-agua` | Fuego, hielo, agua y ajustes |
 | `etapa5-batalla` | Batalla de magos de 2 a 6 con personas y bots |
 | `antes-etapa6-copa` | Punto de recuperación justo antes de la copa (igual que `etapa5-batalla`) |
-| `etapa6-copa` | Esta versión: Copa de la Academia y equipos |
+| `etapa6-copa` | Copa de la Academia y equipos |
+| `antes-etapa7` | Punto de recuperación antes de las arenas (igual que `etapa6-copa`) |
+| `etapa7-arenas` | Claustro de las Fuentes y copas con arenas alternas |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 

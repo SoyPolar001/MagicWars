@@ -44,23 +44,29 @@ namespace MagicWars
             new Color(1, .42f, .7f),
         };
 
-        /// <summary>Puntos de inicio, en el orden en que se reparten: con dos participantes quedan enfrentados (sur y norte).</summary>
-        public static readonly Vector3[] Spawns =
-        {
-            new Vector3(0, 0, -6.8f),
-            new Vector3(0, 0, 7.1f),
-            new Vector3(-8.2f, 0, -4.6f),
-            new Vector3(8.2f, 0, 4.4f),
-            new Vector3(8.2f, 0, -4.6f),
-            new Vector3(-8.2f, 0, 4.4f),
-        };
+        /// <summary>Puntos de inicio del mapa actual, en el orden en que se reparten (con dos participantes quedan enfrentados).</summary>
+        public static Vector3[] Spawns => ArenaMaps.Def.Spawns;
+        /// <summary>Puntos de inicio por equipo en el mapa actual: el ▲ Triángulo empieza al sur y el ■ Cuadrado al norte.</summary>
+        public static Vector3[][] TeamSpawns => ArenaMaps.Def.TeamSpawns;
 
-        /// <summary>Puntos de inicio por equipo: el ▲ Triángulo empieza al sur y el ■ Cuadrado al norte.</summary>
-        public static readonly Vector3[][] TeamSpawns =
+        /// <summary>Arena elegida en la sala (en la copa con arenas alternas, la de la primera ronda).</summary>
+        public static ArenaMapId Map { get; private set; } = ArenaMapId.Patio;
+        /// <summary>Copa: alternar arenas tras cada ronda decidida (un empate repite la arena).</summary>
+        public static bool RotateMaps { get; private set; }
+
+        public static void SetMap(ArenaMapId map)
         {
-            new[] { new Vector3(0, 0, -6.8f), new Vector3(-8.2f, 0, -4.6f), new Vector3(8.2f, 0, -4.6f), new Vector3(-4.6f, 0, -7.4f), new Vector3(4.6f, 0, -7.4f) },
-            new[] { new Vector3(0, 0, 7.1f), new Vector3(8.2f, 0, 4.4f), new Vector3(-8.2f, 0, 4.4f), new Vector3(4.6f, 0, 7.4f), new Vector3(-4.6f, 0, 7.4f) },
-        };
+            Map = map;
+            Say("Arena: " + ArenaMaps.Name(map));
+        }
+
+        public static void ToggleMap() => SetMap(ArenaMaps.Next(Map));
+
+        public static void SetRotateMaps(bool on)
+        {
+            RotateMaps = on;
+            Say(on ? "Copa con arenas alternas: empieza en " + ArenaMaps.Name(Map) : "Toda la copa en " + ArenaMaps.Name(Map));
+        }
 
         /// <summary>Equipos: nombre y emblema distintos por forma (no solo por color).</summary>
         public static readonly string[] TeamNames = { "TRIÁNGULO", "CUADRADO" };
@@ -101,6 +107,8 @@ namespace MagicWars
             Format = BattleFormat.Quick;
             CupGoal = DefaultGoal;
             TeamMode = false;
+            Map = ArenaMapId.Patio;
+            RotateMaps = false;
             Notice = "";
             NoticeTime = -10;
             Rejected = 0;

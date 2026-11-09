@@ -10,6 +10,7 @@ namespace MagicWars
     public sealed class WaterSpells : SpellKit
     {
         LineRenderer arc;
+        float lastDenied = -10;
         MeshRenderer area, edge, center;
 
         WaterValues V => Values.Agua ??= new WaterValues();
@@ -25,6 +26,8 @@ namespace MagicWars
 
         /// <summary>La vista previa del charco cubre el centro de un sello en aviso (lo apagaría).</summary>
         public bool PreviewCoversSeal { get; private set; }
+        /// <summary>La vista previa cae sobre la fuente u otro obstáculo: el charco no se puede colocar ahí (se ve en rojo).</summary>
+        public bool PreviewBlocked { get; private set; }
         /// <summary>Vista previa visible ahora, su centro y su radio (para las pruebas).</summary>
         public bool PreviewVisible => area && area.enabled;
         public Vector3 PreviewCenter => area ? new Vector3(area.transform.position.x, 0, area.transform.position.z) : Vector3.zero;
@@ -40,8 +43,21 @@ namespace MagicWars
             ArenaAudio.Play(Sfx.WaterCast, muzzle, .6f, .08f, look.Pitch);
         }
 
+        /// <summary>¿El centro del charco caería sobre la fuente u otro obstáculo? Ahí no se puede colocar.</summary>
+        public static bool Blocked(Vector3 point) => ArenaMaps.BlockAt(WaterPuddle.ClampToArena(point)) != null;
+
         public override bool CastSecondary(Wizard wizard, Vector3 point)
         {
+            if (Blocked(point))
+            {
+                if (Time.time - lastDenied > .5f)
+                {
+                    lastDenied = Time.time;
+                    Fx.Text(WaterPuddle.ClampToArena(point) + Vector3.up * 1.2f, "No cabe: " + ArenaMaps.BlockAt(WaterPuddle.ClampToArena(point)).ToLowerInvariant(), new Color(1, .55f, .5f), .8f);
+                    ArenaAudio.Play(Sfx.Denied, point, .6f, 0);
+                }
+                return false;
+            }
             WaterPuddle.Cast(point, wizard);
             Fx.Sparks(wizard.transform.position + Vector3.up * 1.4f, wizard.Look.Light, 6, 2, .1f, .3f, Vector3.up);
             return true;
@@ -74,16 +90,17 @@ namespace MagicWars
             Vector3 point = WaterPuddle.ClampToArena(wizard.TargetPoint);
             float radius = V.RadioCharco;
             bool ready = wizard.SecondaryWait <= 0;
-            PreviewCoversSeal = WaterPuddle.SealUnder(point, radius) != null;
+            PreviewBlocked = Blocked(point);
+            PreviewCoversSeal = !PreviewBlocked && WaterPuddle.SealUnder(point, radius) != null;
             float pulse = .75f + Mathf.Sin(Time.time * (PreviewCoversSeal ? 14 : 6)) * .25f;
-            Color color = !ready ? new Color(.7f, .72f, .78f, .35f) : PreviewCoversSeal ? new Color(1, 1, 1, .95f * pulse) : WithAlpha(look.Light, .85f * pulse);
+            Color color = !ready ? new Color(.7f, .72f, .78f, .35f) : PreviewBlocked ? new Color(1, .35f, .3f, .9f) : PreviewCoversSeal ? new Color(1, 1, 1, .95f * pulse) : WithAlpha(look.Light, .85f * pulse);
             area.transform.position = point + Vector3.up * .028f;
             area.transform.localScale = new Vector3(radius, 1, radius);
             edge.transform.position = point + Vector3.up * .03f;
             edge.transform.localScale = new Vector3(radius, 1, radius);
             edge.transform.Rotate(0, Time.deltaTime * 25, 0);
             center.transform.position = point + Vector3.up * .032f;
-            Fx.SetColor(area, ready ? WithAlpha(PreviewCoversSeal ? Color.white : look.Light, .16f) : new Color(.7f, .72f, .78f, .08f));
+            Fx.SetColor(area, ready ? WithAlpha(PreviewBlocked ? new Color(1, .35f, .3f) : PreviewCoversSeal ? Color.white : look.Light, .16f) : new Color(.7f, .72f, .78f, .08f));
             Fx.SetColor(edge, color);
             Fx.SetColor(center, color);
             // Arco desde el bastón hasta el centro: dónde caerá.
