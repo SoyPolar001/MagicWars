@@ -9,6 +9,9 @@ namespace MagicWars
     /// Rondas del duelo y de la Batalla de magos: cuenta atrás (sin combate) → combate → resultado (sin combate) → revancha.
     /// En el duelo la ronda acaba con la primera caída. En la batalla los eliminados esperan y gana el último mago en pie;
     /// si los últimos caen a la vez (dentro de <see cref="DrawWindow"/>), es empate.
+    /// Por equipos, la ronda la gana el último equipo con algún mago en pie.
+    /// En la Copa de la Academia cada ronda ganada suma un punto (al mago o a su equipo); un empate repite la ronda sin puntos;
+    /// quien llega a la meta es campeón y la copa termina (se puede empezar otra con el marcador a cero).
     /// La revancha reutiliza los mismos magos: no crea personajes, sistemas de efectos ni fuentes de sonido nuevas.
     /// </summary>
     public sealed class DuelMatch : MonoBehaviour
@@ -24,7 +27,7 @@ namespace MagicWars
         public int PlayerWins { get; private set; }
         public int RivalWins { get; private set; }
         public bool PlayerWon { get; private set; }
-        public bool CanRematch => State == RoundState.Over && Timer >= RematchDelay;
+        public bool CanRematch => State == RoundState.Over && Timer >= RematchDelay && !CupOver;
         public int Resets { get; private set; }
 
         /// <summary>Batalla de magos (todos contra todos) en lugar de duelo.</summary>
@@ -41,6 +44,39 @@ namespace MagicWars
         readonly Dictionary<Wizard, float> fallTime = new Dictionary<Wizard, float>();
         public int AliveCount { get { int n = 0; foreach (var w in Fighters) if (w && !w.IsDead) n++; return n; } }
 
+        /// <summary>Batalla por equipos (▲ Triángulo contra ■ Cuadrado).</summary>
+        public bool TeamMode { get; private set; }
+        /// <summary>Victorias de cada equipo (0 = ▲, 1 = ■).</summary>
+        public readonly int[] TeamWins = new int[2];
+        /// <summary>Equipo ganador de la ronda (-1 si no hay equipos, empate o la ronda sigue).</summary>
+        public int WinnerTeam { get; private set; } = -1;
+        /// <summary>Copa de la Academia: meta de victorias y si ya hay campeón.</summary>
+        public bool Cup { get; private set; }
+        public int Goal { get; private set; }
+        public bool CupOver { get; private set; }
+        /// <summary>Copas completas jugadas con este grupo (la primera es la 1).</summary>
+        public int CupNumber { get; private set; } = 1;
+        /// <summary>La ronda actual repite una que acabó en empate (sin puntos).</summary>
+        public bool Replay { get; private set; }
+        public bool CanStartNewCup => State == RoundState.Over && Timer >= RematchDelay && CupOver;
+
+        /// <summary>Equipos (o magos, en individual) que siguen con alguien en pie.</summary>
+        public int AliveSides
+        {
+            get
+            {
+                if (!TeamMode) return AliveCount;
+                bool a = false, b = false;
+                foreach (var w in Fighters) if (w && !w.IsDead) { if (w.Look.TeamIndex == 1) b = true; else a = true; }
+                return (a ? 1 : 0) + (b ? 1 : 0);
+            }
+        }
+
+        /// <summary>Puntos de un mago en el marcador: los suyos en individual o los de su equipo.</summary>
+        public int ScoreOf(Wizard wizard) => !wizard ? 0 : TeamMode && wizard.Look.TeamIndex >= 0 ? TeamWins[wizard.Look.TeamIndex] : wizard.Slot >= 0 ? SlotWins[wizard.Slot] : 0;
+        /// <summary>Victorias que le faltan a un mago (o a su equipo) para llevarse la copa.</summary>
+        public int RemainingFor(Wizard wizard) => Mathf.Max(0, Goal - ScoreOf(wizard));
+
         Wizard player, rival;
         bool initialized, deciding;
         float decideTimer;
@@ -55,6 +91,9 @@ namespace MagicWars
             player = ArenaWorld.Player;
             rival = ArenaWorld.Rival;
             IsBattle = ArenaWorld.Mode == ArenaMode.Battle;
+            TeamMode = IsBattle && BattleRoster.TeamMode;
+            Cup = IsBattle && BattleRoster.IsCup;
+            Goal = Cup ? BattleRoster.CupGoal : 0;
             Fighters.Clear();
             foreach (var wizard in ArenaWorld.Wizards) if (wizard) Fighters.Add(wizard);
             foreach (var wizard in Fighters) wizard.Died += OnWizardDied;
@@ -98,7 +137,7 @@ namespace MagicWars
             else if (State == RoundState.Fight && deciding)
             {
                 decideTimer += Time.deltaTime;
-                if (decideTimer >= DrawWindow || AliveCount == 0) FinishBattleRound();
+                if (decideTimer >= DrawWindow || AliveSides == 0) FinishBattleRound();
             }
         }
 
@@ -109,8 +148,8 @@ namespace MagicWars
             {
                 // Batalla: el eliminado espera; la ronda acaba cuando queda uno (o ninguno) en pie.
                 if (!fallTime.ContainsKey(wizard)) { fallTime[wizard] = Time.time; Eliminated.Add(wizard); }
-                if (AliveCount == 0) { FinishBattleRound(); return; }
-                if (AliveCount <= 1 && !deciding) { deciding = true; decideTimer = 0; }
+                if (AliveSides == 0) { FinishBattleRound(); return; }
+                if (AliveSides <= 1 && !deciding) { deciding = true; decideTimer = 0; }
                 if (!deciding && Application.isPlaying)
                     Fx.Text(wizard.transform.position + Vector3.up * 2.8f, BattleRoster.Label(wizard.Slot) + " ELIMINADO", wizard.Look.Marker, 1.1f);
                 return;
@@ -129,11 +168,16 @@ namespace MagicWars
             if (State != RoundState.Fight) return;
             deciding = false;
             Winner = null;
+            WinnerTeam = -1;
             foreach (var wizard in Fighters) if (wizard && !wizard.IsDead) { Winner = wizard; break; }
             Draw = Winner == null;
             if (Draw) Draws++;
+            else if (TeamMode && Winner.Look.TeamIndex >= 0) { WinnerTeam = Winner.Look.TeamIndex; TeamWins[WinnerTeam]++; }
             else if (Winner.Slot >= 0) SlotWins[Winner.Slot]++;
-            PlayerWon = Winner && Winner == ArenaWorld.Player;
+            var me = ArenaWorld.Player;
+            PlayerWon = Winner && (Winner == me || TeamMode && me && me.Look.TeamIndex == WinnerTeam);
+            // Copa: quien llega a la meta es campeón.
+            if (Cup && !Draw && ScoreOf(Winner) >= Goal) CupOver = true;
             State = RoundState.Over;
             Timer = 0;
             ClearCombat(true);
@@ -144,7 +188,24 @@ namespace MagicWars
         public bool Rematch()
         {
             if (!CanRematch) return false;
-            Round++;
+            // En la copa, un empate repite la ronda: mismo número y sin puntos.
+            Replay = Cup && Draw;
+            if (!Replay) Round++;
+            ResetRound();
+            return true;
+        }
+
+        /// <summary>Otra copa con el mismo grupo: marcador a cero y ronda 1.</summary>
+        public bool NewCup()
+        {
+            if (!CanStartNewCup) return false;
+            System.Array.Clear(SlotWins, 0, SlotWins.Length);
+            System.Array.Clear(TeamWins, 0, TeamWins.Length);
+            Draws = 0;
+            Round = 1;
+            Replay = false;
+            CupOver = false;
+            CupNumber++;
             ResetRound();
             return true;
         }
@@ -170,6 +231,7 @@ namespace MagicWars
             fallTime.Clear();
             deciding = false;
             Winner = null;
+            WinnerTeam = -1;
             Draw = false;
             Resets++;
             BeginCountdown();

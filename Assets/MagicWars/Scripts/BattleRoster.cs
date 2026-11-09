@@ -7,6 +7,9 @@ namespace MagicWars
     /// <summary>Quién ocupa un lugar de la batalla.</summary>
     public enum SlotKind { Empty, Keyboard, Pad, Bot }
 
+    /// <summary>Partida rápida (rondas sueltas con revancha) o Copa de la Academia (gana quien llega antes a la meta de victorias).</summary>
+    public enum BattleFormat { Quick, Cup }
+
     /// <summary>Un lugar de la Batalla de magos (J1 a J6).</summary>
     public sealed class BattleSlot
     {
@@ -14,6 +17,8 @@ namespace MagicWars
         /// <summary>Mando asignado (solo personas con mando). Se conserva aunque se desconecte: al volver controla al mismo mago.</summary>
         public Gamepad Pad;
         public Element Element = Element.Fire;
+        /// <summary>Equipo en el modo por equipos: 0 = ▲ Triángulo, 1 = ■ Cuadrado.</summary>
+        public int Team;
         public bool Human => Kind == SlotKind.Keyboard || Kind == SlotKind.Pad;
         public bool Taken => Kind != SlotKind.Empty;
     }
@@ -50,8 +55,32 @@ namespace MagicWars
             new Vector3(-8.2f, 0, 4.4f),
         };
 
-        /// <summary>Bot resaltado en la sala (para cambiar su elemento o quitarlo con teclado o mando); -1 si no hay.</summary>
-        public static int BotCursor { get; private set; } = -1;
+        /// <summary>Puntos de inicio por equipo: el ▲ Triángulo empieza al sur y el ■ Cuadrado al norte.</summary>
+        public static readonly Vector3[][] TeamSpawns =
+        {
+            new[] { new Vector3(0, 0, -6.8f), new Vector3(-8.2f, 0, -4.6f), new Vector3(8.2f, 0, -4.6f), new Vector3(-4.6f, 0, -7.4f), new Vector3(4.6f, 0, -7.4f) },
+            new[] { new Vector3(0, 0, 7.1f), new Vector3(8.2f, 0, 4.4f), new Vector3(-8.2f, 0, 4.4f), new Vector3(4.6f, 0, 7.4f), new Vector3(-4.6f, 0, 7.4f) },
+        };
+
+        /// <summary>Equipos: nombre y emblema distintos por forma (no solo por color).</summary>
+        public static readonly string[] TeamNames = { "TRIÁNGULO", "CUADRADO" };
+        public static readonly string[] TeamEmblems = { "▲", "■" };
+        public static readonly Color[] TeamColors = { new Color(1, .78f, .3f), new Color(.62f, .8f, 1) };
+        public static string TeamTag(int team) => TeamEmblems[Mathf.Clamp(team, 0, 1)] + " " + TeamNames[Mathf.Clamp(team, 0, 1)];
+
+        /// <summary>Formato elegido en la sala y meta de la copa (2, 3 o 5 victorias; 3 al empezar).</summary>
+        public static BattleFormat Format { get; private set; } = BattleFormat.Quick;
+        public static readonly int[] Goals = { 2, 3, 5 };
+        public const int DefaultGoal = 3;
+        public static int CupGoal { get; private set; } = DefaultGoal;
+        public static bool IsCup => Format == BattleFormat.Cup;
+        /// <summary>Individual (cada mago por su cuenta) o por equipos (dos equipos).</summary>
+        public static bool TeamMode { get; private set; }
+
+        /// <summary>Participante resaltado en la sala (para cambiarlo de equipo; si es un bot, también su elemento o quitarlo); -1 si no hay.</summary>
+        public static int Cursor { get; private set; } = -1;
+        /// <summary>El resaltado, solo si es un bot.</summary>
+        public static int BotCursor => Cursor >= 0 && Slots[Cursor].Kind == SlotKind.Bot ? Cursor : -1;
         /// <summary>Último aviso de la sala (lugar ocupado, sala completa...) y cuándo se dio.</summary>
         public static string Notice { get; private set; } = "";
         public static float NoticeTime { get; private set; } = -10;
@@ -67,8 +96,11 @@ namespace MagicWars
 
         public static void Reset()
         {
-            foreach (var slot in Slots) { slot.Kind = SlotKind.Empty; slot.Pad = null; slot.Element = Element.Fire; }
-            BotCursor = -1;
+            foreach (var slot in Slots) { slot.Kind = SlotKind.Empty; slot.Pad = null; slot.Element = Element.Fire; slot.Team = 0; }
+            Cursor = -1;
+            Format = BattleFormat.Quick;
+            CupGoal = DefaultGoal;
+            TeamMode = false;
             Notice = "";
             NoticeTime = -10;
             Rejected = 0;
@@ -115,7 +147,79 @@ namespace MagicWars
         public static string StartProblem =>
             Humans == 0 ? "Falta al menos una persona (teclado o mando)" :
             Count < 2 ? "Falta un rival: añade un bot o que se una otra persona" :
+            TeamMode && (TeamSize(0) == 0 || TeamSize(1) == 0) ? "Cada equipo necesita al menos un participante" :
             Missing ? Label(MissingSlot) + " no tiene mando conectado" : "";
+
+        // ---------- Formato y equipos ----------
+
+        public static int TeamSize(int team) { int n = 0; foreach (var s in Slots) if (s.Taken && s.Team == team) n++; return n; }
+        static int TeamHumans(int team) { int n = 0; foreach (var s in Slots) if (s.Human && s.Team == team) n++; return n; }
+        /// <summary>Equipo con menos participantes (en empate, el ▲ Triángulo).</summary>
+        static int SmallerTeam() => TeamSize(1) < TeamSize(0) ? 1 : 0;
+
+        public static void SetFormat(BattleFormat format, int goal = 0)
+        {
+            Format = format;
+            if (goal > 0) CupGoal = Mathf.Clamp(goal, 1, 9);
+            Say(IsCup ? "Copa de la Academia a " + CupGoal + " victorias" : "Partida rápida");
+        }
+
+        /// <summary>Partida rápida ↔ Copa (F en el teclado, Select en el mando). La copa conserva la meta elegida (3 al principio).</summary>
+        public static void ToggleFormat() => SetFormat(IsCup ? BattleFormat.Quick : BattleFormat.Cup);
+
+        /// <summary>Meta de la copa: 2 → 3 → 5 → 2 (V en el teclado, L3 en el mando). Elegir meta activa la copa.</summary>
+        public static void CycleGoal()
+        {
+            int i = System.Array.IndexOf(Goals, CupGoal);
+            SetFormat(BattleFormat.Cup, Goals[(i + 1 + Goals.Length) % Goals.Length]);
+        }
+
+        /// <summary>Activa o quita los equipos. Al activarlos se reparte de forma equilibrada.</summary>
+        public static void SetTeamMode(bool on)
+        {
+            TeamMode = on;
+            if (on) Balance();
+            else Say("Modo individual: cada mago por su cuenta");
+        }
+
+        /// <summary>
+        /// Reparto equilibrado: las personas se alternan entre los dos equipos y los bots completan el más pequeño.
+        /// Con seis participantes queda un 3 contra 3; tú y dos bots contra tres bots, por ejemplo.
+        /// </summary>
+        public static void Balance()
+        {
+            foreach (var s in Slots) s.Team = -1;
+            int next = 0;
+            foreach (var s in Slots) if (s.Human) { s.Team = next; next = 1 - next; }
+            foreach (var s in Slots)
+                if (s.Kind == SlotKind.Bot)
+                {
+                    int a = 0, b = 0;
+                    foreach (var o in Slots) if (o.Taken && o.Team == 0) a++; else if (o.Taken && o.Team == 1) b++;
+                    s.Team = b < a ? 1 : 0;
+                }
+            foreach (var s in Slots) if (s.Team < 0) s.Team = 0;
+            Say($"Equipos repartidos: {TeamTag(0)} {TeamSize(0)} contra {TeamTag(1)} {TeamSize(1)}");
+        }
+
+        public static void SetTeam(int slot, int team)
+        {
+            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            Slots[slot].Team = Mathf.Clamp(team, 0, 1);
+            Say(Label(slot) + " pasa al equipo " + TeamTag(Slots[slot].Team));
+        }
+
+        public static void ToggleTeam(int slot)
+        {
+            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            SetTeam(slot, 1 - Slots[slot].Team);
+        }
+
+        /// <summary>Bando de combate de un lugar: su equipo en el modo por equipos o uno propio en el individual.</summary>
+        public static int CombatTeam(int slot) => TeamMode ? 100 + Slots[slot].Team : Team(slot);
+
+        /// <summary>¿Son aliados (mismo equipo en el modo por equipos)?</summary>
+        public static bool Allies(int a, int b) => TeamMode && a >= 0 && b >= 0 && a != b && Slots[a].Team == Slots[b].Team;
         public static bool CanStart => StartProblem.Length == 0;
 
         /// <summary>La persona de teclado y ratón ocupa el primer lugar libre. Solo puede haber una.</summary>
@@ -124,9 +228,10 @@ namespace MagicWars
             if (KeyboardSlot >= 0) { Say("Ya hay una persona con teclado y ratón (" + Label(KeyboardSlot) + "): las demás usan mando", true); return -1; }
             int slot = FirstFree();
             if (slot < 0) { Say("La batalla está completa: 6 de 6 lugares", true); return -1; }
+            Slots[slot].Team = SmallerTeam();
             Slots[slot].Kind = SlotKind.Keyboard;
             Slots[slot].Pad = null;
-            Say(Label(slot) + " se une con teclado y ratón");
+            Say(Label(slot) + " se une con teclado y ratón" + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
             ArenaAudio.PlayUi(Sfx.Ready, .8f);
             return slot;
         }
@@ -139,9 +244,10 @@ namespace MagicWars
             if (own >= 0) return own;
             int slot = FirstFree();
             if (slot < 0) { Say("La batalla está completa: 6 de 6 lugares", true); return -1; }
+            Slots[slot].Team = SmallerTeam();
             Slots[slot].Kind = SlotKind.Pad;
             Slots[slot].Pad = pad;
-            Say(Label(slot) + " se une con " + pad.displayName);
+            Say(Label(slot) + " se une con " + pad.displayName + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
             ArenaAudio.PlayUi(Sfx.Ready, .8f);
             return slot;
         }
@@ -163,6 +269,7 @@ namespace MagicWars
             Say(Label(slot) + " deja su lugar");
             Slots[slot].Kind = SlotKind.Empty;
             Slots[slot].Pad = null;
+            if (Cursor == slot) Cursor = -1;
             return true;
         }
 
@@ -178,11 +285,12 @@ namespace MagicWars
                 return -1;
             }
             int before = Bots;
+            Slots[slot].Team = SmallerTeam();
             Slots[slot].Kind = SlotKind.Bot;
             Slots[slot].Pad = null;
             Slots[slot].Element = element ?? ArenaSession.Selectable[before % ArenaSession.Selectable.Length];
-            BotCursor = slot;
-            Say("Bot añadido en " + Label(slot));
+            Cursor = slot;
+            Say("Bot añadido en " + Label(slot) + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
             ArenaAudio.PlayUi(Sfx.Ready, .8f);
             return slot;
         }
@@ -192,8 +300,8 @@ namespace MagicWars
             if (slot < 0 || slot >= Size || Slots[slot].Kind != SlotKind.Bot) return false;
             Slots[slot].Kind = SlotKind.Empty;
             Say("Bot de " + Label(slot) + " quitado");
-            if (BotCursor == slot) MoveBotCursor(1);
-            if (BotCursor == slot) BotCursor = -1;
+            if (Cursor == slot) MoveCursor(1);
+            if (Cursor == slot) Cursor = -1;
             return true;
         }
 
@@ -218,17 +326,20 @@ namespace MagicWars
             Slots[slot].Element = list[((i < 0 ? 0 : i) + direction + list.Length) % list.Length];
         }
 
-        /// <summary>Resalta el bot siguiente (+1) o anterior (-1).</summary>
-        public static void MoveBotCursor(int direction)
+        /// <summary>Resalta el participante siguiente (+1) o anterior (-1): personas y bots.</summary>
+        public static void MoveCursor(int direction)
         {
-            var bots = new List<int>();
-            for (int i = 0; i < Size; i++) if (Slots[i].Kind == SlotKind.Bot) bots.Add(i);
-            if (bots.Count == 0) { BotCursor = -1; return; }
-            int at = bots.IndexOf(BotCursor);
-            BotCursor = at < 0 ? bots[direction < 0 ? bots.Count - 1 : 0] : bots[(at + (direction < 0 ? -1 : 1) + bots.Count) % bots.Count];
+            var taken = new List<int>();
+            for (int i = 0; i < Size; i++) if (Slots[i].Taken) taken.Add(i);
+            if (taken.Count == 0) { Cursor = -1; return; }
+            int at = taken.IndexOf(Cursor);
+            Cursor = at < 0 ? taken[direction < 0 ? taken.Count - 1 : 0] : taken[(at + (direction < 0 ? -1 : 1) + taken.Count) % taken.Count];
         }
 
-        public static void SelectBot(int slot) { if (slot >= 0 && slot < Size && Slots[slot].Kind == SlotKind.Bot) BotCursor = slot; }
+        public static void MoveBotCursor(int direction) => MoveCursor(direction);
+
+        public static void Select(int slot) { if (slot < 0) Cursor = -1; else if (slot < Size && Slots[slot].Taken) Cursor = slot; }
+        public static void SelectBot(int slot) => Select(slot);
 
         /// <summary>En la sala, un lugar cuyo mando se desconecta queda libre (en combate se conserva y la ronda se detiene).</summary>
         public static void DropDisconnected()

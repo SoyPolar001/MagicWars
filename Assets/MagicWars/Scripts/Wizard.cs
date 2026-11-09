@@ -122,7 +122,7 @@ namespace MagicWars
         Renderer[] bodyRenderers;
         Transform staffEmber;
         LineRenderer aimLine;
-        MeshRenderer rangeRing, footRing, frostRing;
+        MeshRenderer rangeRing, footRing, frostRing, teamMark;
         TrailRenderer dashTrail;
 
         public CharacterController Motor => motor ? motor : motor = GetComponent<CharacterController>();
@@ -168,6 +168,13 @@ namespace MagicWars
             footRing = Fx.Flat("Marca del mago", Fx.Ring, transform.position + Vector3.up * .03f, .62f, WithAlpha(Look.Marker, .8f), transform);
             frostRing = Fx.Flat("Escarcha (ralentizado)", Fx.DashedRing, transform.position + Vector3.up * .035f, .78f, Color.clear, transform);
             frostRing.enabled = false;
+            // Batalla por equipos: emblema en el suelo que se distingue por la forma (triángulo o cuadrado), no solo por el color.
+            if (Look.TeamIndex >= 0)
+            {
+                bool triangle = Look.TeamIndex == 0;
+                teamMark = Fx.Flat("Emblema de equipo " + BattleRoster.TeamTag(Look.TeamIndex), triangle ? Fx.TriangleRing : Fx.SquareRing,
+                    transform.position + Vector3.up * .028f, triangle ? 1.3f : 1.05f, WithAlpha(BattleRoster.TeamColors[Look.TeamIndex], .85f), transform);
+            }
 
             dashTrail = gameObject.AddComponent<TrailRenderer>();
             dashTrail.sharedMaterial = Fx.Soft;
@@ -449,6 +456,7 @@ namespace MagicWars
             if (Kit) Kit.HideIndicators();
             if (footRing) footRing.enabled = false;
             if (frostRing) frostRing.enabled = false;
+            if (teamMark) teamMark.enabled = false;
         }
 
         void UpdateFeedback(float dt)
@@ -472,6 +480,8 @@ namespace MagicWars
             if (staffEmber) staffEmber.localScale = Vector3.one * (.24f + telegraph * .22f) * (1 + (Mathf.PerlinNoise(Time.time * 6, Team) - .5f) * .2f);
             if (telegraph > 0 && UnityEngine.Random.value < .3f && staffEmber) Fx.Embers(staffEmber.position, Look.Trail, 1, .05f, .16f, .35f);
             if (footRing) Fx.SetColor(footRing, IsDodging ? WithAlpha(Look.Light, 1) : WithAlpha(Look.Marker, CombatActive ? .8f : .45f));
+            // El emblema no gira con el mago: el triángulo apunta siempre hacia arriba en pantalla y el cuadrado queda recto.
+            if (teamMark) teamMark.transform.rotation = Quaternion.Euler(0, Look.TeamIndex == 0 ? -90 : 45, 0);
             // Ralentizado: anillo de escarcha bajo los pies y copos que caen.
             if (frostRing)
             {
@@ -590,6 +600,7 @@ namespace MagicWars
             Fx.Tint(bodyRenderers, null);
             if (dashTrail) { dashTrail.emitting = false; dashTrail.Clear(); }
             if (footRing) footRing.enabled = true;
+            if (teamMark) teamMark.enabled = true;
             if (frostRing) frostRing.enabled = false;
             if (Brain) Brain.ResetBrain();
         }

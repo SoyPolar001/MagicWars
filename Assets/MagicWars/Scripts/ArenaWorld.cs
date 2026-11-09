@@ -290,17 +290,22 @@ namespace MagicWars
         {
             Wizard keyboard = null, firstHuman = null;
             int order = 0;
+            var teamOrder = new int[2];
             for (int slot = 0; slot < BattleRoster.Size; slot++)
             {
                 var place = BattleRoster.Slots[slot];
                 if (!place.Taken) continue;
-                Vector3 spawn = BattleRoster.Spawns[order++ % BattleRoster.Spawns.Length];
+                // Por equipos: cada equipo empieza en su lado de la arena (▲ al sur, ■ al norte).
+                Vector3 spawn = BattleRoster.TeamMode
+                    ? BattleRoster.TeamSpawns[place.Team][teamOrder[place.Team]++ % BattleRoster.TeamSpawns[place.Team].Length]
+                    : BattleRoster.Spawns[order++ % BattleRoster.Spawns.Length];
                 Vector3 facing = -new Vector3(spawn.x, 0, spawn.z);
                 facing = facing.sqrMagnitude > .01f ? facing.normalized : Vector3.forward;
                 string element = ElementSettings.Name(place.Element);
                 string name = BattleRoster.Label(slot) + " · " + (place.Human ? element + (place.Kind == SlotKind.Keyboard ? " (teclado y ratón)" : " (mando)") : "bot de " + element.ToLowerInvariant());
                 var look = WizardLook.ForSlot(place.Element, slot, SlotBand(slot));
-                var wizard = SpawnWizard(root, name, spawn, facing, look, BattleRoster.Team(slot), place.Human, place.Element);
+                if (BattleRoster.TeamMode) name += " · equipo " + BattleRoster.TeamTag(place.Team);
+                var wizard = SpawnWizard(root, name, spawn, facing, look, BattleRoster.CombatTeam(slot), place.Human, place.Element);
                 if (place.Human)
                 {
                     ((PlayerWizardInput)wizard.Brain).BattleSlot = slot;

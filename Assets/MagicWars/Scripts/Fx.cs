@@ -97,6 +97,10 @@ namespace MagicWars
         public static Mesh Hexagon { get { if (!hexagon) hexagon = BuildRing(0, 6, 0, .75f, 1); return hexagon; } }
         public static Mesh HexRing { get { if (!hexRing) hexRing = BuildRing(.86f, 6, 0, 1, 1); return hexRing; } }
         static Mesh hexagon, hexRing;
+        /// <summary>Contornos de los emblemas de equipo: triángulo (▲) y cuadrado (■).</summary>
+        public static Mesh TriangleRing { get { if (!triangleRing) triangleRing = BuildRing(.8f, 3, 0, 1, 1); return triangleRing; } }
+        public static Mesh SquareRing { get { if (!squareRing) squareRing = BuildRing(.84f, 4, 0, 1, 1); return squareRing; } }
+        static Mesh triangleRing, squareRing;
 
         /// <summary>Malla plana (plano XZ) de radio 1. inner = 0 crea un disco.</summary>
         static Mesh BuildRing(float inner, int segments, int dashes, float innerAlpha, float outerAlpha)

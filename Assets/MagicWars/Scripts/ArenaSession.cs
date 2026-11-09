@@ -263,7 +263,18 @@ namespace MagicWars
         }
 
         /// <summary>Revancha si la ronda terminó (Enter, R o el botón).</summary>
-        public bool RequestRematch() => IsDuel && Duel && Duel.Rematch();
+        public bool RequestRematch() => IsDuel && Duel && (Duel.CupOver ? Duel.NewCup() : Duel.Rematch());
+
+        /// <summary>Copa terminada: otra copa con el mismo grupo (marcador a cero).</summary>
+        public bool RequestNewCup() => IsBattle && Duel && Duel.NewCup();
+
+        /// <summary>Al terminar una ronda de la batalla: volver a la sala con los mismos participantes y opciones.</summary>
+        public bool ReturnToBattleLobby()
+        {
+            if (!IsBattle || !Duel || Duel.State != RoundState.Over) return false;
+            OpenBattleLobby();
+            return true;
+        }
 
         public void RestartCurrent()
         {
@@ -379,6 +390,7 @@ namespace MagicWars
             if (keys.escapeKey.wasPressedThisFrame && Player && (IsDuel || !Player.IsDead)) SetPaused(!Paused);
             if ((Paused || over || (Player && Player.IsDead)) && keys.mKey.wasPressedThisFrame) { OpenMenu(); return; }
             if (Paused && !InputLost && keys.oKey.wasPressedThisFrame) { OpenSettings(); return; }
+            if (over && IsBattle && !Paused && keys.backspaceKey.wasPressedThisFrame) { ReturnToBattleLobby(); return; }
             if (over && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.rKey.wasPressedThisFrame))
             {
                 RequestRematch();
@@ -471,8 +483,10 @@ namespace MagicWars
 
         /// <summary>
         /// Sala de la batalla. Teclado: Espacio se une (solo un lugar de teclado y ratón), A / D o ← / → cambia tu elemento,
-        /// B añade un bot, ↑ / ↓ elige bot, Q / E cambia su elemento, Supr lo quita, Retroceso te quita, Enter empieza, Esc vuelve.
-        /// Mando: A se une, cruceta ◄ ► elemento, X añade bot, ▲ ▼ elige bot, LB / RB su elemento, Y lo quita, B te quita, Start empieza.
+        /// B añade un bot, ↑ / ↓ elige participante, Q / E cambia el elemento del bot elegido, Supr lo quita, Retroceso te quita,
+        /// F partida rápida o copa, V meta de la copa (2, 3 o 5), T individual o equipos, R reparto equilibrado, G cambia de equipo, Enter empieza, Esc vuelve.
+        /// Mando: A se une, cruceta ◄ ► elemento, X añade bot, ▲ ▼ elige participante, LB / RB elemento del bot, Y lo quita, B te quita,
+        /// Select rápida o copa, L3 meta, RT individual o equipos, R3 reparto, LT cambia de equipo, Start empieza.
         /// </summary>
         void HandleBattleLobby()
         {
@@ -491,6 +505,11 @@ namespace MagicWars
                     if (k.backspaceKey.wasPressedThisFrame) BattleRoster.Leave(own);
                 }
                 if (k.bKey.wasPressedThisFrame) BattleRoster.AddBot();
+                if (k.fKey.wasPressedThisFrame) BattleRoster.ToggleFormat();
+                if (k.vKey.wasPressedThisFrame) BattleRoster.CycleGoal();
+                if (k.tKey.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
+                if (k.rKey.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.Balance();
+                if (k.gKey.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : own);
                 if (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) BattleRoster.MoveBotCursor(-1);
                 if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) BattleRoster.MoveBotCursor(1);
                 if (k.qKey.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, -1);
@@ -516,6 +535,11 @@ namespace MagicWars
                 if (pad.leftShoulder.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, -1);
                 if (pad.rightShoulder.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, 1);
                 if (pad.buttonEast.wasPressedThisFrame) BattleRoster.Leave(slot);
+                if (pad.selectButton.wasPressedThisFrame) BattleRoster.ToggleFormat();
+                if (pad.leftStickButton.wasPressedThisFrame) BattleRoster.CycleGoal();
+                if (pad.rightTrigger.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
+                if (pad.rightStickButton.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.Balance();
+                if (pad.leftTrigger.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : slot);
                 if (pad.startButton.wasPressedThisFrame && StartBattle()) return;
             }
         }
@@ -523,16 +547,18 @@ namespace MagicWars
         /// <summary>Mandos durante la batalla: Start pausa, A pide la revancha, Select en pausa vuelve al menú, Y abre ajustes.</summary>
         void HandleBattlePads()
         {
-            bool start = false, confirm = false, back = false, settings = false;
+            bool start = false, confirm = false, back = false, settings = false, lobby = false;
             foreach (var pad in BattlePads())
             {
                 start |= pad.startButton.wasPressedThisFrame;
                 confirm |= pad.buttonSouth.wasPressedThisFrame;
+                lobby |= pad.buttonEast.wasPressedThisFrame;
                 back |= pad.selectButton.wasPressedThisFrame;
                 settings |= pad.buttonNorth.wasPressedThisFrame;
             }
             if (start) SetPaused(!Paused);
-            if (!Paused && Duel && Duel.CanRematch && confirm) RequestRematch();
+            if (!Paused && Duel && (Duel.CanRematch || Duel.CanStartNewCup) && confirm) RequestRematch();
+            if (!Paused && lobby && ReturnToBattleLobby()) return;
             if (!Paused) return;
             if (back) { OpenMenu(); return; }
             if (settings) OpenSettings();

@@ -61,6 +61,8 @@ namespace MagicWars
         public Material BandMaterial;
         /// <summary>Lugar de la batalla (0 = J1 ... 5 = J6); -1 fuera de la batalla.</summary>
         public int Slot = -1;
+        /// <summary>Equipo en la batalla por equipos (0 = ▲ Triángulo, 1 = ■ Cuadrado); -1 si cada uno va por su cuenta.</summary>
+        public int TeamIndex = -1;
 
         public static readonly Color FirstMarker = new Color(1, .45f, .18f);
         public static readonly Color SecondMarker = new Color(.74f, .45f, 1);
@@ -170,6 +172,7 @@ namespace MagicWars
             look.BandMaterial = band;
             look.BeltMaterial = band;
             look.Slot = slot;
+            look.TeamIndex = BattleRoster.TeamMode ? BattleRoster.Slots[slot].Team : -1;
             return look;
         }
 

@@ -13,7 +13,7 @@ namespace MagicWars.Testing
     /// Prueba de la Batalla de magos con dispositivos virtuales (un teclado, un segundo teclado, un ratón y siete mandos),
     /// por la misma ruta que los controles reales. Se lanza con <c>-magicwars-battletest</c> o desde el menú del editor.
     /// </summary>
-    public sealed class BattleAutoPilot : MonoBehaviour
+    public sealed partial class BattleAutoPilot : MonoBehaviour
     {
         public static Action<bool> Finished;
         public static string Output = "PrototypeChecks/batalla";
@@ -33,10 +33,13 @@ namespace MagicWars.Testing
         static void Boot()
         {
             var args = Environment.GetCommandLineArgs();
-            if (!args.Contains("-magicwars-battletest")) return;
-            int outputIndex = Array.IndexOf(args, "-magicwars-battle-out");
+            bool cup = args.Contains("-magicwars-cuptest");
+            if (!cup && !args.Contains("-magicwars-battletest")) return;
+            CupSuite = cup;
+            if (cup) Output = "PrototypeChecks/copa";
+            int outputIndex = Array.IndexOf(args, cup ? "-magicwars-cup-out" : "-magicwars-battle-out");
             if (outputIndex >= 0 && outputIndex + 1 < args.Length) Output = args[outputIndex + 1];
-            new GameObject("Prueba de la batalla de magos").AddComponent<BattleAutoPilot>();
+            new GameObject(cup ? "Prueba de la Copa de la Academia" : "Prueba de la batalla de magos").AddComponent<BattleAutoPilot>();
         }
 
         void Awake() { DontDestroyOnLoad(gameObject); }
@@ -118,6 +121,15 @@ namespace MagicWars.Testing
         void Note(string message) => lines.Add("  " + message);
 
         void Screenshot(string name) { ScreenCapture.CaptureScreenshot(Path.Combine(Output, name + ".png")); }
+
+        /// <summary>Captura y espera a que se escriba al final del fotograma (si no, saldría lo que pase justo después).</summary>
+        IEnumerator Shot(string name)
+        {
+            Screenshot(name);
+            // En el editor por lotes no se dibuja nada y el final de fotograma no llega nunca: allí basta con seguir.
+            if (!Application.isBatchMode) yield return new WaitForEndOfFrame();
+            yield return null;
+        }
 
         IEnumerator Wait(float seconds) { yield return new WaitForSecondsRealtime(seconds); }
 
@@ -222,7 +234,9 @@ namespace MagicWars.Testing
         IEnumerator Run()
         {
             yield return Wait(.5f);
-            foreach (var step in new Func<IEnumerator>[] { FirstTest, TwoParticipants, KeyboardAndFivePads, SixPadsSameElement })
+            var steps = CupSuite ? new Func<IEnumerator>[] { FirstCup, CupWithPads, SixPadsTeams }
+                : new Func<IEnumerator>[] { FirstTest, TwoParticipants, KeyboardAndFivePads, SixPadsSameElement };
+            foreach (var step in steps)
                 for (var e = step(); e.MoveNext();) yield return e.Current;
             ClearStates();
             Session.OpenMenu();
@@ -270,7 +284,7 @@ namespace MagicWars.Testing
             BattleRoster.AddBotAt(cursor, before);
             Check(BattleRoster.Count == 6, "«+ Bot» en el lugar libre lo vuelve a ocupar");
             yield return Wait(.2f);
-            Screenshot("01-sala-teclado-agua-cinco-bots");
+            yield return Shot("01-sala-teclado-agua-cinco-bots");
             yield return KeyTap(Key.Enter);
             yield return Wait(.3f);
             var match = Match;
@@ -292,7 +306,7 @@ namespace MagicWars.Testing
             yield return Wait(.3f);
             Check(HeadsVisible(out string heads), "Los seis indicadores se ven en pantalla, bajo los paneles y sin taparse: " + heads);
             Check(match.State == RoundState.Countdown && wizards.All(w => !w.CombatActive), "Cuenta atrás: nadie lucha todavía");
-            Screenshot("02-cuenta-atras-seis");
+            yield return Shot("02-cuenta-atras-seis");
             yield return Until(() => match.State == RoundState.Fight, 4);
             Check(match.State == RoundState.Fight, "Tras la cuenta atrás empieza el combate");
             keyState = new KeyboardState(Key.W);
@@ -304,7 +318,7 @@ namespace MagicWars.Testing
             mouseState = default;
             Check(player.IsDead || player.PrimaryCasts > 0 && (player.transform.position - start).magnitude > .3f, "Teclado y ratón mueven y hacen disparar a J1");
             yield return Wait(3.5f);
-            Screenshot("03-batalla-en-marcha");
+            yield return Shot("03-batalla-en-marcha");
             Note($"A los 4 s: vivos {match.AliveCount}, disparos de bots {wizards.Where(w => w.Brain is DuelAI).Sum(w => w.PrimaryCasts)}");
             // J1 cae primero (si los bots no lo han hecho ya).
             yield return Kill(player);
@@ -312,7 +326,7 @@ namespace MagicWars.Testing
             Check(player.IsDead && match.Eliminated.Contains(player) && (match.State == RoundState.Fight || match.AliveCount <= 1), $"J1 eliminado: la ronda sigue con {match.AliveCount} magos en pie");
             Check(!player.Motor.enabled, "El caído no estorba (sin colisión)");
             yield return Wait(.3f);
-            Screenshot("04-j1-eliminado-sigue-la-pelea");
+            yield return Shot("04-j1-eliminado-sigue-la-pelea");
             // Mirar cómo termina: tiempo acelerado x4 mientras pelean los bots.
             Time.timeScale = 4;
             float watchStart = Time.realtimeSinceStartup, gameStart = Time.time;
@@ -335,7 +349,7 @@ namespace MagicWars.Testing
             Check(match.Draw || winner && winner.Brain is DuelAI && match.SlotWins[winner.Slot] == 1, match.Draw ? "Resultado: empate" : "Gana " + BattleRoster.Label(winner.Slot) + " (bot) y suma una victoria");
             Check(match.Place(player) == 6 - match.Eliminated.IndexOf(player), $"J1 queda {match.Place(player)}º (cayó el {match.Eliminated.IndexOf(player) + 1}º)");
             yield return Wait(1f);
-            Screenshot("06-resultado");
+            yield return Shot("06-resultado");
             // Revancha con Enter: mismos seis, mismos elementos y dispositivos, marcador conservado.
             var elements = wizards.Select(w => w.Element).ToList();
             var wins = (int[])match.SlotWins.Clone();
@@ -349,7 +363,7 @@ namespace MagicWars.Testing
             Check(again.All(w => (Ground(w.transform.position) - Ground(w.HomePosition)).magnitude < .05f) && WaterPuddle.Active.Count == 0 && IceWall.Active.Count == 0 && EmberSeal.Active.Count == 0 && MagicProjectile.Active.Count == 0,
                 "Todos vuelven a su punto de inicio y la arena queda limpia");
             yield return Wait(.4f);
-            Screenshot("07-revancha");
+            yield return Shot("07-revancha");
         }
 
         /// <summary>Dos participantes: una persona con mando y un bot. Reglas para empezar, victoria y revancha con el mando.</summary>
@@ -394,7 +408,7 @@ namespace MagicWars.Testing
             yield return Wait(DuelMatch.DrawWindow + .1f);
             Check(match.State == RoundState.Over && match.Winner == me && !match.Draw && match.SlotWins[0] == 1, "Cae el bot: gana J1 (último mago en pie)");
             yield return Wait(1f);
-            Screenshot("08-dos-gana-j1");
+            yield return Shot("08-dos-gana-j1");
             yield return PadTap(0, GamepadButton.South);
             Check(match.Round == 2 && match.State == RoundState.Countdown && match.SlotWins[0] == 1 && ArenaWorld.Wizards.Count == 2, "A en el mando: revancha con el marcador conservado");
         }
@@ -423,7 +437,7 @@ namespace MagicWars.Testing
             yield return KeyTap(Key.B);
             Check(BattleRoster.Count == 6 && BattleRoster.SlotOf(pads[5]) < 0 && BattleRoster.Rejected == rejected + 2, "Con seis personas, un sexto mando y un bot más quedan fuera");
             yield return Wait(.2f);
-            Screenshot("09-sala-teclado-cinco-mandos");
+            yield return Shot("09-sala-teclado-cinco-mandos");
             yield return KeyTap(Key.Enter);
             yield return Wait(.3f);
             var match = Match;
@@ -452,7 +466,7 @@ namespace MagicWars.Testing
             yield return Wait(.15f);
             ClearStates();
             Check(all[3].PrimaryCasts > casts[3] && Enumerable.Range(0, 6).Where(s => s != 3).All(s => all[s].PrimaryCasts == casts[s]), "El gatillo del mando 3 dispara solo con J4");
-            Screenshot("10-teclado-cinco-mandos-combate");
+            yield return Shot("10-teclado-cinco-mandos-combate");
             // Los eliminados esperan; los dos últimos caen a la vez por la misma explosión: empate.
             for (int s = 1; s <= 4; s++)
             {
@@ -470,7 +484,7 @@ namespace MagicWars.Testing
             Check(match.State == RoundState.Over && match.Draw && match.Winner == null && match.Draws == 1 && match.SlotWins.All(v => v == 0) && match.Place(all[0]) == match.Place(all[5]),
                 "Los últimos caen a la vez: empate, sin victoria para nadie y comparten puesto");
             yield return Wait(1f);
-            Screenshot("11-empate");
+            yield return Shot("11-empate");
             yield return PadTap(4, GamepadButton.South);
             Check(match.Round == 2 && match.State == RoundState.Countdown && match.Draws == 1 && all.All(w => !w.IsDead), "Revancha con el mando 5: todos vuelven y el empate queda anotado");
         }
@@ -507,7 +521,7 @@ namespace MagicWars.Testing
             yield return Wait(.1f);
             Check(BattleRoster.Slots.All(s => s.Element == Element.Water), "Los seis eligen agua");
             yield return Wait(.2f);
-            Screenshot("12-sala-seis-mandos-agua");
+            yield return Shot("12-sala-seis-mandos-agua");
             yield return PadTap(2, GamepadButton.Start);
             yield return Wait(.3f);
             var match = Match;
@@ -520,7 +534,7 @@ namespace MagicWars.Testing
             Check(HeadsVisible(out string heads), "Seis etiquetas J1–J6 con su vida sobre cada mago, visibles: " + heads);
             if (HudDrawn) Check(Enumerable.Range(0, 6).All(s => ArenaHud.ScreenRects.ContainsKey("batalla.panel." + s)), "Seis paneles con la vida de J1 a J6");
             else Note("Paneles J1–J6: no se comprueban en el editor por lotes (no dibuja la interfaz); sí en el ejecutable");
-            Screenshot("13-seis-agua-identificar");
+            yield return Shot("13-seis-agua-identificar");
             yield return Until(() => match.State == RoundState.Fight, 4);
 
             // Interacciones entre bandos distintos (charco, hielo, fuego, sello, muro y empuje).
@@ -551,7 +565,7 @@ namespace MagicWars.Testing
             InputSystem.RemoveDevice(pads[3]);
             yield return Wait(.2f);
             Check(Session.InputLost && Session.Paused && BattleRoster.MissingSlot == 3 && Time.timeScale == 0, "Mando de J4 desconectado en plena ronda: la ronda se detiene");
-            Screenshot("14-desconexion-j4");
+            yield return Shot("14-desconexion-j4");
             Vector3 frozen = j4.transform.position;
             yield return Wait(.2f);
             InputSystem.AddDevice(pads[3]);
@@ -587,7 +601,7 @@ namespace MagicWars.Testing
             yield return Wait(DuelMatch.DrawWindow + .1f);
             Check(match.State == RoundState.Over && match.Winner == all[0] && match.SlotWins[0] == 1, "Gana J1");
             yield return Wait(1f);
-            Screenshot("15-seis-agua-resultado");
+            yield return Shot("15-seis-agua-resultado");
             yield return PadTap(5, GamepadButton.South);
             Check(match.Round == 2 && match.State == RoundState.Countdown && match.SlotWins[0] == 1 && ArenaWorld.Wizards.All(w => w.Element == Element.Water && !w.IsDead) &&
                   BattleRoster.Slots[3].Pad == pads[6], "Revancha: mismos seis magos de agua, mismos mandos (J4 con su sustituto) y marcador");
@@ -597,7 +611,7 @@ namespace MagicWars.Testing
             Session.OpenBattleLobby();
             yield return Wait(.1f);
             Check(BattleRoster.Humans == 6 && Session.BattleLobbyOpen, "Al volver a la sala siguen los seis");
-            Screenshot("16-sala-conservada");
+            yield return Shot("16-sala-conservada");
         }
 
         void Cleanup()
