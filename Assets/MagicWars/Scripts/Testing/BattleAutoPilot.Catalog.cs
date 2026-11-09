@@ -167,7 +167,7 @@ namespace MagicWars.Testing
                     Place(cf, new Vector3(2.5f, 0, -1), Vector3.back);
                     CastSlot(slot, new Vector3(0, 0, -1), n);
                     yield return Wait(.6f);
-                    Check(cf.PullsReceived > 0 && Dist(cf, new Vector3(0, 0, -1)) < 1.2f, $"{n}: arrastra al rival al punto");
+                    Check(cf.PullsReceived > 0 && Dist(cf, new Vector3(0, 0, -1)) < 1.2f && cf.Health == Max - A.DanoCorriente, $"{n}: el tirón hace {A.DanoCorriente} de daño y arrastra al rival al punto (en terreno abierto)");
                     break;
                 }
                 case SpellId.AirBlade:
@@ -438,7 +438,8 @@ namespace MagicWars.Testing
                     Place(cc, new Vector3(0, 0, -6), Vector3.forward);
                     CastSlot(slot, new Vector3(0, 0, -1.5f), n);
                     var rf = TimedEffect.Find<Rockfall>();
-                    int hit = Enumerable.Range(0, 9).First(i => !rf.Safe.Contains(i));
+                    Check(!rf.Safe.Contains(4), $"{n}: la casilla apuntada (el centro) siempre cae; los huecos seguros son otros tres");
+                    int hit = 4;
                     int hit2 = Enumerable.Range(0, 9).Last(i => !rf.Safe.Contains(i));
                     int safe = rf.Safe[0];
                     Place(cf, rf.CellCenter(hit), Vector3.back);
@@ -505,12 +506,21 @@ namespace MagicWars.Testing
                     Place(ca, new Vector3(-.9f, 0, -2), Vector3.back);
                     CastSlot(slot, new Vector3(.6f, 0, -2.2f), n);
                     var pod = TimedEffect.Find<SeedPod>();
-                    Check(pod, $"{n}: la vaina queda plantada");
+                    Check(pod, $"{n}: la vaina queda plantada con su mecha");
                     yield return Wait(.6f);
-                    Check(cf.Health == Max, $"{n}: no estalla sola");
+                    Check(cf.Health == Max && pod && !pod.Finished, $"{n}: la mecha todavía arde ({N.MechaVaina:0.0} s)");
+                    if (again)
+                    {
+                        // Sin tocarla estalla sola al acabar la mecha.
+                        int fuse = SeedPod.FuseBursts;
+                        yield return Wait(N.MechaVaina);
+                        Check(SeedPod.FuseBursts == fuse + 1 && cf.Health == Max - N.DanoVaina && ca.Health == Max, $"{n}: al acabar la mecha estalla sola ({N.DanoVaina}); al aliado, nada");
+                        break;
+                    }
+                    int byHit = SeedPod.HitBursts;
                     Shoot(cc, pod.transform.position, ProjectileKind.Fireball);
                     yield return Wait(.5f);
-                    Check((!pod || pod.Finished) && cf.Health < Max && ca.Health == Max, $"{n}: un golpe la hace estallar: daña al rival cercano ({Max - cf.Health}) y no al aliado");
+                    Check(SeedPod.HitBursts == byHit + 1 && cf.Health == Max - N.DanoVaina && ca.Health == Max, $"{n}: un disparo adelanta la explosión: daña al rival cercano ({N.DanoVaina}) y no al aliado");
                     break;
                 }
                 case SpellId.Bramble:
@@ -587,6 +597,216 @@ namespace MagicWars.Testing
                     Shoot(cc, cg.transform.position, ProjectileKind.Fireball);
                     Check(MagicProjectile.Active.Count == shots + 1 && MagicProjectile.Active.Last().GetComponent<Renderer>().enabled, $"{n}: los proyectiles que salen del velo se siguen viendo");
                     yield return Wait(.6f);
+                    break;
+                }
+                // ===== Ataques de la etapa «40 hechizos de ataque»
+                case SpellId.GlacialRidge:
+                {
+                    Place(cf, new Vector3(0, 0, -1), Vector3.back);
+                    Place(cg, new Vector3(2.5f, 0, -1), Vector3.back);
+                    Place(ca, new Vector3(0, 0, -2.6f), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    yield return Wait(I.PicosCresta * I.IntervaloPico + .3f);
+                    Check(cf.Health == Max - I.DanoCresta && cg.Health == Max && ca.Health == Max, $"{n}: la hilera de picos alcanza al rival en su línea ({I.DanoCresta}); el de fuera y el aliado (también en la línea), nada");
+                    break;
+                }
+                case SpellId.Fragmentation:
+                {
+                    if (again)
+                    {
+                        // El cristal alcanza de lleno a un rival que está antes del punto.
+                        Place(cf, new Vector3(0, 0, -2.6f), Vector3.back);
+                        CastSlot(slot, new Vector3(0, 0, -.5f), n);
+                        yield return Wait(.6f);
+                        Check(cf.Health == Max - I.DanoCristal, $"{n}: el cristal golpea de lleno ({I.DanoCristal}) si encuentra a un rival antes del punto");
+                        break;
+                    }
+                    // Al llegar al punto se abre en diagonal: un fragmento para cada rival; el aliado del hueco central, nada.
+                    float a = I.AnguloFragmentos * Mathf.Deg2Rad;
+                    Vector3 split = new Vector3(0, 0, -2);
+                    Place(cf, split + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 2.6f, Vector3.back);
+                    Place(cg, split + new Vector3(-Mathf.Sin(a), 0, Mathf.Cos(a)) * 2.6f, Vector3.back);
+                    Place(ca, split + new Vector3(0, 0, 2.4f), Vector3.back);
+                    int splits = Fragmentation.Splits;
+                    CastSlot(slot, split, n);
+                    yield return Wait(.9f);
+                    Check(Fragmentation.Splits == splits + 1 && cf.Health == Max - I.DanoFragmento && cg.Health == Max - I.DanoFragmento && ca.Health == Max,
+                        $"{n}: se abre en el punto y cada fragmento alcanza a un rival separado ({I.DanoFragmento} cada uno); el aliado del centro, nada");
+                    break;
+                }
+                case SpellId.IceDisc:
+                {
+                    if (again)
+                    {
+                        // Atraviesa: dos rivales en fila reciben el corte.
+                        Place(cf, new Vector3(0, 0, -2.5f), Vector3.back);
+                        Place(cg, new Vector3(0, 0, .5f), Vector3.back);
+                        Place(ca, new Vector3(0, 0, -1), Vector3.back);
+                        CastSlot(slot, cf.transform.position, n);
+                        yield return Wait(1.1f);
+                        Check(cf.Health == Max - I.DanoDisco && cg.Health == Max - I.DanoDisco && ca.Health == Max, $"{n}: atraviesa y corta a los dos rivales en fila; el aliado en medio, nada");
+                        break;
+                    }
+                    // Tiro de esquina: rebota en la pared derecha y alcanza al rival al que no se veía de frente.
+                    Place(cc, new Vector3(7, 0, -3.5f), Vector3.forward);
+                    Place(cf, new Vector3(7, 0, 3.5f), Vector3.back);
+                    int bank = IceDisc.BankHits;
+                    CastSlot(slot, new Vector3(IceWall.ArenaHalfX, 0, 0), n);
+                    yield return Wait(1.6f);
+                    Check(IceDisc.BankHits == bank + 1 && cf.Health == Max - I.DanoDisco, $"{n}: rebota en la pared con el mismo ángulo y alcanza al rival ({I.DanoDisco})");
+                    Place(cc, new Vector3(0, 0, -5), Vector3.forward);
+                    break;
+                }
+                case SpellId.IceFangs:
+                {
+                    Place(cf, new Vector3(0, 0, -1), Vector3.back);
+                    Place(cg, new Vector3(0, 0, 1.3f), Vector3.back);
+                    Place(ca, new Vector3(1.3f, 0, -1), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    Check(cf.Health == Max && TimedEffect.Count(SpellId.IceFangs) == 1, $"{n}: primero la franja de aviso");
+                    yield return Wait(I.AvisoColmillos + .3f);
+                    Check(cf.Health == Max - I.DanoColmillos && cg.Health == Max && ca.Health == Max, $"{n}: los dientes se cierran sobre el rival de la franja ({I.DanoColmillos}); el de fuera y el aliado, nada");
+                    break;
+                }
+                case SpellId.Geyser:
+                {
+                    Place(cf, new Vector3(0, 0, 0), Vector3.back);
+                    Place(cg, new Vector3(2.8f, 0, 0), Vector3.back);
+                    Place(ca, new Vector3(-.8f, 0, 0), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    Check(cf.Health == Max, $"{n}: primero el círculo de aviso");
+                    yield return Wait(A.AvisoGeiser + .35f);
+                    Check(cf.Health == Max - A.DanoGeiser && cg.Health == Max && ca.Health == Max, $"{n}: la columna golpea al rival dentro ({A.DanoGeiser}) y lo empuja; el de fuera y el aliado, nada");
+                    break;
+                }
+                case SpellId.PressureBubble:
+                {
+                    if (again)
+                    {
+                        // Sin nadie en su camino estalla al llegar al punto y alcanza a quien esté cerca.
+                        Place(cf, new Vector3(1.2f, 0, -1), Vector3.back);
+                        CastSlot(slot, new Vector3(0, 0, -1), n);
+                        yield return Wait(4 / A.VelocidadBurbujaPresion + .4f);
+                        Check(cf.Health == Max - A.DanoBurbujaPresion, $"{n}: estalla al llegar al punto y alcanza al rival de al lado ({A.DanoBurbujaPresion})");
+                        break;
+                    }
+                    Place(cf, new Vector3(0, 0, -1.5f), Vector3.back);
+                    Place(ca, new Vector3(1, 0, -1.5f), Vector3.back);
+                    int bursts = PressureBubble.Bursts;
+                    CastSlot(slot, new Vector3(0, 0, 2.5f), n);
+                    yield return Wait(4 / A.VelocidadBurbujaPresion + .3f);
+                    Check(PressureBubble.Bursts == bursts + 1 && cf.Health == Max - A.DanoBurbujaPresion && ca.Health == Max, $"{n}: estalla al tocar al rival que encuentra antes del punto; el aliado de al lado, nada");
+                    break;
+                }
+                case SpellId.GaleSlash:
+                {
+                    Place(cf, new Vector3(1.2f, 0, -3.5f), Vector3.back);
+                    Place(cg, new Vector3(-1.1f, 0, -3.6f), Vector3.back);
+                    Place(ca, new Vector3(0, 0, -3.3f), Vector3.back);
+                    CastSlot(slot, new Vector3(0, 0, -2), n);
+                    yield return Wait(.3f);
+                    Check(cf.Health == Max - V.DanoVendaval && cg.Health == Max - V.DanoVendaval && ca.Health == Max, $"{n}: la media luna barre a los dos rivales de delante ({V.DanoVendaval}); al aliado, nada");
+                    if (!again)
+                    {
+                        Place(cf, new Vector3(0, 0, -.5f), Vector3.back);
+                        int before = cf.Health;
+                        Time.timeScale = 8;
+                        yield return Until(() => cc.SlotWait(slot) <= 0, V.RecargaVendaval / 8 + 1);
+                        Time.timeScale = 1;
+                        cc.TrySlot(slot);
+                        yield return Wait(.3f);
+                        Check(cf.Health == before, $"{n}: a 4,5 m no alcanza (golpe cercano)");
+                    }
+                    break;
+                }
+                case SpellId.WanderingTornado:
+                {
+                    Place(cf, new Vector3(0, 0, -1), Vector3.back);
+                    Place(ca, new Vector3(.4f, 0, -2.4f), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    yield return Wait(2f);
+                    Check(cf.Health <= Max - V.DanoTornado && ca.Health == Max, $"{n}: avanza despacio y alcanza al rival ({Max - cf.Health} en total); al aliado de su camino, nada");
+                    break;
+                }
+                case SpellId.BasaltStake:
+                {
+                    Place(cf, new Vector3(0, 0, -1), Vector3.back);
+                    Place(cg, new Vector3(1.4f, 0, -1), Vector3.back);
+                    Place(ca, new Vector3(-.75f, 0, -1), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    Check(cf.Health == Max, $"{n}: primero asoma la punta");
+                    yield return Wait(T.AvisoEstaca + .25f);
+                    Check(cf.Health == Max - T.DanoEstaca && cg.Health == Max && ca.Health == Max, $"{n}: la estaca golpea al rival que seguía encima ({T.DanoEstaca}); a 1,4 m ya no alcanza; al aliado, nada");
+                    break;
+                }
+                case SpellId.QuarryHammer:
+                {
+                    // Primera vez con el extremo; la segunda, demasiado cerca: el mango hace menos.
+                    float d = again ? 1.2f : (T.InicioPunta + T.AlcanceMartillo) * .5f;
+                    Place(cf, new Vector3(0, 0, -5 + d), Vector3.back);
+                    Place(ca, new Vector3(.4f, 0, -5 + d - .7f), Vector3.back);
+                    CastSlot(slot, new Vector3(0, 0, 0), n);
+                    yield return Wait(T.PreparacionMartillo + .25f);
+                    int expected = again ? T.DanoMartillo : T.DanoMartilloPunta;
+                    Check(cf.Health == Max - expected && ca.Health == Max, again ? $"{n}: de cerca golpea el mango ({T.DanoMartillo})" : $"{n}: a {d:0.0} m golpea el extremo ({T.DanoMartilloPunta}); al aliado, nada");
+                    break;
+                }
+                case SpellId.BriarLash:
+                {
+                    float d = again ? 2.5f : N.LargoLatigo - .5f;
+                    Place(cf, new Vector3(0, 0, -5 + d), Vector3.back);
+                    Place(ca, new Vector3(0, 0, -3.8f), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    yield return Wait(N.TiempoLatigo + .15f);
+                    Check(cf.Health == Max - N.DanoLatigo && ca.Health == Max && cf.IsRooted == !again,
+                        again ? $"{n}: de cerca golpea ({N.DanoLatigo}) sin sujetar" : $"{n}: con la punta golpea ({N.DanoLatigo}) y sujeta {N.DuracionSujecion:0.0} s; al aliado de su camino, nada");
+                    break;
+                }
+                case SpellId.CarnivorousFlower:
+                {
+                    Place(cf, new Vector3(1.6f, 0, -2), Vector3.back);
+                    Place(ca, new Vector3(-1, 0, -2), Vector3.back);
+                    CastSlot(slot, new Vector3(0, 0, -2), n);
+                    var flower = TimedEffect.Find<CarnivorousFlower>();
+                    Check(flower && cf.Health == Max, $"{n}: la flor queda plantada, todavía cerrada");
+                    yield return Wait(N.AperturaCarnivora + .3f);
+                    Check(cf.Health == Max - N.DanoMordisco && ca.Health == Max, $"{n}: al abrirse muerde al rival a su alcance ({N.DanoMordisco}); al aliado, nada");
+                    if (!again && flower)
+                    {
+                        flower.TakeDamage(N.VidaCarnivora, Vector3.forward, cf.Team);
+                        Check(!flower || flower.Finished, $"{n}: los rivales pueden romperla ({N.VidaCarnivora} de vida)");
+                    }
+                    break;
+                }
+                case SpellId.SpectralExecutioner:
+                {
+                    Place(cf, new Vector3(0, 0, -1), Vector3.back);
+                    Place(cg, new Vector3(1.1f, 0, -1), Vector3.back);
+                    Place(ca, new Vector3(-1.1f, 0, -1), Vector3.back);
+                    CastSlot(slot, cf.transform.position, n);
+                    Check(cf.Health == Max, $"{n}: la sombra aparece y marca su corte");
+                    yield return Wait(O.AvisoVerdugo + .25f);
+                    Check(cf.Health == Max - O.DanoVerdugo && cg.Health == Max - O.DanoVerdugo && ca.Health == Max, $"{n}: un solo corte a lo largo de la línea marcada alcanza a los dos rivales ({O.DanoVerdugo}); al aliado, nada");
+                    break;
+                }
+                case SpellId.UmbralFissure:
+                {
+                    float a = O.AnguloFisura * Mathf.Deg2Rad;
+                    Vector3 origin = new Vector3(0, 0, -4.6f);
+                    if (again)
+                    {
+                        // El hueco central es seguro.
+                        Place(cf, origin + Vector3.forward * 3.5f, Vector3.back);
+                        CastSlot(slot, new Vector3(0, 0, 2), n);
+                        yield return Wait(O.TiempoFisura + .3f);
+                        Check(cf.Health == Max, $"{n}: el rival en el hueco central de la V se libra");
+                        break;
+                    }
+                    Place(cf, origin + new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a)) * 4.2f, Vector3.back);
+                    Place(cg, origin + new Vector3(-Mathf.Sin(a), 0, Mathf.Cos(a)) * 4.2f, Vector3.back);
+                    CastSlot(slot, new Vector3(0, 0, 2), n);
+                    yield return Wait(O.TiempoFisura + .3f);
+                    Check(cf.Health == Max - O.DanoFisura && cg.Health == Max - O.DanoFisura, $"{n}: cada rama alcanza a un rival distinto ({O.DanoFisura})");
                     break;
                 }
                 default:

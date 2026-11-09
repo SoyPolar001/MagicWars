@@ -854,9 +854,13 @@ namespace MagicWars
     public sealed class Rockfall : TimedEffect
     {
         public static int Casts, Hits;
+        /// <summary>
+        /// Huecos seguros posibles (tres casillas). Ninguno incluye la del centro (4): la casilla apuntada siempre cae, así un lanzamiento
+        /// bien apuntado alcanza a un rival que no se mueve; quien se mueve a tiempo encuentra un hueco.
+        /// </summary>
         static readonly int[][] patterns =
         {
-            new[] { 0, 4, 8 }, new[] { 2, 4, 6 }, new[] { 3, 4, 5 }, new[] { 1, 4, 7 }, new[] { 0, 2, 7 }, new[] { 1, 6, 8 },
+            new[] { 0, 2, 7 }, new[] { 1, 6, 8 }, new[] { 0, 5, 7 }, new[] { 2, 3, 7 }, new[] { 1, 3, 8 }, new[] { 1, 5, 6 },
         };
         public int[] Safe { get; private set; }
         Quaternion rotation;

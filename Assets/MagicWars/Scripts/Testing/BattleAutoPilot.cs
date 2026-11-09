@@ -34,7 +34,7 @@ namespace MagicWars.Testing
         {
             var args = Environment.GetCommandLineArgs();
             // -magicwars-battletest, -magicwars-cuptest, -magicwars-maptest o -magicwars-spelltest (con su -…-out <carpeta>).
-            var suites = new[] { ("battle", TestSuite.Battle, "batalla"), ("cup", TestSuite.Cup, "copa"), ("map", TestSuite.Maps, "arenas"), ("spell", TestSuite.Spells, "hechizos"), ("catalog", TestSuite.Catalog, "catalogo"), ("drill", TestSuite.Drills, "grimorio") };
+            var suites = new[] { ("battle", TestSuite.Battle, "batalla"), ("cup", TestSuite.Cup, "copa"), ("map", TestSuite.Maps, "arenas"), ("spell", TestSuite.Spells, "hechizos"), ("catalog", TestSuite.Catalog, "catalogo"), ("drill", TestSuite.Drills, "grimorio"), ("attack", TestSuite.Attack, "ataque") };
             foreach (var (key, suite, folder) in suites)
             {
                 if (!args.Contains("-magicwars-" + key + "test")) continue;
@@ -244,6 +244,7 @@ namespace MagicWars.Testing
                 : Suite == TestSuite.Spells ? SpellSteps()
                 : Suite == TestSuite.Catalog ? CatalogSteps()
                 : Suite == TestSuite.Drills ? DrillSteps()
+                : Suite == TestSuite.Attack ? AttackSteps()
                 : new Func<IEnumerator>[] { FirstTest, TwoParticipants, KeyboardAndFivePads, SixPadsSameElement };
             foreach (var step in steps)
                 for (var e = step(); e.MoveNext();) yield return e.Current;
