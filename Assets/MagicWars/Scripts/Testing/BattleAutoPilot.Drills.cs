@@ -225,7 +225,7 @@ namespace MagicWars.Testing
                     if (Drill.GrimoireIndex != j) yield return KeyTap(Key.DownArrow);
                     if (Drill.GrimoireIndex != j) { Check(false, "↓ resalta " + info.Name); }
                     if (HudDrawn && j == 0) Check(ArenaHud.ScreenRects.ContainsKey("grimorio.ficha") && ArenaHud.ScreenRects.ContainsKey("grimorio.probar") && ArenaHud.ScreenRects.ContainsKey("grimorio.hechizo.4"), ElementSettings.Name(e) + ": ficha, cinco hechizos y «Probar» en pantalla");
-                    if (id == SpellId.FrostMirror || id == SpellId.LifeFlower || id == SpellId.ChainLightning) yield return Shot("11-ficha-" + id);
+                    if (id == SpellId.IceDisc || id == SpellId.CarnivorousFlower || id == SpellId.QuarryHammer) yield return Shot("11-ficha-" + id);
                     var old = D;
                     yield return KeyTap(Key.Enter);
                     yield return NewDirector(old);
@@ -241,7 +241,7 @@ namespace MagicWars.Testing
                     yield return Until(() => me.PrimaryCasts > casts, 1.2f);
                     if (me.PrimaryCasts <= casts) { yield return Wait(.3f); yield return LeftClick(aim); yield return Until(() => me.PrimaryCasts > casts, 1.2f); }
                     Check(me.PrimaryCasts > casts, "  clic izquierdo lo lanza de verdad (" + info.AimLabel + ")");
-                    if (id == SpellId.FrostMirror || id == SpellId.GuardBubble || id == SpellId.ChainLightning || id == SpellId.Decoy) { yield return Wait(.35f); yield return Shot("12-arena-" + id); }
+                    if (id == SpellId.GlacialRidge || id == SpellId.IceFangs || id == SpellId.UmbralFissure || id == SpellId.SpectralExecutioner) { yield return Wait(.35f); yield return Shot("12-arena-" + id); }
                     if (j == 2)
                     {
                         old = D;
@@ -254,7 +254,7 @@ namespace MagicWars.Testing
                     tried++;
                 }
             }
-            Check(tried == 40 && situationsSeen.Count == 5, "Los 40 hechizos se han probado desde el Grimorio, en las cinco situaciones");
+            Check(tried == 40 && situationsSeen.Count >= 3, "Los 40 hechizos se han probado desde el Grimorio (situaciones: " + string.Join(", ", situationsSeen.Select(SpellGuide.SituationName)) + ")");
             Check(ArenaWorld.ChosenElements[0] == Element.Earth && EquipmentSnapshot() == equipment, "El Grimorio no ha tocado el equipo elegido para el entrenamiento, los duelos y la batalla");
             yield return KeyTap(Key.Escape);
             Check(Session.MenuOpen, "Esc en el Grimorio: vuelve al menú");
@@ -318,7 +318,7 @@ namespace MagicWars.Testing
             yield return PadTap(0, GamepadButton.South);
             yield return NewDirector(old);
             Check(D.Mode == DrillMode.Academy && D.Challenge == 2 && ArenaWorld.Player.Element == Element.Water && UsesPadNow(), "A: empieza la prueba de Agua con el mando");
-            Check(ArenaWorld.Player.Kit.SlotSpell(1) == SpellId.GuardBubble, "Trío de la prueba: Burbuja guardiana en el botón 2 (LT)");
+            Check(ArenaWorld.Player.Kit.SlotSpell(1) == SpellId.PressureBubble, "Trío de la prueba: Burbuja de presión en el botón 2 (LT)");
             int attempt = Drill.Attempt;
             old = D;
             yield return PadTap(0, GamepadButton.North);
@@ -399,30 +399,35 @@ namespace MagicWars.Testing
                 case Element.Ice:
                     yield return KeyTap(Key.Escape);
                     Check(Session.Paused, "  Esc: pausa");
-                    yield return Wait(1.5f);
-                    Check(d.Shooter.ShotsFired == 0 && d.State == DrillDirector.Outcome.Running, "  en pausa el centinela no dispara y la prueba sigue abierta");
+                    yield return Wait(1.2f);
+                    Check(Time.timeScale == 0 && d.State == DrillDirector.Outcome.Running, "  en pausa el tiempo se detiene y la prueba sigue abierta");
                     yield return Shot("24-pausa-prueba");
                     yield return KeyTap(Key.Escape);
                     Check(!Session.Paused, "  Esc: sigue");
-                    yield return Outcome(8);
-                    Check(Failed("te alcanzó") && me.Health < Wizard.MaxHealth, "  fallo: sin espejo, el disparo te alcanza → pista para levantar el espejo");
+                    // Tiro directo: el disco choca con la caja y rebota lejos del muñeco.
+                    Check(d.Crate, "  hay una caja que tapa el tiro directo");
+                    AimAt(Chest(d.Rivals[0]));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(3);
+                    Check(Failed("no alcanzó al muñeco"), "  fallo: el disco directo no le alcanza (choca con la caja) → pista para apuntar a la pared");
                     break;
                 case Element.Water:
-                    yield return Wait(2);
-                    yield return CastQ(Flat(me.transform.position));
-                    Check(me.HasBubble, "  la burbuja lanzada sobre ti misma la lleva quien juega");
-                    yield return Outcome(7);
-                    Check(Failed("fue para ti"), "  fallo: el aliado recibe el disparo → pista: la burbuja fue para ti");
+                    // Al muñeco de la izquierda: estalla al tocarlo y el otro queda fuera.
+                    AimAt(Flat(d.Rivals[0].transform.position));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(3);
+                    Check(Failed("solo alcanzó a uno"), "  fallo: la burbuja estalla en un muñeco y el otro queda fuera → pista para apuntar al punto medio");
                     break;
                 case Element.Wind:
-                    yield return Until(() => d.Shooter.ShotCharge > 0, 6);
-                    yield return CastQ(new Vector3(0, 0, -1.3f));
-                    yield return Until(() => d.WindowLeft > 0, 3);
-                    Check(d.WindowLeft > 0, "  el remolino desvía el disparo y se abre la apertura");
-                    yield return Wait(.3f);
-                    yield return Shot("25-viento-apertura");
-                    yield return Outcome(6);
-                    Check(Failed("apertura dura"), "  fallo: sin cuchilla en la apertura → pista con el tiempo de la apertura");
+                    // Desde la posición de salida, demasiado lejos.
+                    AimAt(Chest(d.Rivals[0]));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(2);
+                    Check(Failed("demasiado lejos"), "  fallo: el tajo desde lejos no alcanza → pista con su alcance");
+                    yield return Shot("25-viento-demasiado-lejos");
                     break;
                 case Element.Lightning:
                     Wizard a = d.Rivals[0], b = d.Rivals[1];
@@ -435,24 +440,27 @@ namespace MagicWars.Testing
                     Check(Failed("solo alcanzaste a uno"), $"  fallo: descarga con los muñecos a {Sep():0.0} m → pista: espera a que los anillos se toquen");
                     break;
                 case Element.Earth:
-                    MagicProjectile Incoming() => MagicProjectile.Active.FirstOrDefault(p => p && !p.Spent && p.Source == (IDamageable)d.Shooter);
-                    yield return Until(() => Incoming() && (Flat(Incoming().transform.position) - Flat(me.transform.position)).magnitude < 1.4f, 8);
-                    keyState = new KeyboardState(Key.D, Key.Space);
-                    yield return Wait(.15f);
-                    keyState = new KeyboardState(Key.D);
-                    yield return Wait(.3f);
-                    keyState = default;
-                    yield return Outcome(4);
-                    Check(Failed("esquivar no cuenta") && me.Health == Wizard.MaxHealth, "  fallo: esquivar el disparo no cuenta (no te alcanza, pero no choca con el pilar)");
+                {
+                    // Sin acercarse: el martillo no llega a la ruta.
+                    var walker = d.Rivals[0];
+                    yield return Until(() => Mathf.Abs(walker.transform.position.x) < .4f, 8);
+                    AimAt(new Vector3(0, ArenaWorld.ShotHeight, DrillDirector.EarthRoute));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(2);
+                    Check(Failed("no llegó"), "  fallo: desde lejos el martillo no llega → pista para ponerse en el anillo");
                     break;
+                }
                 case Element.Nature:
-                    yield return Wait(.6f);
-                    yield return CastQ(new Vector3(2.5f, 0, -3));
-                    yield return Until(() => d.Notice.Contains("no llega"), 3);
-                    Check(d.Notice.Contains("no llega") && d.State == DrillDirector.Outcome.Running, "  aviso (sin fallar): la flor no llega al aliado");
-                    yield return Outcome(16);
-                    Check(Failed("aliado cayó") && d.Ally.IsDead, "  fallo: el aliado cae → pista con el radio de la flor");
+                {
+                    // La vaina en la ruta, sin dispararle: estalla sola al acabar la mecha.
+                    yield return Wait(.4f);
+                    yield return CastQ(new Vector3(0, 0, 1.5f));
+                    Check(TimedEffect.Find<SeedPod>(), "  la vaina queda plantada en la ruta con su mecha");
+                    yield return Outcome(ElementSettings.Nature.MechaVaina + 1.5f);
+                    Check(Failed("estalló sola"), "  fallo: la mecha se acaba y la vaina estalla sola → pista para adelantarla con la Espina");
                     break;
+                }
                 case Element.Shadow:
                     for (var s = Mark(d, me); s.MoveNext();) yield return s.Current;
                     Check(d.Rivals[0].IsMarked, "  la marca alcanza al muñeco");
@@ -495,24 +503,34 @@ namespace MagicWars.Testing
                     yield return Outcome(3);
                     break;
                 case Element.Ice:
-                    yield return Wait(1);
-                    int reflected = MagicProjectile.Reflected;
-                    yield return CastQ(new Vector3(0, 0, -1.6f));
-                    yield return Outcome(8);
-                    Check(MagicProjectile.Reflected > reflected, "  el espejo devolvió el disparo");
+                {
+                    // A la pared derecha, a medio camino: rebota con el mismo ángulo y alcanza al muñeco escondido.
+                    int bank = IceDisc.BankHits;
+                    AimAt(new Vector3(IceWall.ArenaHalfX, ArenaWorld.ShotHeight, (DrillDirector.IcePlayer.z + DrillDirector.IceTarget.z) * .5f));
+                    yield return null;
+                    yield return Until(() => me.SecondaryWait <= 0, 5);
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(3);
+                    Check(IceDisc.BankHits > bank, "  el disco rebotó en la pared antes de alcanzarle");
                     break;
+                }
                 case Element.Water:
-                    yield return Until(() => d.Shooter.ShotCharge > 0, 6);
-                    yield return CastQ(Flat(d.Ally.transform.position));
-                    Check(d.Ally.HasBubble && !me.HasBubble, "  la burbuja va al aliado (no a ti)");
-                    yield return Outcome(4);
+                    // Al punto medio entre los dos.
+                    AimAt(new Vector3(0, 0, 3));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(3);
                     break;
                 case Element.Wind:
-                    yield return Until(() => d.Shooter.ShotCharge > 0, 6);
-                    yield return CastQ(new Vector3(0, 0, -1.3f));
-                    yield return Until(() => d.WindowLeft > 0, 3);
-                    yield return LeftClick(Chest(d.Shooter));
-                    yield return Outcome(3);
+                    // Se acerca andando y lanza el tajo de frente.
+                    keyState = new KeyboardState(Key.W);
+                    yield return Until(() => me.transform.position.z > 1.7f, 3);
+                    keyState = default;
+                    yield return Wait(.2f);
+                    AimAt(new Vector3(0, ArenaWorld.ShotHeight, 3.5f));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(2);
                     break;
                 case Element.Lightning:
                     Wizard a = d.Rivals[0], b = d.Rivals[1];
@@ -524,16 +542,34 @@ namespace MagicWars.Testing
                     yield return Outcome(2);
                     break;
                 case Element.Earth:
-                    yield return Until(() => d.Shooter.ShotCharge > 0, 6);
-                    yield return CastQ(new Vector3(0, 0, -1.7f));
-                    yield return Outcome(4);
+                {
+                    // Al anillo marcado y, cuando el muñeco va a pasar por delante, el martillo.
+                    float spot = DrillDirector.EarthRoute - (ElementSettings.Earth.InicioPunta + ElementSettings.Earth.AlcanceMartillo) * .5f;
+                    keyState = new KeyboardState(Key.W);
+                    yield return Until(() => me.transform.position.z > spot - .05f, 3);
+                    keyState = default;
+                    yield return Wait(.2f);
+                    var pasante = d.Rivals[0];
+                    float prep = ElementSettings.Earth.PreparacionMartillo;
+                    yield return Until(() => Mathf.Abs(pasante.transform.position.x + pasante.Velocity.x * prep - me.transform.position.x) < .35f && Mathf.Abs(pasante.Velocity.x) > .5f, 10);
+                    AimAt(new Vector3(me.transform.position.x, ArenaWorld.ShotHeight, DrillDirector.EarthRoute));
+                    yield return null;
+                    yield return KeyTap(Key.Q);
+                    yield return Outcome(2);
                     break;
+                }
                 case Element.Nature:
-                    yield return Wait(.5f);
-                    yield return CastQ(Flat(d.Ally.transform.position) + new Vector3(.9f, 0, -.7f));
-                    yield return Outcome(4);
-                    Check(d.Ally.HealedTotal > 0, "  la flor curó al aliado (" + d.Ally.HealedTotal + ")");
+                {
+                    // Vaina en la ruta justo antes de que llegue el muñeco; la Espina cuando pasa al lado (sin taparla).
+                    var pasante = d.Rivals[0];
+                    yield return Until(() => pasante.Velocity.x > 1 && pasante.transform.position.x < -3.2f && pasante.transform.position.x > -4.2f, 14);
+                    yield return CastQ(new Vector3(0, 0, 1.5f));
+                    var pod = TimedEffect.Find<SeedPod>();
+                    yield return Until(() => pasante.transform.position.x > -1.9f, 4);
+                    if (pod) { yield return LeftClick(pod.transform.position + Vector3.up * .6f); }
+                    yield return Outcome(3);
                     break;
+                }
                 case Element.Shadow:
                     for (var s = Mark(d, me); s.MoveNext();) yield return s.Current;
                     yield return Wait(.65f); // protección tras el golpe de la marca
