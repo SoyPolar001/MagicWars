@@ -142,7 +142,7 @@ namespace MagicWars
 
             // Ventanas pequeñas (por ejemplo 800×600): la elección de clase, la sala local y la pausa se dibujan a tamaño real (texto más grande,
             // menos detalle en cada tarjeta y la descripción completa solo del hechizo que se edita); la sala de la batalla, algo más grande.
-            if (scale < .8f && (session.ClassSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
+            if (scale < .8f && (session.ClassSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen || session.MenuOpen && !session.SettingsOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             // Sala de la batalla en ventanas pequeñas: a tamaño real con su versión compacta (quién, clase, equipo y si está listo).
             else if (scale < .8f && session.BattleLobbyOpen) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             if (session.SettingsOpen) { DrawSettings(); return; }
@@ -185,7 +185,7 @@ namespace MagicWars
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .86f));
             float cardW = Mathf.Min(640, w - 40);
             int count = ArenaSession.MenuCount;
-            const float cardH = 54, step = 61;
+            float cardH = h < 700 ? 50 : 54, step = h < 700 ? 55 : 61;
             float x = (w - cardW) / 2, y = Mathf.Max(10, (h - (92 + step * count + 30)) / 2);
             Text(new Rect(0, y, w, 52), "MAGIC WARS", 44, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             Text(new Rect(0, y + 52, w, 24), "Elige un modo; después elegirás tu clase (ocho) y tus tres hechizos", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);

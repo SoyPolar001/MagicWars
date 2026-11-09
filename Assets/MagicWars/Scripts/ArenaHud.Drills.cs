@@ -241,7 +241,10 @@ namespace MagicWars
             {
                 var spell = SpellBook.Get(Drill.Spell);
                 float bw = Mathf.Min(440, w - left - 14);
-                var r = new Rect(w - bw - 14, 10, bw, 96);
+                string where = SpellGuide.SituationName(d.Situation) + ": " + SpellGuide.SituationText(d.Situation);
+                var small = new GUIStyle(label) { wordWrap = true, fontSize = 12 };
+                float whereH = small.CalcHeight(new GUIContent(where), bw - 20);
+                var r = new Rect(w - bw - 14, 10, bw, 76 + whereH);
                 Mark("arena.grimorio", r);
                 Box(r, new Color(.035f, .055f, .08f, .92f));
                 Box(new Rect(r.x, r.y, 4, r.height), accent);
@@ -250,7 +253,7 @@ namespace MagicWars
                 SpellIcon(new Rect(r.x + 12, r.y + 28, 38, 38), spell, accent);
                 Text(new Rect(r.x + 58, r.y + 26, bw - 66, 24), spell.Name, 18, Color.white, TextAnchor.UpperLeft, true);
                 Text(new Rect(r.x + 58, r.y + 49, bw - 66, 18), "Botón 1 · " + KeyLabel(0, pad), 13, accent, TextAnchor.UpperLeft, true);
-                Text(new Rect(r.x + 12, r.y + 72, bw - 20, 18), SpellGuide.SituationName(d.Situation) + ": " + SpellGuide.SituationText(d.Situation), 12, Muted);
+                Para(new Rect(r.x + 12, r.y + 71, bw - 20, whereH + 2), where, 12, Muted);
             }
             else
             {

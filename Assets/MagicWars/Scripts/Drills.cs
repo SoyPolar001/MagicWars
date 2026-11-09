@@ -661,7 +661,7 @@ namespace MagicWars
                     break;
                 case Element.Water:
                     if (target == (IDamageable)Ally && damaged)
-                        Fail(Player.HasBubble ? Keys("La burbuja fue para ti: apunta a menos de 2,5 m del aliado al lanzarla ({1}).")
+                        Fail(Player.HasBubble ? Keys("La burbuja fue para ti: apunta a menos de 2.5 m del aliado al lanzarla ({1}).")
                             : "El disparo alcanzó al aliado. La burbuja dura " + ElementSettings.Water.DuracionBurbuja.ToString("0") + " s: lánzala cuando el centinela apunte (línea roja).");
                     break;
                 case Element.Wind:
