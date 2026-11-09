@@ -85,6 +85,10 @@ namespace MagicWars.Testing
         IEnumerator Run()
         {
             yield return new WaitForSecondsRealtime(.4f);
+            // Fuego contra hielo con muro y el combo de agua y hielo usan hechizos retirados en la etapa de ataque (muro y charco):
+            // esa parte sigue comprobando sus sistemas con el equipo anterior. Los dos duelos completos del final usan los tríos actuales.
+            SpellBook.Legacy = true;
+            lines.Add("(Hasta el combo de agua y hielo, con el equipo anterior: muro de hielo y charco)");
             LocalPlayers.Reset();
             ArenaWorld.Session.OpenLocalLobby();
             Check(!ArenaWorld.Session.StartLocal(), "No comienza sin mando de J2");
@@ -309,6 +313,7 @@ namespace MagicWars.Testing
 
             for (var step = WaterCombo(); step.MoveNext();) yield return step.Current;
             for (var step = WaterPadPreview(); step.MoveNext();) yield return step.Current;
+            SpellBook.Legacy = false;
             for (var step = FullDuelKeyboardAndPad(); step.MoveNext();) yield return step.Current;
             for (var step = FullDuelTwoPads(); step.MoveNext();) yield return step.Current;
             ArenaWorld.Session.OpenMenu();
@@ -559,15 +564,15 @@ namespace MagicWars.Testing
             yield return PadTap(GamepadButton.South); // J2 se une
             ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Earth;
             ArenaWorld.ChosenTrios[0] = ArenaWorld.ChosenTrios[1] = null;
-            // J1 (teclado): Tab → botón 2; C → Coraza pétrea. J2 (mando): stick derecho ► en el botón 1 → Pilar de roca.
+            // J1 (teclado): Tab → botón 2; C → Martillo de cantera. J2 (mando): stick derecho ► en el botón 1 → Estaca de basalto.
             yield return KeyTap(Key.Tab);
             Check(LocalPlayers.EditSlot[0] == 1 && LocalPlayers.EditSlot[1] == 0, "Tab: J1 edita su botón 2; J2 sigue en el 1");
             yield return KeyTap(Key.C);
             yield return Stick(false, Vector2.right);
             var t1 = SpellBook.Normalize(Element.Earth, ArenaWorld.ChosenTrios[0]);
             var t2 = SpellBook.Normalize(Element.Earth, ArenaWorld.ChosenTrios[1]);
-            Check(SpellBook.SlotSpell(Element.Earth, t1, 0) == SpellId.Pebble && SpellBook.SlotSpell(Element.Earth, t1, 1) == SpellId.StoneCarapace && SpellBook.SlotSpell(Element.Earth, t1, 2) == SpellId.RockPillar
-                  && SpellBook.SlotSpell(Element.Earth, t2, 0) == SpellId.RockPillar && SpellBook.SlotSpell(Element.Earth, t2, 1) == SpellId.SeismicFault && SpellBook.SlotSpell(Element.Earth, t2, 2) == SpellId.Pebble,
+            Check(SpellBook.SlotSpell(Element.Earth, t1, 0) == SpellId.Pebble && SpellBook.SlotSpell(Element.Earth, t1, 1) == SpellId.QuarryHammer && SpellBook.SlotSpell(Element.Earth, t1, 2) == SpellId.SeismicFault
+                  && SpellBook.SlotSpell(Element.Earth, t2, 0) == SpellId.BasaltStake && SpellBook.SlotSpell(Element.Earth, t2, 1) == SpellId.SeismicFault && SpellBook.SlotSpell(Element.Earth, t2, 2) == SpellId.QuarryHammer,
                 "Misma clase, tríos distintos: J1 " + SpellBook.TrioName(Element.Earth, t1) + " · J2 " + SpellBook.TrioName(Element.Earth, t2) + " (cambiar el de J2 no toca el de J1)");
             Screenshot("10-sala-tierra-trios");
             yield return PadTap(GamepadButton.South);
@@ -579,7 +584,7 @@ namespace MagicWars.Testing
             Check(p1.Kit is EarthSpells && p2.Kit is EarthSpells && Trio(p1) == SpellBook.TrioName(Element.Earth, t1) && Trio(p2) == SpellBook.TrioName(Element.Earth, t2), "Cada mago de Tierra lleva su trío");
             yield return new WaitForSecondsRealtime(3.3f);
             Check(ArenaWorld.Session.Duel.State == RoundState.Fight, "Empieza la ronda");
-            // J1: E (pilar entre los dos), Q (coraza) y clic (guijarro); luego Espacio con los tres recargando.
+            // J1: E (falla hacia J2), Q (martillo) y clic (guijarro); luego Espacio con los tres recargando.
             PointMouse(Vector3.Lerp(p1.transform.position, p2.transform.position, .3f), false);
             yield return new WaitForSecondsRealtime(.1f);
             yield return KeyTap(Key.E);
@@ -588,17 +593,17 @@ namespace MagicWars.Testing
             yield return new WaitForSecondsRealtime(.08f);
             PointMouse(p2.transform.position + Vector3.up * ArenaWorld.ShotHeight, false);
             Check(p1.TertiaryCasts == 1 && p1.SecondaryCasts == 1 && p1.PrimaryCasts >= 1 && AllCooling(p1) && p1.DashWait == 0,
-                "J1 lanza sus tres hechizos (E pilar, Q coraza, clic guijarro): los tres recargando y la esquiva lista");
+                "J1 lanza sus tres ataques (E falla, Q martillo, clic guijarro): los tres recargando y la esquiva lista");
             keyState = new KeyboardState(Key.Space, Key.D);
             yield return new WaitForSecondsRealtime(.1f);
             keyState = default;
             Check(p1.DashWait > 0, "Espacio: J1 esquiva aunque sus tres hechizos estén recargando");
-            // J2: RT (pilar), LT (falla) y RB (guijarro) apuntando con el stick derecho; luego A.
+            // J2: RT (estaca), LT (falla) y RB (martillo) apuntando con el stick derecho; luego A.
             yield return PadCast(false, 0, Vector2.down * .5f);
             yield return PadCast(false, 1, Vector2.down);
             yield return PadCast(false, 2, Vector2.down);
             Check(p2.PrimaryCasts == 1 && p2.SecondaryCasts == 1 && p2.TertiaryCasts == 1 && AllCooling(p2) && p2.DashWait == 0,
-                "J2 lanza sus tres hechizos (RT pilar, LT falla, RB guijarro con el stick derecho): los tres recargando y la esquiva lista");
+                "J2 lanza sus tres ataques (RT estaca, LT falla, RB martillo con el stick derecho): los tres recargando y la esquiva lista");
             padState = new GamepadState { leftStick = Vector2.right }.WithButton(GamepadButton.South);
             yield return new WaitForSecondsRealtime(.1f);
             padState = default;
@@ -624,14 +629,14 @@ namespace MagicWars.Testing
             Check(LocalPlayers.TwoPads && LocalPlayers.First == pad && LocalPlayers.Second == extra, "Dos mandos: A en cada uno ocupa J1 y J2");
             ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Shadow;
             ArenaWorld.ChosenTrios[0] = ArenaWorld.ChosenTrios[1] = null;
-            // J1: cruceta ▼ (botón 2) y stick ◄ → Marca de penumbra. J2: Y (recomendado).
+            // J1: cruceta ▼ (botón 2) y stick ◄ → Eco oscuro (antes de la Fisura umbría en la lista). J2: Y (recomendado).
             yield return PadTap(GamepadButton.DpadDown);
             yield return Stick(false, Vector2.left);
             yield return ExtraTap(GamepadButton.North);
             var t1 = SpellBook.Normalize(Element.Shadow, ArenaWorld.ChosenTrios[0]);
             var t2 = SpellBook.Normalize(Element.Shadow, ArenaWorld.ChosenTrios[1]);
-            Check(SpellBook.SlotSpell(Element.Shadow, t1, 1) == SpellId.PenumbraMark && SpellBook.IsDefault(Element.Shadow, t2) && SpellBook.TrioName(Element.Shadow, t1) != SpellBook.TrioName(Element.Shadow, t2),
-                "J1 cambia su botón 2 a Marca de penumbra; J2 se queda con el trío recomendado (" + SpellBook.TrioName(Element.Shadow, t2) + ")");
+            Check(SpellBook.SlotSpell(Element.Shadow, t1, 1) == SpellId.DarkEcho && SpellBook.IsDefault(Element.Shadow, t2) && SpellBook.TrioName(Element.Shadow, t1) != SpellBook.TrioName(Element.Shadow, t2),
+                "J1 cambia su botón 2 a Eco oscuro; J2 se queda con el trío recomendado (" + SpellBook.TrioName(Element.Shadow, t2) + ")");
             Screenshot("12-sala-dos-mandos-sombra");
             yield return PadTap(GamepadButton.South);
             yield return ExtraTap(GamepadButton.South);
@@ -640,7 +645,7 @@ namespace MagicWars.Testing
             var p2 = ArenaWorld.Rival;
             yield return new WaitForSecondsRealtime(3.3f);
             Check(ArenaWorld.Session.Duel.State == RoundState.Fight && p1.Kit is ShadowSpells && p2.Kit is ShadowSpells, "Empieza la ronda de dos magos de Sombra");
-            // J1: RB (señuelo), LT (marca), RT (dardo) y A. J2: RB (señuelo), LT (eco), RT (dardo) y A.
+            // J1: RB (verdugo), LT (eco), RT (dardo) y A. J2: RB (verdugo), LT (fisura), RT (dardo) y A.
             yield return PadCast(false, 2, Vector2.left * .4f);
             yield return PadCast(false, 1, Vector2.up);
             yield return PadCast(false, 0, Vector2.up);
@@ -705,6 +710,7 @@ namespace MagicWars.Testing
             foreach (var device in new InputDevice[] { keyboard, mouse, pad, extra }) if (device != null && device.added) InputSystem.RemoveDevice(device);
             keyboard = null; mouse = null; pad = extra = null;
             LocalPlayers.Reset();
+            SpellBook.Legacy = false;
             if (GameSettings.Profile.Contains("PruebaLocal")) { GameSettings.DeleteSaved(); GameSettings.UseProfile(null); }
             ArenaHud.AcceptMouse = oldMouse;
             InputSystem.settings.backgroundBehavior = oldBackground;

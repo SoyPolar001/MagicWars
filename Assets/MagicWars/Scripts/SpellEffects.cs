@@ -288,6 +288,19 @@ namespace MagicWars
             ArenaAudio.Play(Sfx.PuddleSplash, point, .8f, .05f, .8f);
             // El tirón inicial daña al atrapado, aunque esté en terreno abierto o ya encima del punto.
             if (best && CombatRules.Hit(best, v.DanoCorriente, Vector3.zero, caster.Team, Element.Water)) { Damaged++; mark.Victim = best; }
+            // Arena de entrenamiento: sin magos rivales a mano, el tirón golpea al muñeco o centinela más cercano (no se mueven).
+            if (!best)
+            {
+                PracticeTarget dummy = null;
+                float near = v.RadioCorriente + AttackShapes.PracticeBody;
+                foreach (var t in PracticeTarget.All)
+                {
+                    if (!t || !t.Alive || t.Team == caster.Team) continue;
+                    float d = (new Vector3(t.transform.position.x, 0, t.transform.position.z) - point).magnitude;
+                    if (d <= near) { near = d; dummy = t; }
+                }
+                if (dummy && dummy.TakeDamage(v.DanoCorriente, Vector3.zero, caster.Team)) { Damaged++; best = null; Fx.Text(dummy.transform.position + Vector3.up * 2, "¡TIRÓN!", new Color(.7f, .85f, 1), .8f); }
+            }
             if (best && bestDistance > .3f && best.Pull(point, Mathf.Min(v.ArrastreCorriente, bestDistance - .2f)))
             {
                 mark.Victim = best;
@@ -401,6 +414,8 @@ namespace MagicWars
                 if (d.magnitude > Radius + Wizard.BodyRadius * .5f) continue;
                 if (CombatRules.Hit(w, v.DanoBaliza, d.sqrMagnitude > .01f ? d.normalized : Vector3.forward, Team, Element.Lightning)) Victims++;
             }
+            Vector3 flat = new Vector3(c.x, 0, c.z);
+            Victims += AttackShapes.HitPractice(Team, p => (p - flat).magnitude <= Radius + AttackShapes.PracticeBody, v.DanoBaliza, Vector3.down);
             Color light = caster ? caster.Look.Light : new Color(1, .9f, .4f);
             LightningBolt.Show(c + Vector3.up * 8, c + Vector3.up * .1f, light, .3f, .22f);
             Fx.Flash(c + Vector3.up * .5f, WithAlpha(light, .95f), Radius * 1.4f, .2f);

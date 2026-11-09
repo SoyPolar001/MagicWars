@@ -317,10 +317,17 @@ namespace MagicWars.Testing
                 FindObjectsByType<Wizard>().Length == 2 && FindObjectsByType<ArenaSession>().Length == 1 && FindObjectsByType<DuelMatch>().Length == 1 &&
                 FindObjectsByType<Camera>().Length == 1 && FindObjectsByType<AudioListener>().Length == 1 && FindObjectsByType<AudioSource>().Length <= 14, Census());
             // Se recorren aquí (no como corrutinas anidadas) para que un fallo quede en el informe.
+            // El muro de hielo y el charco se retiraron en la etapa «40 hechizos de ataque»: estas secciones siguen comprobando sus sistemas
+            // con el equipo anterior (SpellBook.Legacy). Los 40 ataques actuales los comprueban las baterías de ataque y del catálogo.
+            SpellBook.Legacy = true;
+            Info("Hielo y agua con el equipo anterior (muro de hielo y charco, retirados en la etapa de ataque)");
             for (var step = IceDuel(); step.MoveNext();) yield return step.Current;
             for (var step = IceTraining(); step.MoveNext();) yield return step.Current;
+            SpellBook.Legacy = false;
             for (var step = ShakeAndDifficulty(); step.MoveNext();) yield return step.Current;
+            SpellBook.Legacy = true;
             for (var step = WaterSolo(); step.MoveNext();) yield return step.Current;
+            SpellBook.Legacy = false;
 
             CheckAudio();
             Check("Sin errores en la consola", errors == 0, errors + " errores");
@@ -836,6 +843,7 @@ namespace MagicWars.Testing
 
         void Finish()
         {
+            SpellBook.Legacy = false;
             Application.logMessageReceived -= OnLog;
             PlayerWizardInput.ForcedKeyboard = null;
             PlayerWizardInput.ForcedMouse = null;

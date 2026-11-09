@@ -16,7 +16,15 @@ namespace MagicWars.Testing
     /// </summary>
     public sealed partial class BattleAutoPilot
     {
-        Func<IEnumerator>[] SpellSteps() => new Func<IEnumerator>[] { EquipInClassSelect, TwoWindPlayers, PreparedSpells, AllyRules, PreparedBotDecisions, ObservedSpellRounds, CupWindLightning };
+        /// <summary>
+        /// Batería de la etapa 8 (tríos, tercer botón, remolino, paso, armadura, corriente…): se ejecuta con el equipo anterior
+        /// (<see cref="SpellBook.Legacy"/>) porque varios de sus hechizos se retiraron en la etapa de ataque. Los ataques actuales los
+        /// comprueban las baterías de ataque y del catálogo.
+        /// </summary>
+        Func<IEnumerator>[] SpellSteps() => new Func<IEnumerator>[] { LegacyOn, EquipInClassSelect, TwoWindPlayers, PreparedSpells, AllyRules, PreparedBotDecisions, ObservedSpellRounds, CupWindLightning, LegacyOff };
+
+        IEnumerator LegacyOn() { SpellBook.Legacy = true; lines.Add("(Con el equipo anterior a la etapa de ataque: remolino, paso de vendaval, armadura, muro y charco)"); yield break; }
+        IEnumerator LegacyOff() { SpellBook.Legacy = false; yield break; }
 
         /// <summary>Aparta a los magos que no participan en una situación preparada (lejos de la línea de tiro).</summary>
         void Park(IEnumerable<Wizard> keep)

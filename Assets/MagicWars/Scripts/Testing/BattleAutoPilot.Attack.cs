@@ -20,7 +20,7 @@ namespace MagicWars.Testing
         {
             () => AttackClass(Element.Fire), () => AttackClass(Element.Ice), () => AttackClass(Element.Water), () => AttackClass(Element.Wind),
             () => AttackClass(Element.Lightning), () => AttackClass(Element.Earth), () => AttackClass(Element.Nature), () => AttackClass(Element.Shadow),
-            AttackSummary, IceDuel, AttackCup,
+            AttackSummary, TrainingDummies, IceDuel, AttackCup,
         };
 
         readonly List<(Element e, SpellId id, int slot, int before, int after, float distance)> attackRows = new List<(Element, SpellId, int, int, int, float)>();
@@ -210,6 +210,58 @@ namespace MagicWars.Testing
                 lines.Add($"  TABLA | {ElementSettings.Name(r.e)} | {SpellBook.Get(r.id).Name} | botón {r.slot + 1} ({ArenaHud.KeyLabel(r.slot, false)}) | {r.distance:0.0} m | {r.before} → {r.after} | {r.before - r.after}");
             Check(attackRows.Count == 40 && ok == 40, $"{ok} de {attackRows.Count} hechizos quitan vida con un solo lanzamiento a un rival que no ataca");
             yield break;
+        }
+
+        // ---------- Arena de entrenamiento: los 40 contra el muñeco de práctica ----------
+
+        IEnumerator TrainingDummies()
+        {
+            lines.Add("== Arena de entrenamiento: los 40 ataques contra el muñeco central (objetivo de práctica) ==");
+            int ok = 0;
+            var misses = new List<string>();
+            foreach (var e in ArenaSession.Selectable)
+            {
+                ClearStates();
+                ArenaWorld.ChosenElements[0] = e;
+                ArenaWorld.ChosenTrios[0] = null;
+                Session.ChooseMode(ArenaMode.Training);
+                yield return Wait(.4f);
+                var me = ArenaWorld.Player;
+                var dummy = PracticeTarget.All.FirstOrDefault(t => t && !t.Hostile && Mathf.Abs(t.transform.position.x) < .1f);
+                Check(me && me.Element == e && dummy, $"Entrenamiento con {ElementSettings.Name(e)}: muñeco central en su sitio");
+                var spells = SpellBook.ForElement(e);
+                for (int i = 0; i < spells.Length; i++)
+                {
+                    var id = spells[i];
+                    int slot = i % SpellBook.Slots;
+                    DuelMatch.ClearCombat(false);
+                    TimedEffect.ClearAll();
+                    yield return Until(() => dummy.Alive, 4);
+                    dummy.Restore();
+                    me.Kit.Trio = SpellBook.SetSlot(e, null, slot, i);
+                    var (distance, angle, aim, wait) = AttackSetup(id);
+                    Vector3 toFoe = Quaternion.Euler(0, angle, 0) * Vector3.forward;
+                    Vector3 foePos = Ground(dummy.transform.position);
+                    // El cuerpo del muñeco es algo más ancho que el de un mago: los golpes cercanos van un poco más lejos.
+                    float extra = distance < 2.2f ? .2f : 0;
+                    Vector3 mePos = foePos - toFoe * (distance + extra);
+                    me.ResetForRound(mePos, toFoe);
+                    Physics.SyncTransforms();
+                    AimAt(aim(mePos, foePos));
+                    yield return null;
+                    yield return null;
+                    yield return null;
+                    int before = dummy.Health;
+                    yield return PressSlot(slot);
+                    float end = Time.realtimeSinceStartup + wait;
+                    while (Time.realtimeSinceStartup < end && dummy.Alive && dummy.Health == before) yield return null;
+                    int after = dummy.Alive ? dummy.Health : 0;
+                    if (after < before) ok++;
+                    else misses.Add(SpellBook.Get(id).Name);
+                    Note($"  {ElementSettings.Name(e)} · {SpellBook.Get(id).Name}: muñeco {before} → {after}");
+                }
+            }
+            Check(ok == 40, $"En la arena de entrenamiento, {ok} de 40 ataques dañan al muñeco de práctica" + (misses.Count > 0 ? " (sin daño: " + string.Join(", ", misses) + ")" : ""));
         }
 
         // ---------- Duelo con el trío recomendado de Hielo ----------

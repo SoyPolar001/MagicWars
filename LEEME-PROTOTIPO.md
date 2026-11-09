@@ -30,7 +30,7 @@ Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige 
 | **Enter** (o «Entrar con…»): empezar con lo que se ve | **A / Cruz**: empezar |
 | **1 a 8**: entrar directamente con esa clase y su **trío recomendado** | **B / Círculo**: volver |
 
-Tríos recomendados: Fuego **Bola · Sello · Abanico**, Hielo **Esquirla · Muro · Armadura**, Agua **Pulso · Charco · Corriente**, Viento **Cuchilla · Remolino · Paso**, Rayo **Chispa · Descarga · Baliza** (los botones 1 y 2 son los de la etapa anterior), Tierra **Guijarro · Falla sísmica · Pilar de roca**, Naturaleza **Espina · Raíces · Flor vital**, Sombra **Dardo umbrío · Eco oscuro · Señuelo**. Al cambiar de clase vuelve el recomendado de la nueva clase. Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con el primer hechizo libre de la clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su trío recomendado.
+Tríos recomendados (un ataque rápido en el botón 1 y dos alternativas para otras distancias o para varios rivales): Fuego **Bola · Sello · Abanico**, Hielo **Esquirla · Cresta glacial · Disco de hielo**, Agua **Pulso · Géiser · Ola rompiente**, Viento **Cuchilla · Tajo de vendaval · Tornado errante**, Rayo **Chispa · Descarga · Baliza**, Tierra **Guijarro · Falla sísmica · Martillo de cantera**, Naturaleza **Espina · Latigazo de zarza · Vaina explosiva**, Sombra **Dardo umbrío · Fisura umbría · Verdugo espectral**. **Los tres botones atacan** en todas las clases (ver la tabla de los cuarenta). Si llevabas guardado un hechizo sustituido, su sucesor ocupa el mismo botón. Al cambiar de clase vuelve el recomendado de la nueva clase. Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con el primer hechizo libre de la clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su trío recomendado.
 
 En el **duelo local** cada jugador elige clase y trío **con su propio dispositivo** y **confirma por separado** (Enter en el teclado, A / Start en el mando); el duelo empieza cuando los dos han confirmado. Cada panel muestra qué botón está editando ese jugador y si ya confirmó. Dos jugadores de la misma clase pueden llevar tríos distintos. En la **Batalla de magos** y la **Copa** cada lugar muestra sus tres hechizos y se cambian igual (ver más abajo).
 
@@ -40,11 +40,11 @@ En el **duelo local** cada jugador elige clase y trío **con su propio dispositi
 
 | Situación | Qué hay en la arena | Hechizos |
 |---|---|---|
-| Ataque | Dos muñecos quietos y juntos (la descarga salta entre ellos) y otro que camina al fondo | Disparos, abanico, tajo, lanza, espina, dardo, marca… |
-| Defensa | Un centinela que te dispara cada 2,6 s con su línea roja de aviso | Muro, espejo, armadura, paso, remolino, pilar, coraza |
-| Apoyo | Un aliado herido y un centinela que le dispara | Burbuja guardiana, Flor vital |
-| Control del terreno | Dos muñecos que caminan hacia ti y otro que cruza | Sello, charco, raíces, zarzal, baliza, arco, derrumbe… |
-| Duelo | Un mago de fuego de la computadora | Señuelo, Velo de sombras |
+| Ataque | Dos muñecos quietos y juntos (la descarga salta entre ellos; los fragmentos y el tajo alcanzan a los dos) y otro que camina al fondo | Disparos, abanico, fragmentación, tajo de vendaval, martillo, latigazo, fisura, lanza, marca… |
+| Control del terreno | Dos muñecos que caminan hacia ti y otro que cruza | Sello, géiser, colmillos, estaca, flor carnívora, vaina, verdugo, cresta, tornado, derrumbe… |
+| Duelo | Un mago de fuego de la computadora que se cubre tras las columnas | Disco de hielo (tiros de esquina) |
+
+Las situaciones de Defensa (centinela que te dispara) y Apoyo (aliado herido) siguen en el código, pero ya ningún hechizo las usa: todos atacan.
 
 | En el Grimorio | Teclado y ratón | Mando |
 |---|---|---|
@@ -62,51 +62,72 @@ En el **duelo local** cada jugador elige clase y trío **con su propio dispositi
 | Clase | Desafío | Cuándo se supera |
 |---|---|---|
 | Fuego | Sello en la ruta | La explosión de tu sello alcanza al muñeco que camina |
-| Hielo | Espejo de vuelta | Un disparo del centinela rebota en tu espejo y le alcanza a él |
-| Agua | Burbuja a tiempo | Tu burbuja, puesta en el aliado, para el disparo del centinela |
-| Viento | Remolino y contraataque | Tu remolino desvía un disparo y, en los 3,5 s de apertura, tu cuchilla alcanza al centinela |
+| Hielo | Rebote certero | Tu Disco de hielo rebota en la pared derecha y alcanza al muñeco escondido tras una caja (el tiro directo choca con la caja) |
+| Agua | Dos de un estallido | Un solo estallido de tu Burbuja de presión alcanza a los dos muñecos (apunta al punto medio) |
+| Viento | Media luna | Te acercas y un solo Tajo de vendaval alcanza a los dos muñecos |
 | Rayo | Dos de una descarga | Una sola descarga alcanza a los dos muñecos (los anillos amarillos muestran cuándo pueden saltar) |
-| Tierra | Pilar de cobertura | El siguiente disparo del tirador choca con tu pilar (esquivarlo no cuenta) |
-| Naturaleza | Flor que sostiene | El aliado herido recibe dos pulsos de tu flor sin caer |
+| Tierra | Golpe de extremo | Tu Martillo de cantera alcanza con el extremo (2,1–3 m) al muñeco que cruza; con el mango no cuenta |
+| Naturaleza | Mecha corta | Una Espina adelanta la explosión de tu Vaina cuando el muñeco pasa al lado (si estalla sola por la mecha, no cuenta) |
 | Sombra | Marca y remate | Tu Dardo umbrío golpea al muñeco marcado antes de que la marca se apague |
 
-Al fallar aparece un aspa, «NO ESTA VEZ» y una **pista concreta** (por ejemplo, «Esquivar no cuenta…» o «El sello estalla 0,7 s después de ponerlo…»). **R / Y** (o Enter / A con el resultado en pantalla) reintenta al momento; **Retroceso / B** vuelve a la lista. Al ganar aparece una marca, «¡PRUEBA SUPERADA!» y **Siguiente** (Enter / A). La lista marca cada prueba como **SUPERADA** (con una marca) o **PENDIENTE** (con un anillo vacío); el progreso se guarda en cuanto superas una y sigue ahí al cerrar y volver a abrir el juego. Las pruebas automáticas usan su propio perfil y no tocan tu progreso.
+Al fallar aparece un aspa, «NO ESTA VEZ» y una **pista concreta** (por ejemplo, «Demasiado lejos: el tajo solo alcanza 2.4 m…» o «El sello estalla 0.7 s después de ponerlo…»). **R / Y** (o Enter / A con el resultado en pantalla) reintenta al momento; **Retroceso / B** vuelve a la lista. Al ganar aparece una marca, «¡PRUEBA SUPERADA!» y **Siguiente** (Enter / A). La lista marca cada prueba como **SUPERADA** (con una marca) o **PENDIENTE** (con un anillo vacío); el progreso se guarda en cuanto superas una y sigue ahí al cerrar y volver a abrir el juego. Las pruebas automáticas usan su propio perfil y no tocan tu progreso.
 
 Todos los iconos (clases, hechizos, resultado y objetivo) los dibuja el propio juego: no dependen de los símbolos de las fuentes de Windows.
 
-### Los cuarenta hechizos (valores iniciales, ajustables)
+### Los cuarenta ataques
 
-Los quince anteriores no cambian (ver la tabla de la etapa 8 en `INFORME-ETAPAS7-8-ARENAS-Y-HECHIZOS.md`). Los veinticinco nuevos:
+Desde la etapa «40 hechizos de ataque» **cada hechizo quita vida con un solo lanzamiento bien apuntado**, aunque el rival nunca dispare. Los catorce marcados con ★ sustituyen a hechizos de defensa, apoyo o terreno y ocupan su mismo hueco; Corriente de retorno y Vaina explosiva (◆) cambian. La última columna es el daño de un lanzamiento medido en la prueba 40 de 40 (en zonas por pulsos, el primer pulso).
 
-| Clase | Hechizo | Se lanza | Qué hace | Cómo se responde | Valores |
-|---|---|---|---|---|---|
-| Fuego | **Rastro de ascuas** ∴ | sobre ti | Durante unos segundos dejas ascuas en el suelo al caminar; queman a los rivales que las pisan | No perseguir al mago de fuego por su estela; rodear las ascuas | 3 s · 8 de daño por contacto (cada 0,6 s) · ascuas de 0,6 m que duran 2,5 s · recarga 7 s |
-| Fuego | **Nova ígnea** ✺ | sobre ti | Anillo de aviso alrededor del mago y estallido que daña y empuja | Alejarse o esquivar durante el aviso | 30 de daño · radio 2,4 m · aviso 0,45 s · empuje 1,6 m · recarga 8 s |
-| Hielo | **Espejo de escarcha** ◧ | al suelo | Lámina fina de hielo que **devuelve** los proyectiles rivales (cambian de bando); el fuego no se refleja: la derrite | Disparar fuego, rodearla o usar hechizos de área | 1,8 × 1,5 m · 90 de vida (30 por reflejo) · 4,5 s · alcance 1,4–5 m · recarga 8 s |
-| Hielo | **Prisión de escarcha** ◌ | al suelo | Aviso en el suelo y anillo de 6 bloques de hielo con **una salida hacia el lanzador** | Salir del aviso, esquivar, romper un bloque o salir por el hueco | radio 1,9 m · aviso 0,6 s · bloques de 45 de vida durante 3 s · alcance 7 m · recarga 10 s |
-| Agua | **Burbuja guardiana** ◍ | al suelo (aliado) | Burbuja para el aliado junto al punto (o para ti): **bloquea por completo** el siguiente golpe y estalla empujando a los rivales cercanos | Gastarla con un disparo débil antes del fuerte; apartarse del estallido | 3 s · estallido de 1,8 m que empuja 1,6 m · alcance 7 m · recarga 8 s |
-| Agua | **Ola rompiente** ≋ | en línea | Frente ancho que avanza: poco daño y **empuja a cada rival** que alcanza (una vez); las coberturas la cortan | Esquivar a través de ella o ponerse tras una cobertura | 10 de daño · empuje 2,6 m · 3 m de ancho · 7 m · 9 m/s · recarga 6 s |
-| Viento | **Tajo cruzado** ╳ | al suelo | Dos ráfagas salen de los lados del punto (con su trayecto marcado) y **se cruzan** en él | Moverse hacia delante o atrás, no de lado; esquivar | 16 de daño por ráfaga · 2,6 m a cada lado · aviso 0,3 s · alcance 7 m · recarga 5 s |
-| Viento | **Ojo del huracán** ⊙ | sobre ti | Anillo de viento que **acompaña al mago**: el borde daña y empuja hacia fuera; **el centro es seguro** | Mantenerse lejos o entrar al ojo con la esquiva | 3 s · ojo de 1,4 m · borde hasta 2,4 m · 6 de daño cada 0,5 s · empuje 1,2 m · recarga 9 s |
-| Rayo | **Lanza voltaica** ↟ | en línea | **Carga visible** (la línea se ensancha y parpadea; la dirección queda fijada) y rayo que **atraviesa a los magos** hasta una cobertura | Salir de la línea durante la carga; cubrirse | 28 de daño · carga 0,55 s · 12 m · recarga 5 s |
-| Rayo | **Arco conductor** ↔ | al suelo | Línea eléctrica entre dos postes (donde estaba el mago y el punto); daña a quien la cruza o la pisa | Rodear los postes, esperar o cruzarla esquivando | 12 de daño (máx. uno cada 0,7 s por rival) · hasta 7 m · 4 s · recarga 8 s |
-| Tierra | **Guijarro** ◘ | en línea | Piedra que **rebota una vez** en una cobertura y sigue | Cuidado con las esquinas: también llega de rebote | 20 de daño · 17 m/s · 12 m en total · recarga 0,55 s |
-| Tierra | **Pilar de roca** ▮ | al suelo | Tras un aviso sale un pilar que **aparta a quien esté encima** y queda como cobertura breve | Salir del aviso; rodearlo o romperlo | 120 de vida · 5 s · aviso 0,5 s · alcance 6 m · recarga 7 s |
-| Tierra | **Falla sísmica** ⚋ | en línea | Grieta de 5 tramos que avanza desde el mago (el trazado se ve antes); cada tramo golpea y ralentiza; la cobertura la detiene | Salir de la línea a un lado; esquivar | 22 de daño · ralentiza 30 % 1 s · 5 tramos de 1,4 m (uno cada 0,2 s) · recarga 5 s |
-| Tierra | **Coraza pétrea** ■ | sobre ti | Placas de roca: **recibes la mitad del daño**, pero vas un 40 % más lento; **esquivar la rompe** | Zonas y empujes en lugar de daño directo; esperar a que caduque | 4 s · reduce el 50 % · recarga 9 s |
-| Tierra | **Derrumbe** ▦ | al suelo | Rejilla de 3 × 3: tras el aviso caen rocas en seis casillas; **tres huecos seguros** quedan marcados en verde | Meterse en un hueco seguro o salir de la rejilla | 30 de daño · casillas de 1,15 m · aviso 0,9 s · alcance 7 m · recarga 8 s |
-| Naturaleza | **Espina** † | en línea | Disparo con espina clavada: **segundo daño leve** al cabo de un rato | **Esquivar antes** del segundo daño arranca la espina | 16 + 9 a los 1,3 s · 19 m/s · 12 m · recarga 0,5 s |
-| Naturaleza | **Raíces** ψ | al suelo | Círculo que crece durante el aviso; al cerrarse **sujeta** a los rivales que siguen dentro (no pueden moverse ni esquivar, sí lanzar) | Salir del círculo durante el aviso | radio 1,4 m · aviso 0,75 s · sujeta 1 s · luego 2 s inmune · alcance 7 m · recarga 8 s |
-| Naturaleza | **Flor vital** ✿ | al suelo | Flor destructible que **cura por pulsos** a los aliados cercanos, sin pasar de la vida máxima | Romperla (45 de vida) o sacar a los rivales de su radio | 8 de vida por pulso · 5 pulsos (1 s) · radio 2,6 m · una por mago · alcance 5 m · recarga 11 s |
-| Naturaleza | **Vaina explosiva** ❦ | al suelo | Vaina que **estalla cuando la alcanza un golpe** de cualquiera y daña a los rivales de quien la plantó | Alejarse de ella o hacerla estallar cuando no haya nadie de tu equipo cerca | 35 de daño · radio 1,8 m · empuje 1,2 m · dura 8 s · 2 por mago · alcance 6 m · recarga 4 s |
-| Naturaleza | **Zarzal** ♣ | al suelo | Zona de espinos que **ralentiza** y daña poco a poco a quien la cruza | Rodearla | radio 1,6 m · 5 s · 5 de daño cada 0,6 s · ralentiza 45 % · alcance 7 m · recarga 8 s |
-| Sombra | **Dardo umbrío** ➶ | en línea | **Gana fuerza con la distancia** (se ve crecer en vuelo) | Acercarse al mago de sombra | de 10 a quemarropa a 34 de lejos (+2,5 por metro) · 15 m/s · 13 m · recarga 0,6 s |
-| Sombra | **Señuelo** ☻ | al suelo | Copia quieta del mago que **imita su gesto** al lanzar (destello y línea de aviso falsa); un golpe la deshace | Fijarse en de dónde salen los proyectiles de verdad | 4 s · alcance 5 m · uno por mago · recarga 8 s |
-| Sombra | **Marca de penumbra** ◈ | en línea | Disparo débil que **marca**: el siguiente acierto del bando del lanzador hace daño extra | Evitar el siguiente golpe (esquivar, cubrirse) mientras dure | 6 de daño · +20 al siguiente acierto · 4 s · 20 m/s · 11 m · recarga 5 s |
-| Sombra | **Eco oscuro** ◉ | al suelo | Golpe inmediato en el punto que **se repite** tras el aviso de un anillo que se cierra | Salir del círculo después del primer golpe | 20 + 20 a los 1,2 s · radio 1,5 m · alcance 7 m · recarga 6 s |
-| Sombra | **Velo de sombras** ◐ | al suelo | Cúpula fija: los de su bando dentro **no muestran su preparación** (línea de aviso, brillo del bastón); los proyectiles sí se ven | Vigilar los proyectiles, no la línea; entrar o usar áreas | radio 2,2 m · 5 s · alcance 6 m · recarga 10 s |
+| Clase | Hechizo | Se apunta | Qué hace | Daño |
+|---|---|---|---|---|
+| Fuego | Bola de fuego | en línea | Disparo rápido | 35 |
+| Fuego | Sello de brasas | al suelo | Área que estalla tras 0,7 s de aviso | 65 |
+| Fuego | Abanico de brasas | en línea | Cono corto de brasas, un impacto por rival | 18 |
+| Fuego | Rastro de ascuas | sobre ti | Ascuas a tu paso que queman a quien está encima | 8 por contacto |
+| Fuego | Nova ígnea | sobre ti | Estallido alrededor tras un aviso, empuja | 30 |
+| Hielo | Esquirla de hielo | en línea | Disparo que ralentiza | 20 |
+| Hielo | ★ Cresta glacial (muro) | en línea | Hilera de 8 picos que sale del suelo en 0,36 s, recta y larga | 26 |
+| Hielo | ★ Fragmentación (armadura) | al suelo | Cristal que al llegar al punto se abre en dos fragmentos en diagonal | 22 (cristal) · 18 (fragmento) |
+| Hielo | ★ Disco de hielo (espejo) | en línea | Disco lento, atraviesa rivales y rebota dos veces conservando el ángulo | 20 |
+| Hielo | ★ Colmillos de hielo (prisión) | al suelo | Franja anunciada: dos hileras de dientes se cierran desde los lados | 32 |
+| Agua | Pulso de agua | en línea | Disparo que empuja | 12 |
+| Agua | ★ Géiser (charco) | al suelo | Círculo amplio a distancia; columna de agua tras 0,6 s, empuja | 24 |
+| Agua | ◆ Corriente de retorno | al suelo | El tirón inicial daña, también en terreno abierto, y arrastra | 12 |
+| Agua | ★ Burbuja de presión (burbuja guardiana) | al suelo | Esfera lenta que estalla al tocar a un rival o al llegar al punto | 28 |
+| Agua | Ola rompiente | en línea | Frente ancho que empuja | 10 |
+| Viento | Cuchilla de aire | en línea | Búmeran de ida y vuelta (se detiene 0,55 s al final para que la vuelta también cuente) | 16 |
+| Viento | ★ Tajo de vendaval (paso) | delante de ti | Media luna de 2,4 m que barre a todos los de delante | 26 |
+| Viento | ★ Tornado errante (remolino) | en línea | Torbellino lento que avanza 10 m y daña cada 0,6 s | 9 por roce |
+| Viento | Tajo cruzado | al suelo | Dos ráfagas que se cruzan en el punto (la segunda sale 0,6 s después) | 16 por ráfaga |
+| Viento | Ojo del huracán | sobre ti | Anillo que te sigue; el borde daña cada 0,6 s | 6 por roce |
+| Rayo | Chispa | en línea | Disparo muy rápido | 14 |
+| Rayo | Descarga en cadena | en línea | Rayo que salta a un segundo rival cercano | 24 |
+| Rayo | Baliza de tormenta | al suelo | Descarga tras 1,1 s de aviso | 50 |
+| Rayo | Lanza voltaica | en línea | Carga visible y rayo que atraviesa | 28 |
+| Rayo | Arco conductor | al suelo | Línea eléctrica que daña a quien la toca | 12 |
+| Tierra | Guijarro | en línea | Piedra rápida y corta que rebota una vez en una cobertura | 20 |
+| Tierra | ★ Estaca de basalto (pilar) | al suelo | Punta pequeña y cercana: asoma 0,45 s y golpea fuerte | 34 |
+| Tierra | Falla sísmica | en línea | Grieta lenta que ralentiza | 22 |
+| Tierra | ★ Martillo de cantera (coraza) | delante de ti | Golpe tras 0,3 s; el extremo (2,1–3 m) hace el doble | 40 (extremo) · 20 (mango) |
+| Tierra | Derrumbe | al suelo | Rejilla de 3 × 3 con tres huecos seguros; la casilla apuntada siempre cae | 30 |
+| Naturaleza | Espina | en línea | Disparo con segundo daño a los 1,3 s | 16 + 9 |
+| Naturaleza | ★ Latigazo de zarza (raíces) | en línea | Enredadera de 6 m; con la punta sujeta 0,6 s | 18 |
+| Naturaleza | ★ Flor carnívora (flor vital) | al suelo | Se abre en 0,8 s y muerde al rival más cercano a 2,2 m | 30 por mordisco |
+| Naturaleza | ◆ Vaina explosiva | al suelo | Mecha visible de 2,4 s y estalla sola; un disparo la adelanta | 35 |
+| Naturaleza | Zarzal | al suelo | Zona que ralentiza y daña cada 0,6 s | 5 por pulso |
+| Sombra | Dardo umbrío | en línea | Más daño cuanto más lejos | 26 a 7 m |
+| Sombra | ★ Verdugo espectral (señuelo) | al suelo | Una sombra marca la línea de su corte y golpea una vez a los que sigan en ella | 34 |
+| Sombra | Marca de penumbra | en línea | Marca: el siguiente acierto hace 20 más | 6 (+20) |
+| Sombra | Eco oscuro | al suelo | Golpe que se repite a los 1,2 s | 20 + 20 |
+| Sombra | ★ Fisura umbría (velo) | en línea | Grieta en V: cada rama alcanza a un rival; el centro es seguro | 24 por rama |
 
-**Propuestas sustituidas por duplicar mecánicas** (detalles en el informe): *Pilar de llama* (era un sello de brasas con otro nombre) → **Nova ígnea**; *Suelo helado* (era el charco congelado) → **Espejo de escarcha**; *Marea de retorno* (era la corriente de retorno) → **Ola rompiente**.
+**Para distinguir los parecidos sin mirar el color**:
+
+- **Disco de hielo** frente a **Guijarro**: el disco es lento (11 m/s), largo (16 m), atraviesa a los rivales y rebota dos veces en paredes y columnas; se usa para tiros de esquina, a través de la arena. El guijarro es rápido (17 m/s), corto (12 m), se detiene en el primer rival y solo rebota una vez; se usa de cerca, como disparo principal.
+- **Géiser** frente a **Estaca de basalto**: el géiser es un círculo amplio (radio 1,5 m) que se lanza lejos (8 m), avisa 0,6 s, hace 24 y empuja; sirve para echar de una zona. La estaca es una punta pequeña (radio 0,75 m) que se lanza más cerca (6 m), avisa menos (0,45 s) y hace 34; premia acertar a un rival quieto, ralentizado o sujeto.
+- **Cresta glacial** frente a **Falla sísmica**: la cresta sale entera en 0,36 s y llega a 8 m; la falla avanza en 1 s, llega a 7 m y ralentiza.
+
+**Cambios de ritmo** (impactos que antes la protección de 0,5 s tras un golpe anulaba): el Tajo cruzado lanza su segunda ráfaga 0,6 s después; la Cuchilla de aire se detiene 0,55 s al final de la ida; el Ojo del huracán daña cada 0,6 s (antes cada 0,5 s).
 
 Todos se ajustan en **Magic Wars → Ajustes de los elementos** (secciones Fuego, Hielo, Agua, Viento, Rayo, Tierra, Naturaleza y Sombra). Los quince hechizos anteriores conservan exactamente sus valores.
 
@@ -188,6 +209,8 @@ Aspecto: túnica roja, llama naranja (tú o J1) o túnica y llama violetas (riva
 
 ## Mago de hielo
 
+> Desde la etapa «40 hechizos de ataque» el **muro de hielo** y la **armadura de escarcha** ya no se equipan (los sustituyen la Cresta glacial y la Fragmentación). Sus sistemas siguen en el código y en la validación; esta sección y la siguiente describen cómo funcionaban.
+
 Aspecto: **túnica azul clara**, cristal en el bastón, cuello de escarcha, cristales en el sombrero y copos que caen a su alrededor. Sus esquirlas son cristales que giran y dejan una estela azul.
 
 | Habilidad | Valores |
@@ -220,6 +243,8 @@ Cuando el fuego lo alcanza, el muro suelta **vapor y gotas**, muestra «-70 ¡SE
 
 ## Mago de agua
 
+> Desde la etapa «40 hechizos de ataque» el **charco** ya no se equipa (lo sustituye el Géiser). El suelo helado sigue en el código y en la validación; lo que sigue describe cómo funcionaba.
+
 Aspecto: **túnica azul marino** (J1) o **índigo** (J2), orbe de agua sobre el bastón, cuello de agua y gotas en el sombrero; caen gotas del orbe aunque esté quieto. Las marcas de jugador no cambian: **naranja para ti o J1 y violeta para J2**.
 
 | Habilidad | Valores |
@@ -251,6 +276,8 @@ Aspecto: **túnica azul marino** (J1) o **índigo** (J2), orbe de agua sobre el 
 | Termina, se repite o se revancha la ronda, o cambias de modo | Todos los charcos (líquidos o congelados) desaparecen. |
 
 ## Combo agua + hielo en menos de dos minutos
+
+> Ya no se puede jugar: necesitaba el charco, que se retiró en la etapa «40 hechizos de ataque».
 
 1. Abre `MagicWars.exe` → **3 · Duelo local**. Conecta un mando y pulsa **A** en él (J2). J1 pulsa **D dos veces** (AGUA); J2, la **cruceta ► una vez** (HIELO). **Enter**.
 2. Tras la cuenta atrás, J1 (WASD) rodea a J2 por un lado y se coloca **detrás** de él, entre J2 y el muro del fondo. J2 no se mueve (si juegas solo, deja el mando en la mesa: J2 apunta hacia el centro de la arena).
@@ -386,6 +413,7 @@ En `Assets/MagicWars/Scripts`:
 - `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes. Los bots usan los dos hechizos que llevan equipados: el de disparo con aviso y el otro según la situación (sello, charco o baliza donde vio al rival; muro a medio camino; corriente hacia un charco o para sacar de una cobertura; remolino o armadura ante un disparo; paso de vendaval para apartarse; descarga cuando hay dos enemigos juntos) y salen de las zonas de aviso enemigas.
 - `DuelMatch.cs`: rondas del duelo y de la batalla (cuenta atrás, combate, eliminados, último en pie o último equipo, empate, marcador, copa con meta, repetición tras empate, campeón y otra copa; limpia proyectiles, sellos, muros y charcos).
 - `ArenaWorld.cs`: construcción de la arena y de cada mago según su elemento. `ArenaSession.cs`: menú, elección de elemento, sala local, ajustes, pausa y reinicio. `ArenaHud.cs`: interfaz.
+- `AttackSpells.cs`: los catorce ataques que sustituyen a los hechizos de defensa, apoyo y terreno (cresta, fragmentación, disco, colmillos, géiser, burbuja de presión, tajo de vendaval, tornado, estaca, martillo, latigazo, flor carnívora, verdugo y fisura) y el proyectil común con rebote (`SpellBolt`). `SpellBook.Legacy` solo lo usan las pruebas antiguas para seguir validando el muro y el charco.
 - `Drills.cs`: Grimorio y Pruebas de la Academia (fichas de cada hechizo y cómo responderle, situaciones reutilizables, los ocho desafíos, su detección de victoria y fallo con pistas y el progreso guardado). `ArenaSession.Drills.cs` y `ArenaHud.Drills.cs`: sus pantallas y controles. `GameIcons.cs`: iconos propios de clases, hechizos y avisos. `ArenaHud.Lobby.cs`: sala de la batalla compacta para ventanas pequeñas.
 - `GameSettings.cs`: ajustes del jugador (volumen, temblor, dificultad), su guardado y «Restaurar».
 - `PracticeTarget.cs`, `ArenaCamera.cs`, `Fx.cs`, `ArenaAudio.cs`, `ArenaAssets.cs`: muñecos, cámara, efectos, sonidos provisionales y materiales guardados.
@@ -406,6 +434,7 @@ En `Assets/MagicWars/Scripts`:
 - **Magic Wars → Prueba de las arenas en Play**: elegir arena y alternarlas (teclado y mando); puntos de inicio con 2 y 6 participantes (individual y equipos) en las dos arenas: separados, en suelo libre y con camino a todos; un bot que rodea la fuente por el oeste y por el este, y que con un muro de hielo cerrando el paso oeste llega por el otro lado; ángulos del Claustro (línea de fuego que corta un pilar, empujón que saca de la cobertura); copa con arenas alternas (Patio → Claustro → Claustro tras empate → Patio, cada mapa limpio y los mismos magos); y una ronda observada en el Claustro con estadísticas de fuego, hielo, agua y navegación. Informe en `PrototypeChecks/arenas/informe.txt` (`-magicwars-maptest` en el ejecutable).
 - **Magic Wars → Prueba de los hechizos en Play**: equipar con teclado y con mando; dos personas de Viento con parejas distintas (ronda y revancha, botones y recargas independientes); situaciones preparadas de los nueve hechizos nuevos (abanico con un impacto por rival, armadura que absorbe y se rompe o caduca, corriente hacia un punto, hacia un charco y detenida por una columna, cuchilla de ida y vuelta, paso lateral detenido por un obstáculo, remolino que desvía un disparo rival y no uno propio, chispa, descarga que salta o que corta una columna, baliza con aviso, el abanico derritiendo un muro) y limpieza al reiniciar; reglas de aliados; decisiones de los bots en situaciones preparadas (remolino ante un disparo, descarga con dos enemigos juntos); dos rondas reales con las cinco clases (decisiones observadas y capturas de las dos arenas); y la copa con Viento y Rayo (búmeran, desvío, cadena cortada por una columna, limpieza entre arenas, reconexión de mando, empate, campeón y otra copa). Con los tríos: el tercer botón (E y RB), la esquiva con los tres hechizos recargando, la pausa con los tres hechizos y la revancha que conserva los tríos. Informe en `PrototypeChecks/hechizos/informe.txt` (`-magicwars-spelltest`). En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
 - **Magic Wars → Prueba del catálogo de 40 hechizos en Play**: para cada clase y cada uno de sus cinco hechizos: equiparlo en uno de los tres botones, lanzarlo, comprobar su efecto característico (con aliados que no reciben daño, columnas que cortan la falla o devuelven el guijarro, el límite de la arena y la cobertura del pilar), comprobar que no se puede repetir mientras recarga y volver a lanzarlo tras la recarga con el mismo efecto; después, el fin de ronda sin zonas, flores, vainas, señuelos, muros ni estados; y una copa 3 contra 3 con Tierra, Naturaleza y Sombra en arenas alternas, anotando qué hechizos usan los bots. Informe en `PrototypeChecks/catalogo/informe.txt` (`-magicwars-catalogtest -magicwars-catalog-out <carpeta>` en el ejecutable).
+- **Magic Wars → Prueba de los 40 hechizos de ataque en Play** (`-magicwars-attacktest`): cada uno de los 40 hechizos equipado y lanzado **una vez con sus controles normales** (clic izquierdo, Q o E y el ratón) contra un mago rival que no ataca, con un aliado al lado; vida antes y después, aliado intacto; por clase, la esquiva con los tres hechizos recargando y la limpieza al terminar la ronda; un duelo con el trío recomendado de Hielo y una copa 3 contra 3 con las clases rediseñadas. Informe en `PrototypeChecks/ataque/informe.txt` (líneas `TABLA` con el daño de cada hechizo).
 - **Magic Wars → Prueba del Grimorio y la Academia en Play**: la sala de la batalla llena (seis participantes, hechizos de nombre largo); los 40 hechizos desde el Grimorio (Probar carga el hechizo correcto en su situación, se lanza con clic, R repite y Retroceso vuelve con la misma selección); el Grimorio y la Academia con mando (cruceta, LB / RB, A, Y, B, Start); las ocho pruebas con un fallo y su pista, reintento, pausa, victoria y paso a la siguiente; el progreso guardado; y que el equipo de los jugadores se conserva entre dos partidas con una visita al Grimorio. Informe en `PrototypeChecks/grimorio/informe.txt` (`-magicwars-drilltest -magicwars-drill-out <carpeta>`; con `-magicwars-drill-keep` conserva el progreso y con `-magicwars-drill-phase reabrir` comprueba al volver a abrir el ejecutable que sigue guardado y lo borra).
 - **Prueba de duelo local** (ampliada): además, dos duelos completos con tríos: teclado + mando (los dos de Tierra, tríos distintos elegidos y confirmados por separado, tres lanzamientos cada uno, esquiva con los tres recargando y revancha con los mismos tríos) y dos mandos (los dos de Sombra, igual, con desconexión y reconexión del mando de J2).
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local y `MagicWars.exe -magicwars-battletest -magicwars-battle-out <carpeta>` la de la batalla y `MagicWars.exe -magicwars-cuptest -magicwars-cup-out <carpeta>` la de la copa. No toques el ratón ni el teclado mientras se ejecuta.
@@ -423,6 +452,7 @@ Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.MapPlay
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.SpellPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.CatalogPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.DrillPlaySmokeTest.Run
+Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.AttackPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
@@ -445,7 +475,8 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | `etapa8-hechizos` | Cinco clases (Viento y Rayo nuevas) y quince hechizos equipables |
 | `antes-40-hechizos` | Punto de recuperación antes de los tríos (igual que el último commit de la etapa 8) |
 | `40-hechizos` | Ocho clases, cuarenta hechizos, tres hechizos equipados y esquiva independiente |
-| `grimorio-academia` | Esta versión: Grimorio, Pruebas de la Academia, iconos propios y sala de la batalla compacta |
+| `grimorio-academia` | Grimorio, Pruebas de la Academia, iconos propios y sala de la batalla compacta |
+| `ataque-40` | Esta versión: los 40 hechizos atacan (14 sustituidos, 2 cambiados), bots, Grimorio y Academia actualizados |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 

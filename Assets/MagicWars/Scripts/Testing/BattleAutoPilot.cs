@@ -93,6 +93,7 @@ namespace MagicWars.Testing
                 yield return next;
             }
             success &= errors == 0;
+            SpellBook.Legacy = false;
             lines.Add($"Comprobaciones superadas: {checks}");
             lines.Add(success ? "RESULT: PASS" : "RESULT: FAIL");
             File.WriteAllLines(Path.Combine(Output, "informe.txt"), lines);

@@ -136,6 +136,7 @@ namespace MagicWars
                 if (already != null && !already.Add(w)) continue;
                 if (CombatRules.Hit(w, damage, d.sqrMagnitude > .01f ? d.normalized : Vector3.forward, team, element, 0, 0, push)) hits++;
             }
+            hits += AttackShapes.HitPractice(team, p => (p - c).magnitude <= radius + AttackShapes.PracticeBody && (!coverBlocks || !Blocked(c, p)), damage, Vector3.zero, already);
             foreach (var t in SpellTarget.Live.ToArray())
             {
                 if (!t || !t.Alive || t.Team == team && !(t is SeedPod)) continue;
@@ -258,6 +259,7 @@ namespace MagicWars
     {
         public static int Burns;
         readonly Dictionary<Wizard, float> next = new Dictionary<Wizard, float>();
+        readonly Dictionary<object, float> practiceNext = new Dictionary<object, float>();
         MeshRenderer disc;
         float radius;
 
@@ -285,6 +287,8 @@ namespace MagicWars
                 next[w] = Time.time + .6f;
                 if (w.TakeDamage(v.DanoAscua, Vector3.zero, Team)) Burns++;
             }
+            Vector3 c = Center;
+            Burns += AttackShapes.HitPractice(Team, p => (p - c).magnitude <= radius + AttackShapes.PracticeBody, v.DanoAscua, Vector3.zero, null, practiceNext, .6f);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away) => AwayFrom(w, Center, radius, out away);
@@ -385,6 +389,7 @@ namespace MagicWars
     /// <summary>Ola rompiente: un frente ancho que avanza, daña poco y empuja a cada rival que alcanza (una vez); las coberturas la cortan.</summary>
     public sealed class BreakingWave : TimedEffect
     {
+        readonly HashSet<object> practiceHit = new HashSet<object>();
         public static int Casts, Pushes;
         readonly HashSet<Wizard> hit = new HashSet<Wizard>();
         Vector3 direction, origin;
@@ -424,6 +429,8 @@ namespace MagicWars
                 hit.Add(w);
                 if (CombatRules.Hit(w, v.DanoOla, direction, Team, Element.Water, 0, 0, v.EmpujeOla)) Pushes++;
             }
+            Vector3 front = Center;
+            AttackShapes.HitPractice(Team, p => Mathf.Abs(Vector3.Dot(p - front, direction)) <= .45f && Mathf.Abs(Vector3.Dot(p - front, right)) <= v.AnchoOla * .5f + AttackShapes.PracticeBody, v.DanoOla, direction, practiceHit);
             // Contra una cobertura en el centro del frente, se rompe.
             if (Physics.Raycast(transform.position + Vector3.up * .5f, direction, .3f, ~0, QueryTriggerInteraction.Ignore) && Life > .1f)
             {
@@ -457,6 +464,7 @@ namespace MagicWars
         /// <summary>Retraso de la segunda ráfaga: más que la protección tras un golpe (0,5 s), para que las dos cuenten.</summary>
         public const float SecondDelay = .6f;
         readonly HashSet<Wizard> hitA = new HashSet<Wizard>(), hitB = new HashSet<Wizard>();
+        readonly HashSet<object> practiceA = new HashSet<object>(), practiceB = new HashSet<object>();
         Transform bladeA, bladeB;
         LineRenderer lineA, lineB;
         float warning;
@@ -534,6 +542,7 @@ namespace MagicWars
                 hit.Add(w);
                 if (CombatRules.Hit(w, ElementSettings.Wind.DanoTajo, (point - from).normalized, Team, Element.Wind)) Hits++;
             }
+            Hits += AttackShapes.HitPractice(Team, q => DistanceToSegment(q, prev, p) <= .5f + AttackShapes.PracticeBody, ElementSettings.Wind.DanoTajo, (point - from).normalized, from == a ? practiceA : practiceB);
         }
 
         static float DistanceToSegment(Vector3 q, Vector3 a, Vector3 b)
@@ -556,6 +565,7 @@ namespace MagicWars
     /// <summary>Ojo del huracán: anillo de viento que acompaña al mago; el borde daña y empuja hacia fuera; el centro es seguro.</summary>
     public sealed class HurricaneEye : TimedEffect
     {
+        readonly Dictionary<object, float> practiceNext = new Dictionary<object, float>();
         public static int Casts, Hits;
         readonly Dictionary<Wizard, float> next = new Dictionary<Wizard, float>();
         MeshRenderer outer, inner;
@@ -594,6 +604,8 @@ namespace MagicWars
                 if (CombatRules.Hit(w, v.DanoHuracan, d.normalized, Team, Element.Wind)) Hits++;
                 w.Push(dist > .01f ? d / dist : Vector3.forward, v.EmpujeHuracan);
             }
+            Vector3 eye = Center;
+            Hits += AttackShapes.HitPractice(Team, p => (p - eye).magnitude >= v.RadioOjo && (p - eye).magnitude <= v.RadioHuracan + AttackShapes.PracticeBody, v.DanoHuracan, Vector3.zero, null, practiceNext, .6f);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away)
@@ -698,6 +710,7 @@ namespace MagicWars
     /// <summary>Arco conductor: una línea eléctrica entre dos postes (donde estaba el mago y el punto); daña a quien la cruza o la pisa.</summary>
     public sealed class ConductorArc : TimedEffect
     {
+        readonly Dictionary<object, float> practiceNext = new Dictionary<object, float>();
         public static int Casts, Hits;
         Vector3 a, b;
         LineRenderer line;
@@ -715,7 +728,7 @@ namespace MagicWars
             if (d.sqrMagnitude > .01f)
                 foreach (var hit in Physics.RaycastAll(start + Vector3.up * .5f, d.normalized, d.magnitude, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    if (hit.collider.GetComponentInParent<Wizard>() || hit.collider.GetComponentInParent<SpellTarget>()) continue;
+                    if (hit.collider.GetComponentInParent<Wizard>() || hit.collider.GetComponentInParent<SpellTarget>() || hit.collider.GetComponentInParent<PracticeTarget>()) continue;
                     if ((Flat(hit.point) - start).magnitude < (Flat(point) - start).magnitude) point = Flat(hit.point) - d.normalized * .1f;
                 }
             arc.a = start;
@@ -760,6 +773,7 @@ namespace MagicWars
                 next[w] = Time.time + v.IntervaloArco;
                 if (CombatRules.Hit(w, v.DanoArco, Vector3.zero, Team, Element.Lightning)) { Hits++; LightningBolt.Show(w.transform.position + Vector3.up, Vector3.Lerp(a, b, .5f) + Vector3.up * .6f, Look.Light, .08f, .12f); }
             }
+            Hits += AttackShapes.HitPractice(Team, p => Distance(p) <= AttackShapes.PracticeBody + .15f, v.DanoArco, Vector3.zero, null, practiceNext, v.IntervaloArco);
         }
 
         float Distance(Vector3 q)
@@ -784,6 +798,7 @@ namespace MagicWars
     /// <summary>Falla sísmica: una grieta que avanza por tramos desde el mago; cada tramo golpea y ralentiza a quien lo pisa (una vez por lanzamiento).</summary>
     public sealed class SeismicFault : TimedEffect
     {
+        readonly HashSet<object> practiceHit = new HashSet<object>();
         public static int Casts, Hits;
         Vector3 direction, start;
         int erupted;
@@ -838,6 +853,7 @@ namespace MagicWars
                 hit.Add(w);
                 if (CombatRules.Hit(w, v.DanoFalla, direction, Team, Element.Earth, v.RalentizacionFalla, 1)) Hits++;
             }
+            Hits += AttackShapes.HitPractice(Team, p => AttackShapes.DistanceToSegment(p, from, to) <= .6f + AttackShapes.PracticeBody, v.DanoFalla, direction, practiceHit);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away)
@@ -951,6 +967,7 @@ namespace MagicWars
             for (int i = 0; i < 9; i++)
                 if (System.Array.IndexOf(Safe, i) < 0) foreach (var t in SpellTarget.Live.ToArray())
                     if (t && t.Alive && (t.Team != Team || t is SeedPod) && CellOf(t.transform.position) == i) t.TakeDamage(v.DanoDerrumbe, Vector3.down, Team);
+            Hits += AttackShapes.HitPractice(Team, p => { int cell = CellOf(p); return cell >= 0 && System.Array.IndexOf(Safe, cell) < 0; }, v.DanoDerrumbe, Vector3.down);
             foreach (var m in markList) if (m) m.enabled = false;
             Fx.Sparks(Center + Vector3.up * .3f, new Color(.6f, .5f, .4f), 30, 6, .15f, .5f, Vector3.up);
             ArenaAudio.Play(Sfx.SealBoom, Center, .9f, .04f, .55f);
@@ -1018,6 +1035,7 @@ namespace MagicWars
     /// <summary>Zarzal: zona de espinas que ralentiza y daña poco a poco a los rivales que la cruzan.</summary>
     public sealed class Bramble : TimedEffect
     {
+        readonly Dictionary<object, float> practiceNext = new Dictionary<object, float>();
         public static int Casts, Hits;
         readonly Dictionary<Wizard, float> next = new Dictionary<Wizard, float>();
 
@@ -1050,6 +1068,8 @@ namespace MagicWars
                 next[w] = Time.time + .6f;
                 if (w.TakeDamage(v.DanoZarzal, Vector3.zero, Team)) Hits++;
             }
+            Vector3 c = Center;
+            Hits += AttackShapes.HitPractice(Team, p => (p - c).magnitude <= v.RadioZarzal + AttackShapes.PracticeBody, v.DanoZarzal, Vector3.zero, null, practiceNext, .6f);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away) => AwayFrom(w, Center, ElementSettings.Nature.RadioZarzal, out away);

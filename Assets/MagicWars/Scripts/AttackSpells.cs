@@ -59,6 +59,30 @@ namespace MagicWars
             }
         }
 
+        /// <summary>
+        /// Muñecos y centinelas de la arena de entrenamiento: reciben los ataques de área y de línea igual que un rival (cada uno una vez por
+        /// lanzamiento con <paramref name="already"/>, o cada <paramref name="interval"/> s con <paramref name="next"/>).
+        /// </summary>
+        public static int HitPractice(int team, System.Func<Vector3, bool> inside, int damage, Vector3 direction, HashSet<object> already = null, Dictionary<object, float> next = null, float interval = 0)
+        {
+            int n = 0;
+            foreach (var t in PracticeTarget.All.ToArray())
+            {
+                if (!t || !t.Alive || t.Team == team) continue;
+                if (already != null && already.Contains(t)) continue;
+                if (next != null && next.TryGetValue(t, out float when) && Time.time < when) continue;
+                if (!inside(Flat(t.transform.position))) continue;
+                if (!t.TakeDamage(damage, direction, team)) continue;
+                n++;
+                already?.Add(t);
+                if (next != null) next[t] = Time.time + interval;
+            }
+            return n;
+        }
+
+        /// <summary>Radio extra de un muñeco de práctica (su cuerpo es algo más ancho que un mago).</summary>
+        public const float PracticeBody = .35f;
+
         public static LineRenderer Line(Transform parent, string name, Color color, float width)
         {
             var o = new GameObject(name);
@@ -165,6 +189,16 @@ namespace MagicWars
                 if (CombatRules.Hit(w, Damage, Direction, Team, Element, 0, 0, Push)) { Hits++; OnHit?.Invoke(this, w); }
                 if (!Pierce) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
             }
+            foreach (var t in PracticeTarget.All.ToArray())
+            {
+                if (!t || !t.Alive || t.Team == Team || Already.Contains(t)) continue;
+                if (AttackShapes.DistanceToSegment(t.transform.position, a, b) > Radius + AttackShapes.PracticeBody) continue;
+                Vector3 at = Flat(t.transform.position) - Direction * (Radius + AttackShapes.PracticeBody);
+                if (ContactOnly) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
+                Already.Add(t);
+                if (t.TakeDamage(Damage, Direction, Team)) Hits++;
+                if (!Pierce) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
+            }
             foreach (var t in SpellTarget.Live.ToArray())
             {
                 if (!t || !t.Alive || t.Team == Team && !(t is SeedPod) || Already.Contains(t)) continue;
@@ -245,6 +279,7 @@ namespace MagicWars
                 if (AttackShapes.Strike(w, v.DanoCresta, direction, Team, Element.Ice, hit, .5f)) Hits++;
             }
             AttackShapes.StrikeTargets(from, to, v.AnchoCresta, v.DanoCresta, direction, Team, hit);
+            Hits += AttackShapes.HitPractice(Team, p => AttackShapes.DistanceToSegment(p, from, to) <= v.AnchoCresta + AttackShapes.PracticeBody, v.DanoCresta, direction, hit);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away)
@@ -398,6 +433,7 @@ namespace MagicWars
             }
             foreach (var t in SpellTarget.Live.ToArray())
                 if (t && t.Alive && (t.Team != Team || t is SeedPod) && Inside(t.Center, .2f)) t.TakeDamage(v.DanoColmillos, Vector3.zero, Team);
+            Hits += AttackShapes.HitPractice(Team, p => Inside(p, AttackShapes.PracticeBody), v.DanoColmillos, Vector3.zero);
             Fx.Sparks(Center + Vector3.up * .3f, new Color(.85f, .97f, 1), 24, 5, .1f, .35f, Vector3.up);
             ArenaAudio.Play(Sfx.IceHit, Center, 1, .04f, .8f);
             ArenaCamera.Shake(hits > 0 ? .2f : .1f);
@@ -561,6 +597,8 @@ namespace MagicWars
                 if (d.magnitude > v.RadioVendaval + .3f || d.sqrMagnitude > .01f && Vector3.Angle(facing, d) > v.AnguloVendaval * .5f) continue;
                 t.TakeDamage(v.DanoVendaval, d, Team);
             }
+            int practice = AttackShapes.HitPractice(Team, p => (p - c).magnitude <= v.RadioVendaval + AttackShapes.PracticeBody && ((p - c).sqrMagnitude < .01f || Vector3.Angle(facing, p - c) <= v.AnguloVendaval * .5f) && !AreaHits.Blocked(c, p), v.DanoVendaval, facing);
+            Hits += practice;
             Drill.Report(SpellId.GaleSlash, Caster, hits, false);
         }
     }
@@ -571,6 +609,7 @@ namespace MagicWars
         public static int Casts, Hits;
         Vector3 direction;
         readonly Dictionary<Wizard, float> next = new Dictionary<Wizard, float>();
+        readonly Dictionary<object, float> practiceNext = new Dictionary<object, float>();
         Transform funnel;
 
         public static WanderingTornado Cast(Wizard caster, Vector3 direction)
@@ -611,6 +650,8 @@ namespace MagicWars
             }
             foreach (var target in SpellTarget.Live.ToArray())
                 if (target && target.Alive && (target.Team != Team || target is SeedPod) && (target.Center - Center).magnitude < v.RadioTornado + .3f) target.TakeDamage(v.DanoTornado, direction, Team);
+            Vector3 c = Center;
+            Hits += AttackShapes.HitPractice(Team, p => (p - c).magnitude <= v.RadioTornado + AttackShapes.PracticeBody, v.DanoTornado, direction, null, practiceNext, v.IntervaloTornado);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away)
@@ -749,6 +790,15 @@ namespace MagicWars
                 if (along < .2f || along > v.AlcanceMartillo + .3f || (d - facing * along).magnitude > v.AnchoMartillo * .5f + .3f) continue;
                 t.TakeDamage(along >= v.InicioPunta ? v.DanoMartilloPunta : v.DanoMartillo, facing, Team);
             }
+            foreach (var t in PracticeTarget.All.ToArray())
+            {
+                if (!t || !t.Alive || t.Team == Team) continue;
+                Vector3 d = Flat(t.transform.position) - origin;
+                float along = Vector3.Dot(d, facing);
+                if (along < .2f || along > v.AlcanceMartillo + AttackShapes.PracticeBody || (d - facing * along).magnitude > v.AnchoMartillo * .5f + AttackShapes.PracticeBody) continue;
+                bool atTip = along >= v.InicioPunta;
+                if (t.TakeDamage(atTip ? v.DanoMartilloPunta : v.DanoMartillo, facing, Team)) { hits++; if (atTip) { TipHits++; tip = true; } else ShaftHits++; }
+            }
             Vector3 impact = origin + facing * (v.AlcanceMartillo - .3f);
             Fx.Sparks(impact + Vector3.up * .3f, new Color(.6f, .5f, .4f), 22, 5, .12f, .4f, Vector3.up);
             Fx.Pulse(impact + Vector3.up * .05f, Fx.Ring, .3f, 1.2f, new Color(1, .7f, .4f, .9f), new Color(1, .7f, .4f, 0), .3f);
@@ -803,6 +853,7 @@ namespace MagicWars
                 if (tipHit && w.Root(v.DuracionSujecion)) { TipHolds++; Fx.Text(w.transform.position + Vector3.up * 2.7f, "¡PUNTA!", new Color(.6f, 1, .45f), .95f); }
             }
             AttackShapes.StrikeTargets(a, b, .45f, v.DanoLatigo, direction, Team, hit);
+            Hits += AttackShapes.HitPractice(Team, p => AttackShapes.DistanceToSegment(p, a, b) <= .45f + AttackShapes.PracticeBody, v.DanoLatigo, direction, hit);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away)
@@ -859,7 +910,15 @@ namespace MagicWars
                 float d = (Flat(w.transform.position) - Center).magnitude;
                 if (d <= bestDistance && !AreaHits.Blocked(Center, w.transform.position)) { bestDistance = d; best = w; }
             }
-            if (!best) return;
+            if (!best)
+            {
+                PracticeTarget dummy = null;
+                float near = v.AlcanceMordisco + AttackShapes.PracticeBody;
+                foreach (var t in PracticeTarget.All)
+                    if (t && t.Alive && t.Team != Team && (Flat(t.transform.position) - Center).magnitude <= near) { near = (Flat(t.transform.position) - Center).magnitude; dummy = t; }
+                if (dummy && dummy.TakeDamage(v.DanoMordisco, Flat(dummy.transform.position) - Center, Team)) { Bites++; nextBite = Life + v.IntervaloMordisco; }
+                return;
+            }
             Vector3 dir = (Flat(best.transform.position) - Center).normalized;
             if (CombatRules.Hit(best, v.DanoMordisco, dir, Team, Element.Nature))
             {
@@ -950,6 +1009,7 @@ namespace MagicWars
                 if (CombatRules.Hit(w, v.DanoVerdugo, cut, Team, Element.Shadow)) { Hits++; hits++; }
             }
             AttackShapes.StrikeTargets(from, to, v.AnchoCorte * .5f, v.DanoVerdugo, cut, Team, null);
+            Hits += AttackShapes.HitPractice(Team, p => AttackShapes.DistanceToSegment(p, from, to) <= v.AnchoCorte * .5f + AttackShapes.PracticeBody, v.DanoVerdugo, cut);
             LightningBolt.Show(from + Vector3.up, to + Vector3.up, new Color(.8f, .6f, 1), .1f, .2f);
             ArenaAudio.Play(Sfx.Dash, Center, .9f, .04f, .6f);
         }
@@ -1018,6 +1078,7 @@ namespace MagicWars
                 if (AttackShapes.Strike(w, v.DanoFisura, dir, Team, Element.Shadow, hit)) Hits++;
             }
             AttackShapes.StrikeTargets(a, b, v.AnchoFisura * .5f, v.DanoFisura, dir, Team, hit);
+            Hits += AttackShapes.HitPractice(Team, p => AttackShapes.DistanceToSegment(p, a, b) <= v.AnchoFisura * .5f + AttackShapes.PracticeBody, v.DanoFisura, dir, hit);
         }
 
         public override bool Dangerous(Wizard w, out Vector3 away)

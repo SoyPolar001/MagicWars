@@ -4,6 +4,14 @@ namespace MagicWars
 {
     public sealed class PracticeTarget : MonoBehaviour, IDamageable
     {
+        /// <summary>Muñecos y centinelas presentes (los ataques de área y de línea los alcanzan como a un rival).</summary>
+        public static readonly System.Collections.Generic.List<PracticeTarget> All = new System.Collections.Generic.List<PracticeTarget>();
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { All.Clear(); }
+        void OnEnable() { if (!All.Contains(this)) All.Add(this); }
+        void OnDisable() { All.Remove(this); }
+        /// <summary>Pruebas: vuelve a la vida completa (si está vivo).</summary>
+        public void Restore() { if (Alive) Health = MaxHealth; }
         public const int MaxHealth = 100;
         public const float RespawnTime = 3f, ChargeTime = .7f, SightRange = 10f;
         public bool Hostile;
