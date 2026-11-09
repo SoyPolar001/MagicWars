@@ -532,6 +532,18 @@ namespace MagicWars.Testing
             yield return new WaitForSecondsRealtime(.05f);
         }
 
+        /// <summary>Deja a un mago sin vida (reintenta si está esquivando o protegido tras un golpe).</summary>
+        IEnumerator KillWizard(Wizard w)
+        {
+            float end = Time.realtimeSinceStartup + 3;
+            while (w && !w.IsDead && Time.realtimeSinceStartup < end)
+            {
+                w.TakeDamage(10000, Vector3.forward, Teams.Neutral);
+                if (!w.IsDead) yield return null;
+            }
+            yield return new WaitForSecondsRealtime(.3f);
+        }
+
         static bool AllCooling(Wizard w) => w.PrimaryWait > 0 && w.SecondaryWait > 0 && w.TertiaryWait > 0;
         static string Trio(Wizard w) => SpellBook.TrioName(w.Element, w.Kit.Loadout);
 
@@ -542,9 +554,8 @@ namespace MagicWars.Testing
         IEnumerator FullDuelKeyboardAndPad()
         {
             lines.Add("== Duelo local completo: teclado + mando, los dos de Tierra con tríos distintos ==");
-            var session = ArenaWorld.Session;
             LocalPlayers.Reset();
-            session.OpenLocalLobby();
+            ArenaWorld.Session.OpenLocalLobby();
             yield return PadTap(GamepadButton.South); // J2 se une
             ArenaWorld.ChosenElements[0] = ArenaWorld.ChosenElements[1] = Element.Earth;
             ArenaWorld.ChosenTrios[0] = ArenaWorld.ChosenTrios[1] = null;
@@ -567,7 +578,7 @@ namespace MagicWars.Testing
             var p2 = ArenaWorld.Rival;
             Check(p1.Kit is EarthSpells && p2.Kit is EarthSpells && Trio(p1) == SpellBook.TrioName(Element.Earth, t1) && Trio(p2) == SpellBook.TrioName(Element.Earth, t2), "Cada mago de Tierra lleva su trío");
             yield return new WaitForSecondsRealtime(3.3f);
-            Check(session.Duel.State == RoundState.Fight, "Empieza la ronda");
+            Check(ArenaWorld.Session.Duel.State == RoundState.Fight, "Empieza la ronda");
             // J1: E (pilar entre los dos), Q (coraza) y clic (guijarro); luego Espacio con los tres recargando.
             PointMouse(Vector3.Lerp(p1.transform.position, p2.transform.position, .3f), false);
             yield return new WaitForSecondsRealtime(.1f);
@@ -593,23 +604,21 @@ namespace MagicWars.Testing
             padState = default;
             Check(p2.DashWait > 0, "A: J2 esquiva con los tres hechizos recargando");
             Screenshot("11-duelo-tierra-tres-hechizos");
-            p2.TakeDamage(10000, Vector3.forward, Teams.Player);
-            yield return new WaitForSecondsRealtime(.3f);
+            yield return KillWizard(p2);
             float end = Time.realtimeSinceStartup + 4;
-            while (!session.Duel.CanRematch && Time.realtimeSinceStartup < end) yield return null;
+            while (!ArenaWorld.Session.Duel.CanRematch && Time.realtimeSinceStartup < end) yield return null;
             yield return PadTap(GamepadButton.South);
-            Check(session.Duel.Round == 2 && Trio(p1) == SpellBook.TrioName(Element.Earth, t1) && Trio(p2) == SpellBook.TrioName(Element.Earth, t2) && p1.PrimaryWait == 0 && p2.TertiaryWait == 0,
-                "Revancha: cada uno conserva su trío y las recargas vuelven a cero");
+            Check(ArenaWorld.Session.Duel.Round == 2 && Trio(p1) == SpellBook.TrioName(Element.Earth, t1) && Trio(p2) == SpellBook.TrioName(Element.Earth, t2) && p1.PrimaryWait == 0 && p2.TertiaryWait == 0,
+                $"Revancha: cada uno conserva su trío y las recargas vuelven a cero (ronda {ArenaWorld.Session.Duel.Round}; J1 {Trio(p1)}; J2 {Trio(p2)})");
         }
 
         /// <summary>Duelo local con dos mandos: los dos de Sombra con tríos distintos; tres lanzamientos y esquiva; desconexión y reconexión de J2.</summary>
         IEnumerator FullDuelTwoPads()
         {
             lines.Add("== Duelo local completo: dos mandos, los dos de Sombra; desconexión y reconexión ==");
-            var session = ArenaWorld.Session;
             LocalPlayers.Reset();
-            session.OpenLocalLobby();
-            session.ToggleLocalLayout();
+            ArenaWorld.Session.OpenLocalLobby();
+            ArenaWorld.Session.ToggleLocalLayout();
             yield return PadTap(GamepadButton.South);
             yield return ExtraTap(GamepadButton.South);
             Check(LocalPlayers.TwoPads && LocalPlayers.First == pad && LocalPlayers.Second == extra, "Dos mandos: A en cada uno ocupa J1 y J2");
@@ -630,7 +639,7 @@ namespace MagicWars.Testing
             var p1 = ArenaWorld.Player;
             var p2 = ArenaWorld.Rival;
             yield return new WaitForSecondsRealtime(3.3f);
-            Check(session.Duel.State == RoundState.Fight && p1.Kit is ShadowSpells && p2.Kit is ShadowSpells, "Empieza la ronda de dos magos de Sombra");
+            Check(ArenaWorld.Session.Duel.State == RoundState.Fight && p1.Kit is ShadowSpells && p2.Kit is ShadowSpells, "Empieza la ronda de dos magos de Sombra");
             // J1: RB (señuelo), LT (marca), RT (dardo) y A. J2: RB (señuelo), LT (eco), RT (dardo) y A.
             yield return PadCast(false, 2, Vector2.left * .4f);
             yield return PadCast(false, 1, Vector2.up);
@@ -652,20 +661,19 @@ namespace MagicWars.Testing
             // Desconexión y reconexión del mando de J2.
             InputSystem.RemoveDevice(extra);
             yield return new WaitForSecondsRealtime(.15f);
-            Check(session.InputLost && session.Paused, "Se desconecta el mando de J2: pausa de reconexión");
+            Check(ArenaWorld.Session.InputLost && ArenaWorld.Session.Paused, "Se desconecta el mando de J2: pausa de reconexión");
             extra = InputSystem.AddDevice<Gamepad>("Prueba local - mando 2 (reconectado)");
             yield return ExtraTap(GamepadButton.South);
-            Check(LocalPlayers.Second == extra && !session.InputLost, "El mando vuelve y recupera a J2");
+            Check(LocalPlayers.Second == extra && !ArenaWorld.Session.InputLost, "El mando vuelve y recupera a J2");
             yield return PadTap(GamepadButton.Start);
             yield return new WaitForSecondsRealtime(.5f);
-            Check(!session.Paused && Trio(p2) == SpellBook.TrioName(Element.Shadow, t2) && ((PlayerWizardInput)p2.Brain).AssignedPad == extra, "Se reanuda: J2 conserva su mago y su trío con el mando reconectado");
-            p1.TakeDamage(10000, Vector3.forward, Teams.Rival);
-            yield return new WaitForSecondsRealtime(.3f);
+            Check(!ArenaWorld.Session.Paused && Trio(p2) == SpellBook.TrioName(Element.Shadow, t2) && ((PlayerWizardInput)p2.Brain).AssignedPad == extra, "Se reanuda: J2 conserva su mago y su trío con el mando reconectado");
+            yield return KillWizard(p1);
             float end = Time.realtimeSinceStartup + 4;
-            while (!session.Duel.CanRematch && Time.realtimeSinceStartup < end) yield return null;
+            while (!ArenaWorld.Session.Duel.CanRematch && Time.realtimeSinceStartup < end) yield return null;
             yield return ExtraTap(GamepadButton.South);
-            Check(session.Duel.Round == 2 && Trio(p1) == SpellBook.TrioName(Element.Shadow, t1) && Trio(p2) == SpellBook.TrioName(Element.Shadow, t2), "Revancha con dos mandos: tríos conservados");
-            session.OpenMenu();
+            Check(ArenaWorld.Session.Duel.Round == 2 && Trio(p1) == SpellBook.TrioName(Element.Shadow, t1) && Trio(p2) == SpellBook.TrioName(Element.Shadow, t2), "Revancha con dos mandos: tríos conservados");
+            ArenaWorld.Session.OpenMenu();
             yield return new WaitForSecondsRealtime(.2f);
         }
 
