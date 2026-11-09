@@ -164,7 +164,11 @@ namespace MagicWars
             DrawPlayerPanel(player);
             if (session.IsDuel) DrawDuelTop();
             else DrawTrainingCounter();
+            // En ventanas pequeñas, las barras de hechizos se dibujan algo más grandes para que se lean.
+            float keep = scale;
+            if (scale < .8f) Rescale(Mathf.Min(Screen.width / 1000f, Screen.height / 750f));
             if (session.IsLocal) DrawLocalSkills(); else DrawSkills(player);
+            if (scale != keep) Rescale(keep);
             if (session.IsDuel && session.Duel) DrawRound(session.Duel);
             if (session.Paused) DrawPause();
             else if (session.Mode == ArenaMode.Training && player.IsDead) DrawTrainingDeath();
@@ -368,7 +372,9 @@ namespace MagicWars
             Box(new Rect(area.x, dy, area.width, dh), new Color(.05f, .07f, .1f, .92f));
             Box(new Rect(area.x, dy, 3, dh), accent);
             SpellIcon(new Rect(area.x + 10, dy + 9, 30, 30), edited, accent);
-            Text(new Rect(area.x + 48, dy + 4, area.width - 56, 18), "Botón " + (editing + 1) + " (" + KeyLabel(editing, pad) + "): " + edited.Name + " · " + edited.AimLabel + " · recarga " + edited.Cooldown().ToString("0.0#") + " s", 14, accent, TextAnchor.UpperLeft, true);
+            string head = area.width < 500 ? "Botón " + (editing + 1) + " (" + KeyShort(editing, pad) + "): " + edited.Name + " · " + edited.Cooldown().ToString("0.0#") + " s"
+                : "Botón " + (editing + 1) + " (" + KeyLabel(editing, pad) + "): " + edited.Name + " · " + edited.AimLabel + " · recarga " + edited.Cooldown().ToString("0.0#") + " s";
+            Text(new Rect(area.x + 48, dy + 4, area.width - 56, 18), head, 14, accent, TextAnchor.UpperLeft, true);
             var detail = new GUIStyle(label) { wordWrap = true, fontSize = 14, alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Normal };
             detail.normal.textColor = Color.white;
             GUI.Label(new Rect(area.x + 48, dy + 23, area.width - 56, dh - 24), edited.Info(), detail);
@@ -426,7 +432,7 @@ namespace MagicWars
             bool small = w < 1000;
             float margin = small ? 10 : 20, gap = small ? 10 : 16, cw = (w - margin * 2 - gap) / 2;
             float panelH = 404;
-            float y = Mathf.Max(4, (h - (96 + panelH + 50)) / 2);
+            float y = Mathf.Max(4, (h - (112 + panelH + 50)) / 2);
             Text(new Rect(0, y, w, 40), "DUELO LOCAL", small ? 26 : 32, Color.white, TextAnchor.MiddleCenter, true);
             float lw = Mathf.Min(520, w - 40);
             var layout = new Rect((w - lw) / 2, y + 42, lw, 44);
@@ -434,7 +440,7 @@ namespace MagicWars
                 session.ToggleLocalLayout();
             for (int i = 1; i <= 2; i++)
             {
-                float x = margin + (i - 1) * (cw + gap), sy = y + 96;
+                float x = margin + (i - 1) * (cw + gap), sy = y + 112;
                 var panel = new Rect(x, sy, cw, panelH);
                 bool keyboardPlayer = i == 1 && !LocalPlayers.TwoPads;
                 bool connected = keyboardPlayer || LocalPlayers.Connected(LocalPlayers.GetPad(i));
@@ -482,7 +488,7 @@ namespace MagicWars
                 }
                 Text(new Rect(x + 14, hy + 38, cw - 28, 18), "Esquiva: " + KeyLabel(3, !keyboardPlayer) + " (común, con su propia recarga)", 12, Muted, TextAnchor.UpperLeft);
             }
-            float by = y + 96 + panelH + 8;
+            float by = y + 112 + panelH + 8;
             bool both = LocalPlayers.Confirmed[0] && LocalPlayers.Confirmed[1];
             Text(new Rect(0, by, w, 22), both ? "¡Los dos han confirmado! Empieza el duelo" : small ? "El duelo empieza cuando los dos confirman · Esc / B: volver" : "El duelo empieza cuando los dos jugadores confirman · Esc / B: volver · podéis llevar la misma clase con tríos distintos", 14, both ? new Color(.5f, 1, .6f) : Color.white, TextAnchor.MiddleCenter, true);
             Text(new Rect(0, by + 22, w, 20), small ? "A / Cruz en cada mando para unirte · X: cambiar la combinación" : "Pulsa A / Cruz en cada mando para unirte · con dos mandos: X / Cuadrado cambia la combinación", 12, Muted, TextAnchor.MiddleCenter);
@@ -1168,7 +1174,7 @@ namespace MagicWars
             var place = BattleRoster.Slots[slot];
             string emblem = Emblem(wizard);
             Text(new Rect(r.x + 10, r.y + 3, 60, 20), (emblem.Length > 0 ? emblem + " " : "") + BattleRoster.Label(slot), 15, dead ? A(marker, .55f) : marker, TextAnchor.UpperLeft, true);
-            Text(new Rect(r.x + (emblem.Length > 0 ? 58 : 42), r.y + 5, r.width - 100, 18), BattleRoster.KindTag(slot) + (wizard == ArenaWorld.Player && place.Kind == SlotKind.Keyboard ? " · TÚ" : ""), 11, Muted, TextAnchor.UpperLeft, true);
+            Text(new Rect(r.x + (emblem.Length > 0 ? 58 : 42), r.y + 5, r.width - 140, 18), wizard == ArenaWorld.Player && place.Kind == SlotKind.Keyboard ? "TÚ" : BattleRoster.KindTag(slot), 11, Muted, TextAnchor.UpperLeft, true);
             Text(new Rect(r.x, r.y + 5, r.width - 8, 18), ElementTitle(wizard.Element), 11, ElementColor(wizard.Element), TextAnchor.UpperRight, true);
             var bar = new Rect(r.x + 12, r.y + 24, r.width - 62, 11);
             Box(bar, new Color(.16f, .19f, .23f));
@@ -1281,7 +1287,14 @@ namespace MagicWars
         void DrawBattleBottom(Wizard player)
         {
             bool keyboard = player && player.Slot >= 0 && BattleRoster.Slots[player.Slot].Kind == SlotKind.Keyboard;
-            if (keyboard && !player.IsDead) { DrawSkills(player); return; }
+            if (keyboard && !player.IsDead)
+            {
+                float keep = scale;
+                if (scale < .8f) Rescale(Mathf.Min(Screen.width / 1000f, Screen.height / 750f));
+                DrawSkills(player);
+                if (scale != keep) Rescale(keep);
+                return;
+            }
             bool pads = false;
             foreach (var slot in BattleRoster.Slots) pads |= slot.Kind == SlotKind.Pad;
             string hint = pads ? "Mandos: stick izq. mover · stick der. apuntar · RT principal · LT secundario · RB tercero · A esquiva · Start pausa"
