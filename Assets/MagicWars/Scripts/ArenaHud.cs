@@ -1252,7 +1252,7 @@ namespace MagicWars
             float bw = beside ? Mathf.Min(220, side) : Mathf.Min(560, w - 40);
             bool narrow = bw < 170;
             float rowH = 19, bh = beside ? 44 + rows * rowH : 46;
-            var box = beside ? new Rect(8, Mathf.Max(arena.yMin, 70), bw, bh) : new Rect((w - bw) / 2, h - (session.Player && !session.Player.IsDead && BattleRoster.KeyboardSlot >= 0 ? 136 : 74), bw, bh);
+            var box = beside ? new Rect(8, Mathf.Max(arena.yMin, 70), bw, bh) : new Rect((w - bw) / 2, h - (session.Player && !session.Player.IsDead && BattleRoster.KeyboardSlot >= 0 ? (scale < .8f ? 176 : 136) : 74), bw, bh);
             Mark("copa.marcador", box);
             Box(box, new Color(.025f, .04f, .065f, .9f));
             Box(new Rect(box.x, box.y, box.width, 3), Gold);
