@@ -142,12 +142,13 @@ namespace MagicWars
 
             // Ventanas pequeñas (por ejemplo 800×600): la elección de clase, la sala local y la pausa se dibujan a tamaño real (texto más grande,
             // menos detalle en cada tarjeta y la descripción completa solo del hechizo que se edita); la sala de la batalla, algo más grande.
-            if (scale < .8f && (session.ClassSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen || session.MenuOpen && !session.SettingsOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
+            if (scale < .8f && (session.ClassSelectOpen || session.RivalSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen || session.MenuOpen && !session.SettingsOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             // Sala de la batalla en ventanas pequeñas: a tamaño real con su versión compacta (quién, clase, equipo y si está listo).
             else if (scale < .8f && session.BattleLobbyOpen) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             if (session.SettingsOpen) { DrawSettings(); return; }
             if (session.MenuOpen) { DrawMenu(); return; }
             if (session.ClassSelectOpen) { DrawClassSelect(); return; }
+            if (session.RivalSelectOpen) { DrawRivalSelect(); return; }
             if (session.GrimoireOpen) { DrawGrimoire(); return; }
             if (session.AcademyOpen) { DrawAcademy(); return; }
             if (session.LobbyOpen) { DrawLocalLobby(); return; }
@@ -405,7 +406,7 @@ namespace MagicWars
             float gap = small ? 8 : 10, margin = small ? 12 : 24, cardW = (w - margin * 2 - gap * (cols - 1)) / cols, cardH = small ? 48 : 72;
             float y = small ? 4 : Mathf.Max(8, h / 2 - 330);
             Text(new Rect(0, y, w, 36), "ELIGE TU CLASE Y TRES HECHIZOS", small ? 24 : 30, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, y + (small ? 30 : 38), w, 20), duel ? "Duelo de práctica · el rival de la computadora es siempre un mago de fuego" : "Arena de entrenamiento", 14, Muted, TextAnchor.MiddleCenter);
+            Text(new Rect(0, y + (small ? 30 : 38), w, 20), duel ? "Duelo de práctica · después eliges a tu rival (o «Jugar ya» contra el mago de Fuego)" : "Arena de entrenamiento", 14, Muted, TextAnchor.MiddleCenter);
             float cy = y + (small ? 54 : 64);
             for (int i = 0; i < count; i++)
             {
@@ -426,7 +427,7 @@ namespace MagicWars
             var recommend = new Rect(w / 2 + gap / 2, fy, bw, bh);
             Mark("clase.confirmar", start);
             Mark("clase.recomendado", recommend);
-            if (Button(start, "Entrar con " + ElementTitle(chosen).ToLowerInvariant(), pad ? "A / Cruz" : "Enter", ElementColor(chosen))) session.ConfirmClass(chosen);
+            if (Button(start, duel ? "Siguiente: tu rival" : "Entrar con " + ElementTitle(chosen).ToLowerInvariant(), pad ? "A / Cruz" : "Enter", ElementColor(chosen))) session.ConfirmClass(chosen);
             if (Button(recommend, "Trío recomendado", pad ? "Y / Triángulo" : "H", new Color(.75f, .8f, .9f))) session.RecommendClassTrio();
             fy += bh + 8;
             if (small)
@@ -593,7 +594,7 @@ namespace MagicWars
         {
             var rival = ArenaWorld.Rival;
             float panelW = Mathf.Min(360, w * .4f);
-            if (rival) HealthPanel(new Rect(w - panelW - 14, 10, panelW, 58), (session.IsLocal ? "JUGADOR 2 · " + ElementTitle(rival.Element) : "RIVAL · MAGO DE CENIZA (IA)"), rival, shownRival, true);
+            if (rival) HealthPanel(new Rect(w - panelW - 14, 10, panelW, 58), (session.IsLocal ? "JUGADOR 2 · " + ElementTitle(rival.Element) : "RIVAL · " + ElementTitle(rival.Element) + " (IA)"), rival, shownRival, true);
             var duel = session.Duel;
             if (!duel) return;
             float cw = 210;
@@ -777,6 +778,7 @@ namespace MagicWars
                 float a = 1 - Mathf.Clamp01((duel.Timer - .5f) / .4f);
                 Text(new Rect(0, h / 2 - 60, w, 90), "¡A LUCHAR!", Mathf.RoundToInt(60 + duel.Timer * 20), new Color(1, .8f, .4f, a), TextAnchor.MiddleCenter, true);
             }
+            else if (duel.State == RoundState.Over && session.IsPracticeDuel) DrawDuelResult(duel);
             else if (duel.State == RoundState.Over)
             {
                 float fade = Mathf.Clamp01(duel.Timer / .5f);
@@ -784,7 +786,7 @@ namespace MagicWars
                 bool won = duel.PlayerWon;
                 Color color = won ? new Color(1, .8f, .35f) : new Color(1, .38f, .38f);
                 Text(new Rect(0, h / 2 - 120, w, 70), session.IsLocal ? (won ? "¡GANA JUGADOR 1!" : "¡GANA JUGADOR 2!") : won ? "¡VICTORIA!" : "DERROTA", 54, A(color, fade), TextAnchor.MiddleCenter, true);
-                Text(new Rect(0, h / 2 - 50, w, 26), session.IsLocal ? "Una ronda más para el mago vencedor" : won ? "Has apagado la llama del rival" : "El rival te ha dejado sin magia", 17, A(Color.white, fade), TextAnchor.MiddleCenter);
+                Text(new Rect(0, h / 2 - 50, w, 26), session.IsLocal ? "Una ronda más para el mago vencedor" : won ? "Has dejado sin magia al rival" : "El rival te ha dejado sin magia", 17, A(Color.white, fade), TextAnchor.MiddleCenter);
                 Text(new Rect(0, h / 2 - 20, w, 26), (session.IsLocal ? "J1 " : "Tú ") + duel.PlayerWins + "  –  " + duel.RivalWins + (session.IsLocal ? " J2" : " Rival"), 20, A(Color.white, fade), TextAnchor.MiddleCenter, true);
                 float bw = Mathf.Min(360, w - 40);
                 if (Button(new Rect((w - bw) / 2, h / 2 + 20, bw, 70), "Revancha", "Enter / R o A / Cruz en un mando", won ? new Color(1, .8f, .35f) : WizardLook.Rival.Hud, duel.CanRematch))

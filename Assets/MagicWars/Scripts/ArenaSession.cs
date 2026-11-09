@@ -183,6 +183,7 @@ namespace MagicWars
             LocalPlayers.SoloPad = pad;
             LocalPlayers.SoloUsesPad = pad != null;
             PendingMode = mode;
+            RivalSelectOpen = false;
             ClassSelection = ArenaWorld.ChosenElements[0];
             ClassTrio = ArenaWorld.ChosenTrios[0];
             ClassEditSlot = 0;
@@ -192,14 +193,18 @@ namespace MagicWars
             ApplyCombatState();
         }
 
-        /// <summary>Confirma el elemento y empieza el modo pendiente.</summary>
-        public void ConfirmClass(Element element)
+        /// <summary>
+        /// Confirma el elemento. Entrenamiento: empieza. Duelo de práctica: pasa a la pantalla del rival; con <paramref name="direct"/>
+        /// (teclas 1 a 8) entra en un paso contra el rival que esté elegido (el clásico si no se ha cambiado).
+        /// </summary>
+        public void ConfirmClass(Element element, bool direct = false)
         {
             if (!ClassSelectOpen) return;
-            // Con las teclas 1 a 5 (otra clase) se entra con la pareja predeterminada; con Enter, con la que se ve.
+            // Con las teclas 1 a 8 (otra clase) se entra con el trío recomendado; con Enter, con el que se ve.
             ArenaWorld.ChosenTrios[0] = element == ClassSelection ? ClassTrio : null;
             ArenaWorld.ChosenElements[0] = element;
             ClassSelectOpen = false;
+            if (PendingMode == ArenaMode.Duel && !direct) { OpenRivalSelect(); return; }
             ChooseMode(PendingMode);
         }
 
@@ -247,7 +252,7 @@ namespace MagicWars
         public DuelMatch Duel => duel ? duel : duel = GetComponent<DuelMatch>();
 
         /// <summary>Falso en el menú, durante la cuenta atrás y tras acabar una ronda del duelo.</summary>
-        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !ClassSelectOpen && !SettingsOpen && !GrimoireOpen && !AcademyOpen && !Paused && !InputLost
+        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !ClassSelectOpen && !RivalSelectOpen && !SettingsOpen && !GrimoireOpen && !AcademyOpen && !Paused && !InputLost
             && (!IsDuel || !Duel || Duel.State == RoundState.Fight) && !(Mode == ArenaMode.Training && DrillResultShowing);
 
         public void RegisterHit(PracticeTarget target) { Defeated++; CounterPop = 1; }
@@ -263,6 +268,7 @@ namespace MagicWars
             ClassSelectOpen = false;
             SettingsOpen = false;
             GrimoireOpen = AcademyOpen = false;
+            RivalSelectOpen = false;
             InputLost = false;
             ApplyCombatState();
         }
@@ -325,6 +331,7 @@ namespace MagicWars
             var keys = PlayerWizardInput.ForcedKeyboard ?? Keyboard.current;
             if (SettingsOpen) HandleSettings(keys);
             else if (ClassSelectOpen) HandleClassSelect(keys);
+            else if (RivalSelectOpen) HandleRivalSelect(keys);
             else if (GrimoireOpen) HandleGrimoire(keys);
             else if (AcademyOpen) HandleAcademy(keys);
             else if (BattleLobbyOpen) HandleBattleLobby();
@@ -363,13 +370,13 @@ namespace MagicWars
             bool left = false, right = false, confirm = false, back = false;
             if (keys != null)
             {
-                if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) { ConfirmClass(Element.Fire); return; }
-                if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) { ConfirmClass(Element.Ice); return; }
-                if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) { ConfirmClass(Element.Water); return; }
-                if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) { ConfirmClass(Element.Wind); return; }
-                if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) { ConfirmClass(Element.Lightning); return; }
+                if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) { ConfirmClass(Element.Fire, true); return; }
+                if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) { ConfirmClass(Element.Ice, true); return; }
+                if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) { ConfirmClass(Element.Water, true); return; }
+                if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) { ConfirmClass(Element.Wind, true); return; }
+                if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) { ConfirmClass(Element.Lightning, true); return; }
                 for (int d = 5; d < Selectable.Length; d++)
-                    if (DigitPressed(keys, d + 1)) { ConfirmClass(Selectable[d]); return; }
+                    if (DigitPressed(keys, d + 1)) { ConfirmClass(Selectable[d], true); return; }
                 // Hechizos: Tab cambia el botón que se edita, Z / C el hechizo de ese botón, H vuelve al trío recomendado.
                 if (keys.tabKey.wasPressedThisFrame) StepClassEditSlot(keys.shiftKey.isPressed ? -1 : 1);
                 if (keys.zKey.wasPressedThisFrame) StepClassSpell(-1);
@@ -502,6 +509,7 @@ namespace MagicWars
             if ((Paused || over || (Player && Player.IsDead)) && keys.mKey.wasPressedThisFrame) { OpenMenu(); return; }
             if (Paused && !InputLost && keys.oKey.wasPressedThisFrame) { OpenSettings(); return; }
             if (over && IsBattle && !Paused && keys.backspaceKey.wasPressedThisFrame) { ReturnToBattleLobby(); return; }
+            if (over && HandleDuelResultKeys(keys)) return;
             if (over && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.rKey.wasPressedThisFrame))
             {
                 RequestRematch();
@@ -540,6 +548,7 @@ namespace MagicWars
             bool start = IsLocal ? LocalPlayers.StartPressed() : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.startButton.wasPressedThisFrame;
             bool confirm = IsLocal ? LocalPlayers.RematchPressed() : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.buttonSouth.wasPressedThisFrame;
             if (start) SetPaused(!Paused);
+            if (HandleDuelResultPad()) return;
             if (!Paused && IsDuel && Duel && Duel.CanRematch && confirm) RequestRematch();
             if (Paused)
             {

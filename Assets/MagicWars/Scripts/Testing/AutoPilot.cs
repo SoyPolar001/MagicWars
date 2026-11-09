@@ -311,7 +311,13 @@ namespace MagicWars.Testing
             Check("Flecha derecha resalta el hielo", Session.ClassSelectOpen && Session.ClassSelection == Element.Ice);
             Shot("11-elegir-hielo");
             Tap(Key.Enter);
-            yield return Until(() => !Session.ClassSelectOpen && Session.Mode == ArenaMode.Duel, 2);
+            // Duelo de práctica: Enter lleva a la pantalla del rival; «Jugar ya» (resaltado) es el duelo clásico contra el Fuego.
+            yield return Until(() => Session.RivalSelectOpen, 2);
+            Check("Enter en la elección de clase del duelo: pantalla del rival con «Jugar ya» resaltado", Session.RivalSelectOpen && DuelSetup.Focus == 0 && DuelSetup.Classic);
+            yield return Wait(.2f);
+            Shot("11b-elegir-rival");
+            Tap(Key.Enter);
+            yield return Until(() => !Session.ClassSelectOpen && !Session.RivalSelectOpen && Session.Mode == ArenaMode.Duel, 2);
             yield return Wait(.5f);
             Check("Elegir el duelo de nuevo deja una sola arena",
                 FindObjectsByType<Wizard>().Length == 2 && FindObjectsByType<ArenaSession>().Length == 1 && FindObjectsByType<DuelMatch>().Length == 1 &&

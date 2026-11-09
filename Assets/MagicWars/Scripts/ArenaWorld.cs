@@ -246,9 +246,10 @@ namespace MagicWars
             sun.transform.rotation = Quaternion.Euler(48, -35, 0);
 
             // Arena: en la batalla, la elegida en la sala; en los demás modos, el Patio de las Brasas.
-            ArenaMaps.Build(mode == ArenaMode.Battle ? BattleRoster.Map : ArenaMapId.Patio, root.transform);
+            // Arena: la de la sala en la batalla, la elegida para el duelo de práctica y el Patio en los demás modos.
+            ArenaMaps.Build(mode == ArenaMode.Battle ? BattleRoster.Map : mode == ArenaMode.Duel ? DuelSetup.Map : ArenaMapId.Patio, root.transform);
 
-            Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : Element.Fire;
+            Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : mode == ArenaMode.Duel ? DuelSetup.RivalElement : Element.Fire;
             string firstName = "Aprendiz de " + ElementSettings.Name(first).ToLowerInvariant();
             if (drill)
             {
@@ -269,9 +270,10 @@ namespace MagicWars
             else
             {
                 Player = SpawnWizard(root.transform, firstName, DuelPlayerSpawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
-                Rival = SpawnWizard(root.transform, "Rival de fuego (IA)", DuelRivalSpawn, Vector3.back, WizardLook.For(second, true), Teams.Rival, false, second);
+                Rival = SpawnWizard(root.transform, "Rival de " + ElementSettings.Name(second).ToLowerInvariant() + " (IA)", DuelRivalSpawn, Vector3.back, WizardLook.For(second, true), Teams.Rival, false, second);
                 Player.Kit.Trio = ChosenTrios[0];
                 if (mode == ArenaMode.LocalDuel) Rival.Kit.Trio = ChosenTrios[1];
+                else Rival.Kit.Trio = DuelSetup.RivalTrio == null ? null : (int[])DuelSetup.RivalTrio.Clone();
                 if (mode == ArenaMode.LocalDuel)
                 {
                     var ai = Rival.Brain;

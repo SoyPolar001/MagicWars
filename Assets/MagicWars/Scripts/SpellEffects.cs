@@ -84,6 +84,7 @@ namespace MagicWars
             obj.transform.SetParent(ArenaWorld.Runtime, false);
             obj.transform.position = position;
             var blade = obj.AddComponent<AirBlade>();
+            blade.record = CastLedger.Current;
             blade.Caster = caster;
             blade.Team = caster.Team;
             blade.direction = direction.sqrMagnitude > .001f ? direction.normalized : caster.AimDirection;
@@ -110,12 +111,15 @@ namespace MagicWars
             return blade;
         }
 
+        CastRecord record;
+
         void OnDestroy() { Active.Remove(this); }
 
         void Update()
         {
             float dt = Time.deltaTime;
             if (dt <= 0) return;
+            using var scope = CastLedger.As(record);
             life += dt;
             if (spinner) spinner.Rotate(0, dt * 1100, 0);
             if (!Caster || Caster.IsDead || life > 8) { Vanish(); return; }
@@ -364,6 +368,7 @@ namespace MagicWars
             obj.transform.SetParent(ArenaWorld.Runtime, false);
             obj.transform.position = point;
             var b = obj.AddComponent<StormBeacon>();
+            b.record = CastLedger.Current;
             b.caster = caster;
             b.Team = caster.Team;
             b.Radius = v.RadioBaliza;
@@ -380,10 +385,13 @@ namespace MagicWars
 
         void OnDestroy() { Active.Remove(this); }
 
+        CastRecord record;
+
         void Update()
         {
             float dt = Time.deltaTime;
             if (dt <= 0 || Struck) return;
+            using var scope = CastLedger.As(record);
             timer += dt;
             float p = Progress;
             if (fill) fill.transform.localScale = new Vector3(Radius * p, 1, Radius * p);

@@ -502,7 +502,7 @@ namespace MagicWars
             if (!CombatActive || IsDead || PrimaryWait > 0 || !Kit) return false;
             // Sale desde el centro del mago y avanza hasta la mano en el mismo fotograma.
             Vector3 origin = transform.position + Vector3.up * ArenaWorld.ShotHeight;
-            if (!Kit.CastSlot(0, this, origin, AimDirection, TargetPoint)) return false;
+            if (!CastWithRecord(0, origin)) return false;
             PrimaryWait = PrimaryCooldown;
             PrimaryCasts++;
             OnCast(0);
@@ -514,7 +514,7 @@ namespace MagicWars
         public bool TrySecondary()
         {
             if (!CombatActive || IsDead || SecondaryWait > 0 || !Kit) return false;
-            if (!Kit.CastSlot(1, this, transform.position + Vector3.up * ArenaWorld.ShotHeight, AimDirection, TargetPoint)) return false;
+            if (!CastWithRecord(1, transform.position + Vector3.up * ArenaWorld.ShotHeight)) return false;
             SecondaryWait = SecondaryCooldown;
             SecondaryCasts++;
             OnCast(1);
@@ -525,11 +525,21 @@ namespace MagicWars
         public bool TryTertiary()
         {
             if (!CombatActive || IsDead || TertiaryWait > 0 || !Kit) return false;
-            if (!Kit.CastSlot(2, this, transform.position + Vector3.up * ArenaWorld.ShotHeight, AimDirection, TargetPoint)) return false;
+            if (!CastWithRecord(2, transform.position + Vector3.up * ArenaWorld.ShotHeight)) return false;
             TertiaryWait = TertiaryCooldown;
             TertiaryCasts++;
             OnCast(2);
             return true;
+        }
+
+        /// <summary>Lanza con su registro (resultados del duelo): todo lo que nazca del lanzamiento recordará de quién es.</summary>
+        bool CastWithRecord(int slot, Vector3 origin)
+        {
+            var record = CastLedger.Begin(this, slot);
+            bool ok;
+            using (CastLedger.As(record)) ok = Kit.CastSlot(slot, this, origin, AimDirection, TargetPoint);
+            if (!ok) CastLedger.Discard(record);
+            return ok;
         }
 
         /// <summary>Lanza el hechizo de un botón (0, 1 o 2) con las reglas de siempre.</summary>
@@ -668,7 +678,9 @@ namespace MagicWars
                 damage -= absorbed;
                 EndArmor(true);
             }
+            int before = Health;
             Health = Mathf.Max(0, Health - damage);
+            CastLedger.Damage(this, before - Health);
             hurtWait = HurtProtection;
             flashTime = .12f;
             LastHurtTime = Time.time;

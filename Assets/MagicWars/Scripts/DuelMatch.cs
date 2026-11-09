@@ -256,6 +256,8 @@ namespace MagicWars
 
         void BeginCountdown()
         {
+            // Los resultados por ataque empiezan en cero en cada ronda.
+            CastLedger.Reset();
             State = RoundState.Countdown;
             Timer = 0;
             lastBeep = -1;

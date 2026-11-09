@@ -45,6 +45,8 @@ namespace MagicWars
         public IDamageable Source { get; private set; }
         /// <summary>Lo ha devuelto un espejo de escarcha.</summary>
         public bool WasReflected { get; private set; }
+        /// <summary>Lanzamiento del que salió (resultados del duelo).</summary>
+        public CastRecord Record { get; private set; }
         float remaining = Lifetime;
         bool spent;
 
@@ -142,6 +144,7 @@ namespace MagicWars
             projectile.Look = look;
             projectile.owner = owner;
             projectile.Source = owner ? owner.GetComponentInParent<IDamageable>() : null;
+            projectile.Record = CastLedger.Current;
             Active.Add(projectile);
             if (Application.isPlaying) projectile.AddTrail();
             if (muzzle > 0) projectile.Advance(muzzle);
@@ -186,7 +189,7 @@ namespace MagicWars
 
         void Update()
         {
-            Simulate(Time.deltaTime);
+            using (CastLedger.As(Record)) Simulate(Time.deltaTime);
             if (!spent && Fx.Active)
             {
                 float pulse = 1 + Mathf.Sin(Time.time * 40) * .08f;
@@ -417,6 +420,7 @@ namespace MagicWars
             obj.transform.SetParent(ArenaWorld.Runtime, false);
             obj.transform.position = point;
             var seal = obj.AddComponent<EmberSeal>();
+            seal.record = CastLedger.Current;
             seal.Team = team;
             seal.Look = look;
             seal.outline = Fx.Flat("Borde del sello", Fx.Ring, point, Radius, look.Hud, obj.transform);
@@ -429,10 +433,13 @@ namespace MagicWars
             return seal;
         }
 
+        CastRecord record;
+
         void OnDestroy() { Active.Remove(this); }
 
         void Update()
         {
+            using var scope = CastLedger.As(record);
             timer += Time.deltaTime;
             if (!exploded)
             {

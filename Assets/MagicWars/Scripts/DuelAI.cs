@@ -131,8 +131,10 @@ namespace MagicWars
                 Vector3 viaPath = PathDirection(me, seen, now, false);
                 if (viaPath.sqrMagnitude > .01f) { approach = viaPath; routed = true; }
             }
-            if (distance > s.DistanciaPreferida + 1.2f || routed && !sight) move += approach;
-            else if (distance < s.DistanciaPreferida - 1.2f) move -= toward;
+            // Con un golpe cercano listo (martillo, tajo, latigazo) mantiene una franja estrecha alrededor de su distancia buena.
+            float slack = reach > 0 ? .35f : 1.2f;
+            if (distance > s.DistanciaPreferida + slack || routed && !sight) move += approach;
+            else if (distance < s.DistanciaPreferida - slack) move -= toward;
             if (now >= nextStrafeFlip) { strafeSign = -strafeSign; nextStrafeFlip = now + Random.Range(1.2f, 2.8f); }
             Vector3 side = new Vector3(-toward.z, 0, toward.x) * strafeSign;
             if (OutOfBounds(me + side * 1.5f)) { strafeSign = -strafeSign; side = -side; }
@@ -298,6 +300,10 @@ namespace MagicWars
             id == SpellId.Pebble || id == SpellId.Thorn || id == SpellId.ShadowDart;
 
         int utilityStart;
+        /// <summary>Tiros de esquina con el disco que ha anunciado (pruebas e informe).</summary>
+        public int BankShots { get; private set; }
+        /// <summary>Último tornado: cuánto se adelantó al movimiento del rival (metros).</summary>
+        public float LastTornadoLead { get; private set; }
 
         /// <summary>Distancia a la que conviene estar para el golpe cercano que esté listo (0 si no hay ninguno).</summary>
         static float PreferredReach(Wizard self)
@@ -334,10 +340,15 @@ namespace MagicWars
                 if (t <= 0 || t >= 1 || float.IsNaN(t)) continue;
                 Vector3 wall = a + d * t;
                 if (!HasLineOfSight(self, a, wall) || !HasLineOfSight(self, wall, b)) continue;
-                command.HasAim = true;
-                command.AimPoint = a + d.normalized * 6 + Vector3.up * ArenaWorld.ShotHeight;
-                SetPressed(ref command, slot);
-                Decide(self, "busca un tiro de esquina con el disco de hielo");
+                // Se anuncia como un disparo: la línea de aviso apunta a la pared durante el aviso y luego lanza (con su error de puntería).
+                float error = Tuning.ErrorDePunteria * .6f;
+                winding = true;
+                windup = 0;
+                windSlot = slot;
+                lockedDirection = Quaternion.Euler(0, Random.Range(-error, error), 0) * d.normalized;
+                AttacksStarted++;
+                BankShots++;
+                Decide(self, "anuncia un tiro de esquina con el disco de hielo (rebote en la pared)");
                 return true;
             }
             return false;
@@ -594,10 +605,23 @@ namespace MagicWars
                     Decide(self, "barre con el tajo de vendaval de cerca");
                     return true;
                 case SpellId.WanderingTornado:
+                {
                     if (distance > 9 || Random.value > .6f) return false;
-                    Aim(ref command, seen, slot);
-                    Decide(self, "suelta un tornado errante hacia el rival");
+                    // Es lento: apunta hacia donde va el rival (lo que ve con su retraso de reacción), con algo de error.
+                    var v = ElementSettings.Wind;
+                    float now = Time.time, lag = s.TiempoDeReaccion;
+                    Vector3 velocity = (Perceived(now - lag) - Perceived(now - lag - .3f)) / .3f;
+                    velocity.y = 0;
+                    float time = Mathf.Min(2.4f, distance / Mathf.Max(.5f, v.VelocidadTornado));
+                    Vector3 lead = velocity * time * .8f;
+                    if (lead.magnitude > 4) lead = lead.normalized * 4;
+                    Vector3 target = seen + lead;
+                    Vector3 dir = Quaternion.Euler(0, Random.Range(-s.ErrorDePunteria, s.ErrorDePunteria), 0) * Flat(target - me);
+                    LastTornadoLead = lead.magnitude;
+                    AimAlong(ref command, me, dir, slot);
+                    Decide(self, velocity.magnitude > 1.2f ? "apunta el tornado hacia donde vas" : "suelta un tornado errante hacia el rival");
                     return true;
+                }
                 case SpellId.BasaltStake:
                     if (distance > range + .2f || !opponentHeld && Random.value > .45f) return false;
                     Press(ref command, slot, seen);
@@ -606,7 +630,8 @@ namespace MagicWars
                 case SpellId.QuarryHammer:
                 {
                     var v = ElementSettings.Earth;
-                    if (distance < v.InicioPunta - .35f || distance > v.AlcanceMartillo + .15f) return false;
+                    // Solo si el rival (visto con retraso) está a la distancia de la cabeza del martillo.
+                    if (distance < v.InicioPunta - .15f || distance > v.AlcanceMartillo + .1f) return false;
                     Aim(ref command, seen, slot);
                     Decide(self, "golpea con el extremo del martillo");
                     return true;

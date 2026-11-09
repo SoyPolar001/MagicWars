@@ -38,6 +38,7 @@ namespace MagicWars
         public int ThornsBurst { get; private set; }
         public int ThornsShed { get; private set; }
         int thornDamage, thornTeam;
+        CastRecord thornRecord;
 
         // ---------- Marca de penumbra ----------
         /// <summary>Marca: el siguiente golpe de su bando contra este mago hace daño extra y la consume.</summary>
@@ -163,6 +164,7 @@ namespace MagicWars
             ThornRemaining = delay;
             thornDamage = damage;
             thornTeam = team;
+            thornRecord = CastLedger.Current;
             if (!Application.isPlaying) return;
             if (!thornMark) thornMark = Shell("Espina clavada", t =>
             {
@@ -217,7 +219,9 @@ namespace MagicWars
         void StatusDamage(int damage, string label)
         {
             if (IsDead || !CombatActive || damage <= 0) return;
+            int before = Health;
             Health = Mathf.Max(0, Health - damage);
+            CastLedger.Damage(this, before - Health);
             LastHurtTime = Time.time;
             flashTime = .1f;
             if (Application.isPlaying)
@@ -300,7 +304,7 @@ namespace MagicWars
                 if (ThornRemaining <= 0)
                 {
                     if (thornMark) thornMark.gameObject.SetActive(false);
-                    if (thornTeam != Team) { ThornsBurst++; StatusDamage(thornDamage, "espina"); }
+                    if (thornTeam != Team) { ThornsBurst++; using (CastLedger.As(thornRecord)) StatusDamage(thornDamage, "espina"); }
                 }
             }
         }

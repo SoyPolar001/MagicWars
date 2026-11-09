@@ -40,7 +40,10 @@ namespace MagicWars
         public bool Finished { get; private set; }
         public Vector3 Center => new Vector3(transform.position.x, 0, transform.position.z);
 
-        protected virtual void Awake() { All.Add(this); }
+        /// <summary>Lanzamiento del que nace (resultados del duelo): su daño se suma a ese lanzamiento.</summary>
+        public CastRecord Record { get; private set; }
+
+        protected virtual void Awake() { All.Add(this); Record = CastLedger.Current; }
         protected virtual void OnDestroy() { All.Remove(this); }
 
         protected void Setup(Wizard caster, SpellId spell, Vector3 position, float duration)
@@ -60,8 +63,11 @@ namespace MagicWars
             float dt = Time.deltaTime;
             if (dt <= 0 || Finished) return;
             Life += dt;
-            Tick(dt);
-            if (!Finished && Life >= Duration) End();
+            using (CastLedger.As(Record))
+            {
+                Tick(dt);
+                if (!Finished && Life >= Duration) End();
+            }
         }
 
         protected abstract void Tick(float dt);
@@ -1197,7 +1203,9 @@ namespace MagicWars
             Vector3 c = Center;
             Health = 0;
             End();
-            int hits = AreaHits.Strike(c, v.RadioVaina, v.DanoVaina, Team, Element.Nature, v.EmpujeVaina);
+            // El daño es de la vaina aunque la haga estallar otro hechizo.
+            int hits;
+            using (CastLedger.As(Record)) hits = AreaHits.Strike(c, v.RadioVaina, v.DanoVaina, Team, Element.Nature, v.EmpujeVaina);
             Hits += hits;
             Drill.Report(SpellId.SeedPod, Caster, hits, byHit);
             Fx.Pulse(c + Vector3.up * .05f, Fx.Ring, .3f, v.RadioVaina * 1.1f, new Color(.7f, 1, .4f, 1), new Color(.7f, 1, .4f, 0), .3f);
