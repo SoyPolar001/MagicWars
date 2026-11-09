@@ -151,14 +151,52 @@ En la **arena de entrenamiento** se repitió lo mismo contra el muñeco central 
 
 ## Qué verifiqué
 
-RESULTADOS_EXE
+El ejecutable final es el del commit **`e05fb14`**. Todas estas pruebas se hicieron con **esa misma compilación**: su `Assembly-CSharp.dll` es idéntico al compilado (SHA-256 `72825D68…E846`). No había mandos físicos conectados: todo lo de mando usa mandos virtuales.
+
+| Batería del ejecutable | 1280×720 | 800×600 |
+|---|---|---|
+| **40 hechizos de ataque** (nueva, `-magicwars-attacktest`): 40 de 40 contra un mago rival, 40 de 40 contra el muñeco de práctica, aliados intactos, esquiva con los tres en recarga y limpieza de ronda en las 8 clases, duelo con el trío de Hielo y copa 3 contra 3 | PASA (161) | PASA (162) |
+| Catálogo: cada hechizo equipado en un botón, lanzado, con su efecto característico, su recarga y otra vez (incluye las situaciones de los 14 nuevos) | PASA (345) | PASA (345) |
+| Grimorio y Academia (los 40 desde el Grimorio; las 8 pruebas con fallo, pista, reintento, pausa y victoria) | PASA (292) | PASA (292) |
+| Volver a abrir el ejecutable: progreso de la Academia guardado | PASA (5) | — |
+| Batalla de magos | PASA (86) | PASA (86) |
+| Copa | PASA (73) | PASA (75) |
+| Arenas | PASA (44) | PASA (44) |
+| Hechizos de la etapa 8 (con el equipo anterior: tríos, tercer botón, remolino, paso…) | PASA (76) | PASA (76) |
+| Duelo local (al final, los dos duelos completos con los tríos actuales de Tierra y Sombra) | PASA (95) | PASA (95) |
+| Prueba completa (`-magicwars-autotest`) | PASA | — |
+| Pruebas rápidas | PASA a 1600×900 y 1024×768 | PASA |
+| Ajustes guardados (`Herramientas\probar-ajustes-exe.ps1`, tres arranques) | PASA en las tres fases | — |
+
+**Los dos encargos de juego completo**:
+
+- **Duelo con el trío recomendado de Hielo** contra el mago de fuego de la computadora. El piloto automático usa los tres botones, mantiene de 4 a 7 m y esquiva lo que llega de frente.
+  - A **1280×720 ganó** el Hielo en 27 s (acabó con 200 de vida). Hizo 19 esquirlas, 7 crestas (3 impactos) y 7 discos (3 impactos).
+  - A **800×600 ganó el rival** en 20 s (al rival le quedaron 22). Hizo 15 esquirlas, 5 crestas (3 impactos) y 5 discos (ningún impacto).
+- **Copa 3 contra 3**, meta 2, con arenas alternas y seis participantes (una sola persona con teclado, que se queda en un rincón; juegan los bots de Agua, Viento, Tierra, Naturaleza y Sombra). Los bots de Agua, Tierra y Naturaleza llevan tríos con más ataques nuevos que los recomendados.
+  - Terminó con campeón en 2 rondas (1280×720) y en 3 (800×600), alternando Patio y Claustro.
+  - Cada ronda empezó sin efectos de la anterior.
+  - Los bots usaron **los 12 ataques nuevos o cambiados que llevaban**. A 1280×720: Latigazo ×21, Fisura ×17, Burbuja de presión ×16, Verdugo ×14, Géiser ×14, Estaca ×13, Flor carnívora ×11, Tajo de vendaval ×8, Corriente ×8, Tornado ×4, Martillo ×4, además de la Vaina ×22 y los disparos.
+
+**En el editor** (copia de pruebas `MWPruebas`) pasaron con el código de `72f3b94`:
+
+- la validación, con reglas nuevas del catálogo de ataques: ninguna clase lleva un hechizo retirado, cada sucesor está en el hueco del retirado y un trío guardado con muro y armadura carga cresta y fragmentación en los mismos botones;
+- las baterías de ataque, catálogo, Grimorio y Academia, prueba completa, local, batalla, copa, arenas y hechizos de la etapa 8.
+
+El único cambio posterior (`e05fb14`) corrige el dibujo de dos avisos rectangulares y se comprobó en el ejecutable.
+
+**Capturas**, en `C:\Users\Manuel_Rosado\MagicWars\PrototypeChecks\ejecutable\`:
+
+- `ataque-1280x720\30-duelo-hielo.png` y `ataque-800x600\41-copa-3v3-patio.png`.
+- Colmillos, cresta, fisura y verdugo en el Grimorio: `grimorio-1280x720\12-arena-*.png`.
+- La ficha del martillo: `grimorio-800x600\11-ficha-QuarryHammer.png`.
 
 ## Observaciones de balance para que las pruebes
 
 No he cambiado ningún valor de los 24 hechizos que ya atacaban. Los 14 nuevos tienen valores iniciales elegidos para que sean comparables:
 
 1. **Los roces son flojos con un solo lanzamiento**: Zarzal (5 por pulso), Ojo del huracán (6) y Tornado errante (9) dañan poco por roce. Dependen de que el rival se quede dentro, y en las partidas de bots el tornado y el ojo se usaron poco.
-2. **El Fuego sigue siendo el que más daño hace por segundo**: la Bola de fuego hace 35 cada 0,38 s. En el duelo automático con el trío de Hielo, una vez ganó el rival de fuego y otra el Hielo.
+2. **El Fuego sigue siendo el que más daño hace por segundo**: la Bola de fuego hace 35 cada 0,38 s. En el duelo automático del ejecutable final, el trío de Hielo ganó una vez (1280×720) y perdió otra (800×600).
 3. **Martillo de cantera**: 40 con el extremo es el golpe directo más fuerte junto al sello. Mira si 0,3 s de preparación bastan para que el rival pueda salir.
 4. **Burbuja de presión y Géiser** empujan. Comprueba si sacar a alguien de su cobertura se siente bien o molesta en partidas de seis.
 
@@ -183,10 +221,11 @@ No he cambiado ningún valor de los 24 hechizos que ya atacaban. Los 14 nuevos t
 | `b1288d1` | 14 ataques nuevos, corriente y vaina con daño, bots, Grimorio y Academia (compilaba y validaba) |
 | `9b700d0` | Catálogo con los 14 ataques nuevos y batería 40 de 40; derrumbe con la casilla apuntada siempre peligrosa |
 | `5926d3b` | Desafíos de ataque de la Academia y su batería |
-| `72f3b94` | Ataques contra los muñecos de práctica, pruebas antiguas adaptadas y guía (**el del ejecutable**) |
+| `72f3b94` | Ataques contra los muñecos de práctica, pruebas antiguas adaptadas y guía |
+| `e05fb14` | Avisos rectangulares sin deformar (colmillos, mango del martillo) (**el del ejecutable**) |
 | (último) | Este informe; etiqueta `ataque-40` |
 
-- **Último commit verificado**: `72f3b94`, el código del ejecutable probado.
+- **Último commit verificado**: `e05fb14`, el código del ejecutable probado.
 - **Siguiente paso exacto**:
   1. Prueba los tres tríos de arriba con teclado y con un mando físico.
   2. Juega las Pruebas de la Academia de Hielo, Tierra y Naturaleza.
