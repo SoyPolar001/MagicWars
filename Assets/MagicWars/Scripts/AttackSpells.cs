@@ -83,6 +83,22 @@ namespace MagicWars
         /// <summary>Radio extra de un muñeco de práctica (su cuerpo es algo más ancho que un mago).</summary>
         public const float PracticeBody = .35f;
 
+        /// <summary>Contorno rectangular en el suelo, alineado con <paramref name="forward"/> (ancho × largo en metros).</summary>
+        public static MeshRenderer Rectangle(Transform parent, string name, Vector3 center, Vector3 forward, float width, float length, Color color)
+        {
+            var frame = new GameObject(name).transform;
+            frame.SetParent(parent, false);
+            frame.position = new Vector3(center.x, .04f, center.z);
+            frame.rotation = Quaternion.LookRotation(forward.sqrMagnitude > .001f ? forward : Vector3.forward);
+            frame.localScale = new Vector3(width, 1, length);
+            var ring = Fx.Flat(name + " (borde)", Fx.SquareRing, frame.position, .7071f, color, frame);
+            ring.transform.SetParent(frame, false);
+            ring.transform.localPosition = Vector3.zero;
+            ring.transform.localRotation = Quaternion.Euler(0, 45, 0);
+            ring.transform.localScale = new Vector3(.7071f, 1, .7071f);
+            return ring;
+        }
+
         public static LineRenderer Line(Transform parent, string name, Color color, float width)
         {
             var o = new GameObject(name);
@@ -378,9 +394,7 @@ namespace MagicWars
             if (toward.sqrMagnitude < .01f) toward = caster.AimDirection;
             f.across = toward.normalized;                                        // los dientes se cierran en la dirección del lanzamiento
             f.along = new Vector3(f.across.z, 0, -f.across.x);                   // la franja queda atravesada delante del mago
-            f.outline = Fx.Flat("Franja de los colmillos", Fx.SquareRing, f.Center + Vector3.up * .04f, 1, A(caster.Look.Light, .8f), f.transform);
-            f.outline.transform.rotation = Quaternion.LookRotation(f.across) * Quaternion.Euler(0, 45, 0);
-            f.outline.transform.localScale = new Vector3(v.AnchoColmillos * .7f, 1, v.LargoColmillos * .7f);
+            f.outline = AttackShapes.Rectangle(f.transform, "Franja de los colmillos", f.Center, f.along, v.AnchoColmillos, v.LargoColmillos, A(caster.Look.Light, .8f));
             int teeth = Mathf.Max(2, Mathf.RoundToInt(v.LargoColmillos / .55f));
             for (int i = 0; i < teeth; i++)
             {
@@ -735,9 +749,7 @@ namespace MagicWars
             h.origin = Flat(caster.transform.position);
             // Aviso en el suelo: el mango (claro) y el extremo (más intenso) se distinguen por la forma y el tono.
             float shaftLen = v.InicioPunta, tipLen = v.AlcanceMartillo - v.InicioPunta;
-            h.shaftZone = Fx.Flat("Zona del mango", Fx.SquareRing, h.origin + h.facing * (shaftLen * .5f + .25f) + Vector3.up * .04f, 1, new Color(.85f, .7f, .5f, .45f), h.transform);
-            h.shaftZone.transform.rotation = Quaternion.LookRotation(h.facing) * Quaternion.Euler(0, 45, 0);
-            h.shaftZone.transform.localScale = new Vector3(v.AnchoMartillo * .7f, 1, shaftLen * .7f);
+            h.shaftZone = AttackShapes.Rectangle(h.transform, "Zona del mango", h.origin + h.facing * (shaftLen * .5f + .2f), h.facing, v.AnchoMartillo, shaftLen - .4f, new Color(.85f, .7f, .5f, .55f));
             h.tipZone = Fx.Flat("Zona del extremo", Fx.Hexagon, h.origin + h.facing * (v.InicioPunta + tipLen * .5f) + Vector3.up * .045f, Mathf.Max(tipLen, v.AnchoMartillo) * .6f, new Color(1, .6f, .3f, .6f), h.transform);
             var material = ArenaWorld.DarkStone;
             h.shaft = SpellEffects.Part("Mango", PrimitiveType.Cube, Vector3.zero, new Vector3(.12f, .12f, v.AlcanceMartillo), SpellMats.Rock, h.transform).transform;
@@ -750,7 +762,8 @@ namespace MagicWars
         protected override void Tick(float dt)
         {
             var v = ElementSettings.Earth;
-            if (Caster && !struck) { origin = Flat(Caster.transform.position); }
+            // Mientras se prepara, el golpe (y su aviso en el suelo) acompaña al mago.
+            if (Caster && !struck) { origin = Flat(Caster.transform.position); transform.position = origin; }
             // El martillo se alza durante la preparación y cae delante.
             float lift = struck ? 0 : Mathf.Sin(Mathf.Clamp01(Life / Mathf.Max(.01f, v.PreparacionMartillo)) * Mathf.PI * .5f);
             Vector3 tipPos = origin + facing * (v.AlcanceMartillo - .3f);
