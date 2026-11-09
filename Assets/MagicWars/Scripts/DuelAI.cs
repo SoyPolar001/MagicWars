@@ -35,6 +35,8 @@ namespace MagicWars
         public Vector3? GoTo;
         /// <summary>Prueba: el bot se queda quieto y no ataca (para situaciones preparadas).</summary>
         public bool Hold;
+        /// <summary>Solo para pruebas: decide y ataca con normalidad, pero no se mueve de su sitio.</summary>
+        public bool Anchor;
         /// <summary>Veces que ha seguido un camino de la rejilla porque el directo estaba bloqueado (para las pruebas).</summary>
         public int PathFollows { get; private set; }
         readonly List<Vector3> path = new List<Vector3>();
@@ -169,6 +171,9 @@ namespace MagicWars
             if (stuck > .35f) { strafeSign = -strafeSign; stuck = 0; nextStrafeFlip = now + Random.Range(1f, 2f); }
             command.Move = move.sqrMagnitude > .001f ? move.normalized * s.Velocidad : Vector3.zero;
             if (winding) command.Move *= .35f; // se frena mientras apunta: otra pista de que va a disparar
+            // Mientras prepara su martillo (el golpe le acompaña), planta los pies para que caiga donde apuntó.
+            if (TimedEffect.Find<QuarryHammer>(h => h.Caster == self && !h.Struck)) command.Move = Vector3.zero;
+            if (Anchor) command.Move = Vector3.zero;
             command.HasAim = true;
             command.AimPoint = seen + Vector3.up * ArenaWorld.ShotHeight;
             State = sight ? "Rodeando" : "Buscando ángulo";
@@ -329,9 +334,12 @@ namespace MagicWars
         {
             int slot = SlotWith(kit, SpellId.IceDisc);
             if (slot < 0 || !SlotReady(self, slot)) return false;
-            float hx = IceWall.ArenaHalfX - .3f, hz = IceWall.ArenaHalfZ - .3f, range = ElementSettings.Ice.AlcanceDisco;
+            // Donde rebota de verdad el centro del disco: la cara interior de los muros exteriores (centro a 11 y 9 m, grosor 0,65 m)
+            // menos el radio con el que el disco toca la cobertura. El muro sur es bajo (0,5 m) y el disco vuela por encima: no se usa.
+            const float wallX = 11 - .325f - .17f, wallZ = 9 - .325f - .17f;
+            float hx = wallX, hz = wallZ, range = ElementSettings.Ice.AlcanceDisco;
             Vector3 a = Flat(me), b = Flat(seen);
-            var mirrors = new[] { new Vector3(2 * hx - b.x, 0, b.z), new Vector3(-2 * hx - b.x, 0, b.z), new Vector3(b.x, 0, 2 * hz - b.z), new Vector3(b.x, 0, -2 * hz - b.z) };
+            var mirrors = new[] { new Vector3(2 * hx - b.x, 0, b.z), new Vector3(-2 * hx - b.x, 0, b.z), new Vector3(b.x, 0, 2 * hz - b.z) };
             for (int k = 0; k < mirrors.Length; k++)
             {
                 Vector3 m = mirrors[k], d = m - a;

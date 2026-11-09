@@ -738,6 +738,8 @@ namespace MagicWars
         Transform head, shaft;
         MeshRenderer tipZone, shaftZone;
         bool struck;
+        /// <summary>¿Ya cayó el golpe? (Mientras no, el golpe acompaña al mago.)</summary>
+        public bool Struck => struck;
 
         public static QuarryHammer Cast(Wizard caster, Vector3 direction)
         {

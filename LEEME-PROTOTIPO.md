@@ -5,7 +5,7 @@
 **En Unity:** abre el proyecto y pulsa **Play** en `MagicArena` (o en `SampleScene`). La arena se construye al iniciar y aparece el **menú de modos**:
 
 - **1 · Arena de entrenamiento**: muñecos y centinelas para practicar.
-- **2 · Duelo de práctica**: uno contra uno ante un mago de fuego controlado por la computadora.
+- **2 · Duelo de práctica**: uno contra uno ante la computadora. Eliges tu clase y tu trío, y después **la clase, el trío y la arena del rival** (o **«Jugar ya»** contra el mago de Fuego de siempre, en un paso).
 - **3 · Duelo local**: dos personas, teclado y ratón contra un mando o dos mandos.
 - **4 · Batalla de magos**: de 2 a 6 participantes en la misma pantalla, personas y bots; partida rápida o **Copa de la Academia**, individual o por equipos, en el **Patio de las Brasas** o el **Claustro de las Fuentes** (en la copa, también alternándolas).
 - **5 · Grimorio**: elige cualquiera de los 40 hechizos, lee su ficha y pruébalo en una situación preparada.
@@ -28,9 +28,9 @@ Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige 
 | **Z / C** o clic en un hechizo: hechizo anterior / siguiente en ese botón (si ya iba en otro botón, se intercambian) | Stick derecho ◄ ►: hechizo |
 | **H** o el botón «Trío recomendado»: volver al trío recomendado | **Y / Triángulo**: trío recomendado |
 | **Enter** (o «Entrar con…»): empezar con lo que se ve | **A / Cruz**: empezar |
-| **1 a 8**: entrar directamente con esa clase y su **trío recomendado** | **B / Círculo**: volver |
+| **1 a 8**: entrar directamente con esa clase y su **trío recomendado** (en el duelo de práctica, contra el rival que tengas elegido; el clásico si no lo has cambiado) | **B / Círculo**: volver |
 
-Tríos recomendados (un ataque rápido en el botón 1 y dos alternativas para otras distancias o para varios rivales): Fuego **Bola · Sello · Abanico**, Hielo **Esquirla · Cresta glacial · Disco de hielo**, Agua **Pulso · Géiser · Ola rompiente**, Viento **Cuchilla · Tajo de vendaval · Tornado errante**, Rayo **Chispa · Descarga · Baliza**, Tierra **Guijarro · Falla sísmica · Martillo de cantera**, Naturaleza **Espina · Latigazo de zarza · Vaina explosiva**, Sombra **Dardo umbrío · Fisura umbría · Verdugo espectral**. **Los tres botones atacan** en todas las clases (ver la tabla de los cuarenta). Si llevabas guardado un hechizo sustituido, su sucesor ocupa el mismo botón. Al cambiar de clase vuelve el recomendado de la nueva clase. Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con el primer hechizo libre de la clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su trío recomendado.
+Tríos recomendados (un ataque rápido en el botón 1 y dos alternativas para otras distancias o para varios rivales): Fuego **Bola · Sello · Abanico**, Hielo **Esquirla · Cresta glacial · Disco de hielo**, Agua **Pulso · Géiser · Ola rompiente**, Viento **Cuchilla · Tajo de vendaval · Tornado errante**, Rayo **Chispa · Descarga · Baliza**, Tierra **Guijarro · Falla sísmica · Martillo de cantera**, Naturaleza **Espina · Latigazo de zarza · Vaina explosiva**, Sombra **Dardo umbrío · Fisura umbría · Verdugo espectral**. **Los tres botones atacan** en todas las clases (ver la tabla de los cuarenta). Si llevabas guardado un hechizo sustituido, su sucesor ocupa el mismo botón. Al cambiar de clase vuelve el recomendado de la nueva clase. Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con el primer hechizo libre de la clase. En el **duelo de práctica**, después de tu trío eliges el del **rival** (ver «Duelo de práctica»).
 
 En el **duelo local** cada jugador elige clase y trío **con su propio dispositivo** y **confirma por separado** (Enter en el teclado, A / Start en el mando); el duelo empieza cuando los dos han confirmado. Cada panel muestra qué botón está editando ese jugador y si ya confirmó. Dos jugadores de la misma clase pueden llevar tríos distintos. En la **Batalla de magos** y la **Copa** cada lugar muestra sus tres hechizos y se cambian igual (ver más abajo).
 
@@ -290,11 +290,35 @@ Para ver el **sello apagado**: **2 · Duelo de práctica** → **3** (agua). Cua
 
 ## Duelo de práctica
 
+**Elegir el duelo.** **2 · Duelo de práctica** → tu clase y tu trío (como siempre) → **Enter** («Siguiente: tu rival») → **pantalla del rival**:
+
+- Arriba, **«Jugar ya»**: el duelo clásico (mago de Fuego con Bola · Sello · Abanico, en el Patio). Viene resaltado mientras no cambies nada: **Enter** otra vez y empiezas.
+- Debajo, el **resumen** de lo que vas a jugar («Tú: Tierra · … contra Rival: Hielo · … · Patio»), siempre visible antes de confirmar.
+- **Clase del rival** (las ocho tarjetas), **su trío** (tres huecos en el orden de sus botones y sus cinco hechizos, igual que el tuyo) y la **arena** (Patio o Claustro), más **AL AZAR** (clase, tres hechizos en cualquier orden y arena) y **CLÁSICO**.
+- **«Empezar contra …»** al final.
+
+| Teclado y ratón | Mando (el que eligió el modo) |
+|---|---|
+| ↑ / ↓ (W / S): fila (Jugar ya, clase, trío, arena, Empezar) | Cruceta ▲ ▼: fila |
+| ← / → (A / D): cambia la fila resaltada | Cruceta ◄ ►: cambia la fila |
+| **1 a 8**: clase del rival | — |
+| **Tab** / Mayús + Tab: botón del rival que editas; **Z / C**: su hechizo | **LB / RB**: botón; **stick derecho ◄ ►**: hechizo |
+| **M**: arena | (fila de arena + ◄ ►) |
+| **R**: rival al azar · **H**: rival clásico | **X**: al azar · **Y**: clásico |
+| **Enter** o clic: jugar (Jugar ya o Empezar, según la fila) | **A / Start**: jugar |
+| **Esc / Retroceso**: volver a tu clase | **B**: volver |
+
+Lo que elijas se mantiene en la revancha y al volver a esta pantalla (hasta que cierres el juego).
+
 1. **Cuenta atrás** (3 s): nadie puede moverse ni lanzar hechizos.
 2. **¡A luchar!**: gana quien deja al otro sin vida.
-3. **Victoria o derrota**: los hechizos en vuelo se apagan, los muros se hunden y el combate se detiene. Pulsa **Enter** o **R** (o el botón) para la **revancha**. El marcador de rondas se conserva.
+3. **Victoria o derrota**: los hechizos en vuelo se apagan y el combate se detiene. La pantalla de resultado muestra:
+   - **Revancha** (Enter, R o A): otra ronda con los mismos tríos y la misma arena; el marcador de rondas se conserva.
+   - **Cambiar de lado** (**C** o **X**): tú pasas a la clase y el trío completo del rival (con su orden de botones) y él a los tuyos, en la misma arena; tu teclado o tu mando siguen siendo tuyos. El marcador empieza de nuevo.
+   - **Editar duelo** (**E** o **Y**): vuelve a la elección de clase con tu clase, tu trío y el rival cargados.
+   - Debajo, **los tres ataques de cada mago** con «acertó X de Y» (lanzamientos que quitaron vida) y la vida que quitaron. Un tornado que golpea tres veces cuenta como **un** lanzamiento acertado (con el daño sumado); una vaina que estalla porque otro hechizo la alcanza cuenta para la **vaina**. Las cifras empiezan en cero en cada ronda.
 
-**El rival** tiene túnica, llama, estela y barra de vida **violetas** y la etiqueta «RIVAL». Tú llevas la etiqueta «TÚ», anillo y barra **naranjas** (también si eres de hielo).
+**El rival** tiene túnica, llama, estela y barra de vida **violetas** y la etiqueta «RIVAL · CLASE (IA)». Tú llevas la etiqueta «TÚ», anillo y barra **naranjas** (también si eres de su misma clase).
 
 **Cómo piensa el rival (IA sencilla, `DuelAI.cs`):**
 
@@ -302,6 +326,7 @@ Para ver el **sello apagado**: **2 · Duelo de práctica** → **3** (agua). Cua
 - Intenta mantenerse a su *distancia preferida* y se mueve de lado, cambiando de sentido de vez en cuando. Si una columna le tapa, la rodea.
 - Antes de cada bola de fuego **avisa**: se frena, el ascua de su bastón crece, suena una carga, aparece «¡APUNTANDO!» y una **línea violeta** marca la dirección. Esa dirección queda fija (con un error aleatorio) y dispara aunque te muevas: apártate o esquiva.
 - A veces esquiva los proyectiles que ve venir (bolas de fuego o esquirlas) y, de vez en cuando, lanza el sello donde te vio.
+- Usa **cualquier trío** de cualquier clase con las mismas recargas, alcances, obstáculos y esquiva que tú. Con el **martillo de cantera** se acerca hasta la distancia de la cabeza (el golpe fuerte) y solo golpea si te ve ahí. Con el **tornado errante**, si cruzas de lado, lo apunta **hacia donde vas** (con su retraso de reacción y su error: un cambio de sentido lo esquiva). Con el **disco de hielo**, si te escondes tras una columna, puede **anunciar un tiro de esquina**: la línea violeta apunta a la pared y el disco te busca de rebote.
 - El muro de hielo no le impide verte: si te escondes detrás, dispara contra el muro y lo derrite.
 
 **Ajustar al rival:** **Magic Wars → Ajustes del rival** (`Assets/MagicWars/Resources/DuelAISettings.asset`), o selecciona «Rival de fuego (IA)» durante el juego (componente *Duel AI*, que también muestra la dificultad elegida y los valores con los que decide). Los cambios se aplican al momento y se guardan. La tabla es el nivel **Normal**; Fácil y Difícil se calculan a partir de ella (ver «Ajustes»).
@@ -435,6 +460,7 @@ En `Assets/MagicWars/Scripts`:
 - **Magic Wars → Prueba de los hechizos en Play**: equipar con teclado y con mando; dos personas de Viento con parejas distintas (ronda y revancha, botones y recargas independientes); situaciones preparadas de los nueve hechizos nuevos (abanico con un impacto por rival, armadura que absorbe y se rompe o caduca, corriente hacia un punto, hacia un charco y detenida por una columna, cuchilla de ida y vuelta, paso lateral detenido por un obstáculo, remolino que desvía un disparo rival y no uno propio, chispa, descarga que salta o que corta una columna, baliza con aviso, el abanico derritiendo un muro) y limpieza al reiniciar; reglas de aliados; decisiones de los bots en situaciones preparadas (remolino ante un disparo, descarga con dos enemigos juntos); dos rondas reales con las cinco clases (decisiones observadas y capturas de las dos arenas); y la copa con Viento y Rayo (búmeran, desvío, cadena cortada por una columna, limpieza entre arenas, reconexión de mando, empate, campeón y otra copa). Con los tríos: el tercer botón (E y RB), la esquiva con los tres hechizos recargando, la pausa con los tres hechizos y la revancha que conserva los tríos. Informe en `PrototypeChecks/hechizos/informe.txt` (`-magicwars-spelltest`). En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
 - **Magic Wars → Prueba del catálogo de 40 hechizos en Play**: para cada clase y cada uno de sus cinco hechizos: equiparlo en uno de los tres botones, lanzarlo, comprobar su efecto característico (con aliados que no reciben daño, columnas que cortan la falla o devuelven el guijarro, el límite de la arena y la cobertura del pilar), comprobar que no se puede repetir mientras recarga y volver a lanzarlo tras la recarga con el mismo efecto; después, el fin de ronda sin zonas, flores, vainas, señuelos, muros ni estados; y una copa 3 contra 3 con Tierra, Naturaleza y Sombra en arenas alternas, anotando qué hechizos usan los bots. Informe en `PrototypeChecks/catalogo/informe.txt` (`-magicwars-catalogtest -magicwars-catalog-out <carpeta>` en el ejecutable).
 - **Magic Wars → Prueba de los 40 hechizos de ataque en Play** (`-magicwars-attacktest`): cada uno de los 40 hechizos equipado y lanzado **una vez con sus controles normales** (clic izquierdo, Q o E y el ratón) contra un mago rival que no ataca, con un aliado al lado; vida antes y después, aliado intacto; por clase, la esquiva con los tres hechizos recargando y la limpieza al terminar la ronda; un duelo con el trío recomendado de Hielo y una copa 3 contra 3 con las clases rediseñadas. Informe en `PrototypeChecks/ataque/informe.txt` (líneas `TABLA` con el daño de cada hechizo).
+- **Magic Wars → Prueba del duelo personalizado en Play** (`-magicwars-dueltest -magicwars-duel-out <carpeta>`): «Jugar ya» desde el menú; tu ejemplo (Tierra contra Hielo con Esquirla, Disco y Colmillos, elegido con el teclado), una ronda jugada con los resultados por ataque, dos cambios de lado seguidos, revancha y editar; lo mismo con un mando virtual (rival al azar, X, Y, B); las ocho clases como rival desde el menú normal (cada una ataca con sus botones); el tornado de tres pulsos y la vaina que estalla por una Espina bien atribuidos y las cifras a cero en cada ronda; la IA con martillo (golpe con la cabeza), tornado (adelanto hacia donde vas) y disco (tiro de esquina anunciado); tres duelos completos (Tierra–Hielo, Viento–Naturaleza, Sombra–Fuego) con una jugada observada; y que la sala de Batalla y Copa guardada no cambia. Informe en `PrototypeChecks/duelo/informe.txt` (líneas `JUGADA`).
 - **Magic Wars → Prueba del Grimorio y la Academia en Play**: la sala de la batalla llena (seis participantes, hechizos de nombre largo); los 40 hechizos desde el Grimorio (Probar carga el hechizo correcto en su situación, se lanza con clic, R repite y Retroceso vuelve con la misma selección); el Grimorio y la Academia con mando (cruceta, LB / RB, A, Y, B, Start); las ocho pruebas con un fallo y su pista, reintento, pausa, victoria y paso a la siguiente; el progreso guardado; y que el equipo de los jugadores se conserva entre dos partidas con una visita al Grimorio. Informe en `PrototypeChecks/grimorio/informe.txt` (`-magicwars-drilltest -magicwars-drill-out <carpeta>`; con `-magicwars-drill-keep` conserva el progreso y con `-magicwars-drill-phase reabrir` comprueba al volver a abrir el ejecutable que sigue guardado y lo borra).
 - **Prueba de duelo local** (ampliada): además, dos duelos completos con tríos: teclado + mando (los dos de Tierra, tríos distintos elegidos y confirmados por separado, tres lanzamientos cada uno, esquiva con los tres recargando y revancha con los mismos tríos) y dos mandos (los dos de Sombra, igual, con desconexión y reconexión del mando de J2).
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local y `MagicWars.exe -magicwars-battletest -magicwars-battle-out <carpeta>` la de la batalla y `MagicWars.exe -magicwars-cuptest -magicwars-cup-out <carpeta>` la de la copa. No toques el ratón ni el teclado mientras se ejecuta.
@@ -453,6 +479,7 @@ Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.SpellPl
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.CatalogPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.DrillPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.AttackPlaySmokeTest.Run
+Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.DuelPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
@@ -476,7 +503,8 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | `antes-40-hechizos` | Punto de recuperación antes de los tríos (igual que el último commit de la etapa 8) |
 | `40-hechizos` | Ocho clases, cuarenta hechizos, tres hechizos equipados y esquiva independiente |
 | `grimorio-academia` | Grimorio, Pruebas de la Academia, iconos propios y sala de la batalla compacta |
-| `ataque-40` | Esta versión: los 40 hechizos atacan (14 sustituidos, 2 cambiados), bots, Grimorio y Academia actualizados |
+| `ataque-40` | Los 40 hechizos atacan (14 sustituidos, 2 cambiados), bots, Grimorio y Academia actualizados |
+| `duelo-personalizado` | Esta versión: duelo de práctica con rival, trío y arena a elegir, cambiar de lado y resultados por ataque |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 
@@ -490,4 +518,4 @@ Abre `MagicWars.exe`. En **7 · Ajustes** deja el volumen al 100 % y la dificult
 
 Los valores de los hechizos no cambian hasta tener estas impresiones.
 
-La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local y Batalla de magos de 2 a 6 (personas y bots; partida rápida o Copa de la Academia; individual o por equipos) con magos de fuego, hielo y agua, y ajustes guardados, con formas, materiales y sonidos provisionales. El rival del duelo de práctica solo juega con fuego; los bots de la batalla usan el elemento que les elijas. Ninguno aprovecha el terreno a propósito. Nuevos mapas y la conexión por internet quedan para etapas siguientes.
+La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local y Batalla de magos de 2 a 6 (personas y bots; partida rápida o Copa de la Academia; individual o por equipos) con magos de fuego, hielo y agua, y ajustes guardados, con formas, materiales y sonidos provisionales. El rival del duelo de práctica juega con la clase y el trío que le elijas; los bots de la batalla, con los que les elijas en la sala. Ninguno aprovecha el terreno a propósito. Nuevos mapas y la conexión por internet quedan para etapas siguientes.

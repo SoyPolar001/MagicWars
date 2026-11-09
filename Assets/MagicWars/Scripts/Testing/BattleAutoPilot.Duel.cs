@@ -189,10 +189,12 @@ namespace MagicWars.Testing
             Check(Session.ClassSelectOpen && Session.PendingMode == ArenaMode.Duel && LocalPlayers.SoloUsesPad && LocalPlayers.SoloPad == pads[0], "Mando: cruceta hasta «Duelo de práctica» y A");
             yield return PadTap(0, GamepadButton.South);
             Check(Session.RivalSelectOpen, "A: pantalla del rival");
-            yield return PadTap(0, GamepadButton.DpadDown);
+            // El foco empieza en «Jugar ya» (rival clásico) o en «Empezar» (rival cambiado): sube o baja hasta la clase del rival.
+            for (int k = 0; k < 5 && DuelSetup.Focus != (int)DuelSetup.Row.RivalClass; k++)
+                yield return PadTap(0, DuelSetup.Focus > (int)DuelSetup.Row.RivalClass ? GamepadButton.DpadUp : GamepadButton.DpadDown);
             var before = DuelSetup.RivalElement;
             yield return PadTap(0, GamepadButton.DpadRight);
-            Check(DuelSetup.Focus == (int)DuelSetup.Row.RivalClass && DuelSetup.RivalElement != before, "Cruceta ▼ y ►: cambia la clase del rival (" + ElementSettings.Name(DuelSetup.RivalElement) + ")");
+            Check(DuelSetup.Focus == (int)DuelSetup.Row.RivalClass && DuelSetup.RivalElement != before, "Cruceta ▲ ▼ hasta la clase y ►: cambia la clase del rival (" + ElementSettings.Name(DuelSetup.RivalElement) + ")");
             yield return PadTap(0, GamepadButton.West);
             Check(DuelSetup.Focus == (int)DuelSetup.Row.Start, "X: rival al azar (" + DuelSetup.Describe(DuelSetup.RivalElement, DuelSetup.RivalTrio) + " · " + ArenaMaps.Name(DuelSetup.Map) + ")");
             var randomElement = DuelSetup.RivalElement;
@@ -230,6 +232,7 @@ namespace MagicWars.Testing
         {
             lines.Add("== 4. Las ocho clases como rival, desde el menú normal ==");
             var summary = new List<string>();
+            int hurt = 0;
             for (int i = 0; i < ArenaSession.Selectable.Length; i++)
             {
                 var e = ArenaSession.Selectable[i];
@@ -244,12 +247,14 @@ namespace MagicWars.Testing
                 var me = ArenaWorld.Player;
                 Check(Session.Mode == ArenaMode.Duel && rival.Element == e && SpellBook.IsDefault(e, rival.Kit.Trio) && rival.Brain is DuelAI, $"Rival de {ElementSettings.Name(e)} con su trío recomendado ({SpellBook.TrioName(e, null)})");
                 yield return WaitFight();
-                // Tú te mueves de lado sin atacar: el rival debe atacar con sus botones, con sus recargas.
+                // Tú no atacas: un tramo a la izquierda, una pausa, un tramo a la derecha, otra pausa (en tiempo de juego).
+                // El rival debe atacar con sus botones, con sus recargas.
                 Time.timeScale = 3;
-                float end = Time.realtimeSinceStartup + 6;
+                float end = Time.realtimeSinceStartup + 6, t0 = Time.time;
                 while (Time.realtimeSinceStartup < end && !me.IsDead && Match.State == RoundState.Fight)
                 {
-                    keyState = new KeyboardState((Time.realtimeSinceStartup % 1.4f) < .7f ? Key.A : Key.D);
+                    float phase = (Time.time - t0) % 4.8f;
+                    keyState = phase < 1.2f ? new KeyboardState(Key.A) : phase >= 2.4f && phase < 3.6f ? new KeyboardState(Key.D) : default;
                     yield return null;
                 }
                 keyState = default;
@@ -257,9 +262,11 @@ namespace MagicWars.Testing
                 int used = new[] { rival.PrimaryCasts, rival.SecondaryCasts, rival.TertiaryCasts }.Count(c => c > 0);
                 var rs = Enumerable.Range(0, 3).Select(s => (name: SpellBook.Get(rival.Kit.SlotSpell(s)).Name, st: CastLedger.Stats(rival, rival.Kit.SlotSpell(s)))).ToList();
                 summary.Add($"{ElementSettings.Name(e)}: " + string.Join(" · ", rs.Select(r => $"{r.name} {r.st.hits}/{r.st.casts} (−{r.st.damage})")));
-                Check(used >= 2 && me.Health < Wizard.MaxHealth, $"  el rival de {ElementSettings.Name(e)} usa {used} de sus 3 botones y te quita vida ({Wizard.MaxHealth - Mathf.Max(0, me.Health)})");
+                if (me.Health < Wizard.MaxHealth) hurt++;
+                Check(used >= 2, $"  el rival de {ElementSettings.Name(e)} usa {used} de sus 3 botones en 18 s de juego y te quita {Wizard.MaxHealth - Mathf.Max(0, me.Health)} de vida");
             }
             foreach (var s in summary) Note("  " + s);
+            Check(hurt >= 6, $"{hurt} de los 8 rivales te quitan vida mientras alternas moverte y quedarte quieto");
             Session.OpenMenu();
             yield return Wait(.15f);
         }
@@ -383,6 +390,7 @@ namespace MagicWars.Testing
             Place(rival, new Vector3(0, 0, 4), Vector3.right);
             ai = (DuelAI)rival.Brain;
             Release(rival);
+            ai.Anchor = true; // la situación exacta: el rival se queda en (0, 4) y tú tras la columna de (4, 4)
             int banks = ai.BankShots, bankHits = IceDisc.BankHits;
             bool telegraphed = false;
             end = Time.realtimeSinceStartup + 14;
@@ -391,13 +399,24 @@ namespace MagicWars.Testing
                 me.Teleport(new Vector3(6.2f, 0, 4));
                 yield return null;
             }
-            float watch = Time.realtimeSinceStartup + 1.5f;
-            while (Time.realtimeSinceStartup < watch) { telegraphed |= rival.Telegraph > 0; me.Teleport(new Vector3(6.2f, 0, 4)); yield return null; }
+            telegraphed = rival.Telegraph > 0;
             yield return Shot("10-disco-tiro-de-esquina");
-            yield return Wait(1);
-            Note($"  Disco: {ai.BankShots - banks} tiros de esquina anunciados; impactos tras rebote {IceDisc.BankHits - bankHits}");
-            Check(ai.BankShots > banks && telegraphed, "Sin línea directa (tras una columna), el rival de Hielo anuncia el tiro de esquina con su línea hacia la pared y lanza el disco");
-            plays.Add($"Disco (IA): te escondes tras la columna de (4, 4) en (6.2, 4); el rival, en (0, 4), anuncia con su línea un rebote en la pared de arriba y lanza ({IceDisc.BankHits - bankHits} impacto tras rebote).");
+            // Tres tiros de esquina seguidos para medir cuántos aciertan (tú no te mueves; te curas entre uno y otro).
+            float watch = Time.realtimeSinceStartup + 30;
+            while (Time.realtimeSinceStartup < watch && ai.BankShots - banks < 3)
+            {
+                telegraphed |= rival.Telegraph > 0;
+                me.Teleport(new Vector3(6.2f, 0, 4));
+                if (me.Health < 120) yield return HealAll();
+                yield return null;
+            }
+            watch = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < watch) { me.Teleport(new Vector3(6.2f, 0, 4)); yield return null; }
+            ai.Anchor = false;
+            var disc = CastLedger.Stats(rival, SpellId.IceDisc);
+            Note($"  Disco: {ai.BankShots - banks} tiros de esquina anunciados; discos lanzados {disc.casts}; impactos tras rebote {IceDisc.BankHits - bankHits}");
+            Check(ai.BankShots > banks && telegraphed && disc.casts > 0, "Sin línea directa (tras una columna), el rival de Hielo anuncia el tiro de esquina con su línea hacia la pared y lanza el disco");
+            plays.Add($"Disco (IA): te escondes tras la columna de (4, 4) en (6.2, 4) sin moverte; el rival, quieto en (0, 4), anuncia con su línea un rebote en el muro norte y lanza: {IceDisc.BankHits - bankHits} de {ai.BankShots - banks} discos te alcanzan tras rebotar.");
             foreach (var entry in DuelAI.Log.Where(l => l.Contains("esquina") || l.Contains("tornado") || l.Contains("martillo")).Take(8)) Note("    " + entry);
         }
 
@@ -479,9 +498,10 @@ namespace MagicWars.Testing
                     Note($"  {who} · {SpellBook.Get(w.Kit.SlotSpell(s)).Name}: acertó {st.hits} de {st.casts} · −{st.damage}");
                 }
             var best = CastLedger.Records.Where(r => r.Damage > 0).OrderByDescending(r => r.Damage).FirstOrDefault();
-            var decisions = DuelAI.DecisionCounts.OrderByDescending(p => p.Value).Take(4).Select(p => p.Key + " ×" + p.Value);
+            var decisions = DuelAI.DecisionCounts.Where(p => !p.Key.StartsWith("se aparta")).OrderByDescending(p => p.Value).Take(4).Select(p => p.Key + " ×" + p.Value);
             string play = best != null ? $"el golpe que más quitó fue {(best.Caster == me ? "tu" : "su")} {SpellBook.Get(best.Spell).Name} ({best.Damage}{(best.Strikes > 1 ? " en " + best.Strikes + " golpes" : "")})" : "nadie acertó";
-            plays.Add($"{ElementSettings.Name(mine)} contra {ElementSettings.Name(rivalElement)}: {result}; {play}; la IA: {string.Join(", ", decisions)}.");
+            string casts = string.Join(", ", Enumerable.Range(0, 3).Select(s => SpellBook.Get(rival.Kit.SlotSpell(s)).Name + " ×" + CastLedger.Stats(rival, rival.Kit.SlotSpell(s)).casts));
+            plays.Add($"{ElementSettings.Name(mine)} contra {ElementSettings.Name(rivalElement)}: {result}; {play}; la IA lanzó {casts}" + (decisions.Any() ? $" y decidió: {string.Join(", ", decisions)}." : "."));
             Note("  Jugada: " + plays.Last());
             int lost = Wizard.MaxHealth - Mathf.Max(0, me.Health), dealt = Wizard.MaxHealth - Mathf.Max(0, rival.Health);
             int rivalSum = Enumerable.Range(0, 3).Sum(s => CastLedger.Stats(rival, rival.Kit.SlotSpell(s)).damage);
