@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MagicWars
 {
     /// <summary>Interfaz en pantalla (IMGUI): menú de modos, vida, recargas, marcadores, avisos y resultados.</summary>
-    public sealed class ArenaHud : MonoBehaviour
+    public sealed partial class ArenaHud : MonoBehaviour
     {
         ArenaSession session;
         float shownHealth = Wizard.MaxHealth, shownRival = Wizard.MaxHealth, deathTimer, lastHurtSeen = -10, hurtFlash;
@@ -142,11 +142,14 @@ namespace MagicWars
 
             // Ventanas pequeñas (por ejemplo 800×600): la elección de clase, la sala local y la pausa se dibujan a tamaño real (texto más grande,
             // menos detalle en cada tarjeta y la descripción completa solo del hechizo que se edita); la sala de la batalla, algo más grande.
-            if (scale < .8f && (session.ClassSelectOpen || session.LobbyOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
-            else if (scale < .8f && session.BattleLobbyOpen) Rescale(Mathf.Min(Screen.width / 1080f, Screen.height / 810f));
+            if (scale < .8f && (session.ClassSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
+            // Sala de la batalla en ventanas pequeñas: a tamaño real con su versión compacta (quién, clase, equipo y si está listo).
+            else if (scale < .8f && session.BattleLobbyOpen) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             if (session.SettingsOpen) { DrawSettings(); return; }
             if (session.MenuOpen) { DrawMenu(); return; }
             if (session.ClassSelectOpen) { DrawClassSelect(); return; }
+            if (session.GrimoireOpen) { DrawGrimoire(); return; }
+            if (session.AcademyOpen) { DrawAcademy(); return; }
             if (session.LobbyOpen) { DrawLocalLobby(); return; }
             if (session.BattleLobbyOpen) { DrawBattleLobby(); return; }
             var player = session.Player;
@@ -162,7 +165,9 @@ namespace MagicWars
                 return;
             }
             DrawPlayerPanel(player);
+            bool drill = Drill.Active && session.Mode == ArenaMode.Training;
             if (session.IsDuel) DrawDuelTop();
+            else if (drill) DrawDrillPanel(player);
             else DrawTrainingCounter();
             // En ventanas pequeñas, las barras de hechizos se dibujan algo más grandes para que se lean.
             float keep = scale;
@@ -171,42 +176,45 @@ namespace MagicWars
             if (scale != keep) Rescale(keep);
             if (session.IsDuel && session.Duel) DrawRound(session.Duel);
             if (session.Paused) DrawPause();
+            else if (drill && Drill.Director && Drill.Director.Finished) DrawDrillResult(player);
             else if (session.Mode == ArenaMode.Training && player.IsDead) DrawTrainingDeath();
         }
 
         void DrawMenu()
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .86f));
-            float cardW = Mathf.Min(600, w - 40);
-            float x = (w - cardW) / 2, y = Mathf.Max(16, h / 2 - 280);
-            Text(new Rect(0, y, w, 56), "MAGIC WARS", 46, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, y + 56, w, 26), "Elige un modo; después elegirás tu clase (ocho) y tus tres hechizos", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
-            const float cardH = 68, step = 77;
-            float top = y + 94;
-            if (Button(new Rect(x, top, cardW, cardH), "1 · Arena de entrenamiento", "Muñecos y centinelas para practicar los hechizos", new Color(.98f, .55f, .16f)))
-                session.SelectMenu(0);
-            if (Button(new Rect(x, top + step, cardW, cardH), "2 · Duelo de práctica", "Uno contra uno ante un mago de fuego controlado por la computadora", WizardLook.Rival.Hud))
-                session.SelectMenu(1);
-            if (Button(new Rect(x, top + step * 2, cardW, cardH), "3 · Duelo local", "Dos personas · teclado + mando o dos mandos", new Color(.35f, .85f, 1)))
-                session.OpenLocalLobby();
-            var battleCard = new Rect(x, top + step * 3, cardW, cardH);
-            Mark("menu.batalla", battleCard);
-            if (Button(battleCard, "4 · Batalla de magos", "De 2 a 6 · personas y bots · partida rápida o Copa de la Academia · equipos", BattleRoster.Colors[2]))
-                session.SelectMenu(3);
-            var settingsCard = new Rect(x, top + step * 4, cardW, 60);
-            Mark("menu.ajustes", settingsCard);
-            if (Button(settingsCard, "5 · Ajustes", "Volumen, temblor de cámara y dificultad de los bots", new Color(.75f, .8f, .9f)))
-                session.SelectMenu(ArenaSession.SettingsMenuIndex);
-            float next = top + step * 4 + 70;
-            if (!Application.isEditor)
+            float cardW = Mathf.Min(640, w - 40);
+            int count = ArenaSession.MenuCount;
+            const float cardH = 54, step = 61;
+            float x = (w - cardW) / 2, y = Mathf.Max(10, (h - (92 + step * count + 30)) / 2);
+            Text(new Rect(0, y, w, 52), "MAGIC WARS", 44, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, y + 52, w, 24), "Elige un modo; después elegirás tu clase (ocho) y tus tres hechizos", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
+            float top = y + 90;
+            var entries = new (string key, string title, string detail, Color accent)[]
             {
-                if (Button(new Rect(x, next, cardW, 48), "6 · Salir", null, new Color(.5f, .55f, .6f))) session.Quit();
-                next += 58;
+                ("entrenamiento", "1 · Arena de entrenamiento", "Muñecos y centinelas para practicar los hechizos", new Color(.98f, .55f, .16f)),
+                ("duelo", "2 · Duelo de práctica", "Uno contra uno ante un mago de fuego controlado por la computadora", WizardLook.Rival.Hud),
+                ("local", "3 · Duelo local", "Dos personas · teclado + mando o dos mandos", new Color(.35f, .85f, 1)),
+                ("batalla", "4 · Batalla de magos", "De 2 a 6 · personas y bots · partida rápida o Copa de la Academia · equipos", BattleRoster.Colors[2]),
+                ("grimorio", "5 · Grimorio", "Prueba cualquiera de los 40 hechizos en una situación preparada", new Color(.55f, 1, .78f)),
+                ("academia", "6 · Pruebas de la Academia", "Ocho desafíos, uno por clase · " + Academy.DoneCount + " de " + Academy.Count + " superados", new Color(1, .82f, .4f)),
+                ("ajustes", "7 · Ajustes", "Volumen, temblor de cámara y dificultad de los bots", new Color(.75f, .8f, .9f)),
+                ("salir", "8 · Salir", null, new Color(.5f, .55f, .6f)),
+            };
+            for (int i = 0; i < count; i++)
+            {
+                var (key, title, detail, accent) = entries[i];
+                var rect = new Rect(x, top + i * step, cardW, cardH);
+                Mark("menu." + key, rect);
+                if (Card(rect, title, detail, accent, i == session.MenuSelection, 20))
+                {
+                    if (i == 2) session.OpenLocalLobby();
+                    else session.SelectMenu(i);
+                }
             }
-            int sel = session.MenuSelection;
-            float arrow = sel < 4 ? top + sel * step + cardH / 2 : sel == 4 ? top + step * 4 + 30 : top + step * 4 + 70 + 24;
-            Text(new Rect(x - 25, arrow - 14, 22, 28), "›", 24, Color.white, TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, next + 6, w, 22), "Mando: cruceta para elegir · A / Cruz para confirmar · O usa las teclas 1 a " + ArenaSession.MenuCount, 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
+            int sel = Mathf.Clamp(session.MenuSelection, 0, count - 1);
+            Text(new Rect(x - 25, top + sel * step + cardH / 2 - 14, 22, 28), "›", 24, Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, top + count * step + 4, w, 22), "Mando: cruceta para elegir · A / Cruz para confirmar · O usa las teclas 1 a " + count, 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
         }
 
         // ---------- Elementos ----------
@@ -267,7 +275,11 @@ namespace MagicWars
                     break;
                 default: Box(new Rect(r.x - 1, r.y - 1, r.width + 2, r.height + 2), new Color(0, 0, 0, .6f)); Box(r, fill); break;
             }
-            Text(r, info.Glyph, Mathf.RoundToInt(r.height * .58f), dim ? A(accent, .7f) : new Color(.05f, .06f, .09f), TextAnchor.MiddleCenter, true);
+            // Icono propio del hechizo (dibujado por el juego, sin depender de los símbolos de las fuentes de Windows).
+            GUI.color = dim ? A(accent, .75f) : new Color(.05f, .06f, .09f);
+            float inset = info.Shape == 2 ? .2f : .13f;
+            GUI.DrawTexture(new Rect(r.x + r.width * inset, r.y + r.height * inset, r.width * (1 - inset * 2), r.height * (1 - inset * 2)), GameIcons.Spell(info.Id), ScaleMode.ScaleToFit);
+            GUI.color = Color.white;
             if (cooldown > 0) Box(new Rect(r.x, r.y, r.width, r.height * Mathf.Clamp01(cooldown)), new Color(0, 0, 0, .55f));
         }
 
@@ -287,7 +299,10 @@ namespace MagicWars
             }
             string title = ElementTitle(element);
             int titleSize = low ? 15 : rect.width < 150 ? (title.Length > 7 ? 14 : 17) : 21;
-            Text(new Rect(rect.x + 8, rect.y + (low ? 5 : 8), rect.width - 30, 24), title, titleSize, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
+            // Icono propio de la clase delante del nombre: se reconoce por la forma, no solo por el color.
+            float iconSize = low ? 18 : 22;
+            ClassIcon(new Rect(rect.x + 7, rect.y + (low ? 5 : 8), iconSize, iconSize), element, selected ? color : A(color, .8f));
+            Text(new Rect(rect.x + iconSize + 11, rect.y + (low ? 5 : 8), rect.width - iconSize - 36, 24), title, titleSize, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
             Text(new Rect(rect.x + 8, rect.y + 6, rect.width - 14, 20), caption, 12, Muted, TextAnchor.UpperRight, true);
             // Los iconos de sus hechizos en fila: se reconoce la clase sin leer.
             var spells = SpellBook.ForElement(element);
@@ -619,6 +634,7 @@ namespace MagicWars
             Skill(dodge, 3, KeyLabel(3, pad), null, player.DashWait, Wizard.DashCooldown);
             Mark("hud.esquiva", dodge);
             string hint = pad ? "Stick izq.: mover · Stick der.: apuntar · Start / Options: pausa" : w > 820 ? "WASD / flechas: mover    Ratón: apuntar    Esc: pausa    R: reiniciar" : "Esc: pausa · R: reiniciar";
+            if (Drill.Active && session.Mode == ArenaMode.Training) hint = DrillHint(pad);
             Text(new Rect(0, h - 25, w, 20), hint, 12, new Color(.68f, .75f, .81f, .9f), TextAnchor.UpperCenter);
         }
 
@@ -669,6 +685,9 @@ namespace MagicWars
                         float blink = Mathf.Sin(Time.time * 30) > 0 ? 1 : .55f;
                         Text(new Rect(p.x - 80, p.y - 26, 160, 22), "¡VA A DISPARAR!", 14, new Color(1, .45f, .45f, blink), TextAnchor.MiddleCenter, true);
                     }
+                    var director = Drill.Director;
+                    if (director && director.Shooter == target && director.WindowLeft > 0)
+                        Text(new Rect(p.x - 90, p.y - 28, 180, 24), "¡ABIERTO! " + director.WindowLeft.ToString("0.0") + " s", 16, new Color(.85f, 1, .95f), TextAnchor.MiddleCenter, true);
                 }
             }
             // Muros de hielo: vida, tiempo restante y aviso de que se derriten.
@@ -706,7 +725,8 @@ namespace MagicWars
                 float dash = 1 - wizard.DashWait / Wizard.DashCooldown;
                 Box(new Rect(head.x - barW / 2, head.y + barH + 2, barW * dash, 2), wizard.DashWait <= 0 ? look.Light : new Color(.6f, .6f, .65f));
                 string tag = battle ? (wizard.Look.TeamIndex >= 0 ? BattleRoster.TeamEmblems[wizard.Look.TeamIndex] : "▼") + " " + BattleRoster.Label(wizard.Slot) + (wizard.IsLocalPlayer ? "" : " · BOT")
-                    : session.IsLocal ? (wizard == session.Player ? "▼ JUGADOR 1" : "▼ JUGADOR 2") : wizard.IsLocalPlayer ? "▼ TÚ" : "▼ RIVAL";
+                    : session.IsLocal ? (wizard == session.Player ? "▼ JUGADOR 1" : "▼ JUGADOR 2") : wizard.IsLocalPlayer ? "▼ TÚ"
+                    : Drill.Active && session.Mode == ArenaMode.Training ? "▼ " + look.Name : "▼ RIVAL";
                 Text(new Rect(head.x - 60, head.y - 22, 120, 20), tag, battle && wizard.IsLocalPlayer ? 15 : 13, look.Marker, TextAnchor.MiddleCenter, true);
                 if (battle) Mark("batalla.cabeza." + wizard.Slot, new Rect(head.x - barW / 2, head.y - 22, barW, 30));
                 if (wizard.IsSlowed || wizard.OnIce)
@@ -865,6 +885,9 @@ namespace MagicWars
             for (int i = 0; i < lines.Length; i++)
                 Text(new Rect(0, y + 64 + i * 26, w, 24), lines[i], smallPause ? 14 : 16, Color.white, TextAnchor.MiddleCenter);
             string actions = session.IsDuel ? "Esc / Start: continuar · R: repetir · M / Select en pausa: menú" : "Esc: continuar  ·  R: reiniciar  ·  M: cambiar de modo";
+            if (Drill.Active && session.Mode == ArenaMode.Training)
+                actions = Drill.Mode == DrillMode.Academy ? "Esc / Start: continuar · R / Y: reintentar · Retroceso / B: lista de pruebas · M / Select: menú"
+                    : "Esc / Start: continuar · R / Y: repetir · Retroceso / B: volver a la ficha · M / Select: menú";
             Text(new Rect(0, y + 64 + lines.Length * 26 + 20, w, 24), actions, 15, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             if (session.InputLost) return;
             float bw = Mathf.Min(380, w - 40);
@@ -893,6 +916,7 @@ namespace MagicWars
 
         void DrawBattleLobby()
         {
+            if (w < 1000) { DrawBattleLobbyCompact(); return; }
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .94f));
             // A la derecha, el panel de la arena (elección, vista previa y arenas alternas) si cabe.
             float panelW = w >= 1080 ? 250 : 0, side = panelW > 0 ? panelW + 16 : 0;
@@ -1528,7 +1552,7 @@ namespace MagicWars
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .8f * fade));
             Text(new Rect(0, h / 2 - 70, w, 55), "TE QUEDASTE SIN MAGIA", 32, new Color(1, .79f, .43f, fade), TextAnchor.MiddleCenter, true);
             Text(new Rect(0, h / 2 - 10, w, 28), "Objetivos abatidos: " + session.Defeated, 18, new Color(1, 1, 1, fade), TextAnchor.MiddleCenter);
-            Text(new Rect(0, h / 2 + 24, w, 28), "Pulsa R para volver a la arena · M: cambiar de modo", 18, new Color(1, 1, 1, fade * (.7f + Mathf.Sin(Time.unscaledTime * 4) * .3f)), TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, h / 2 + 24, w, 28), Drill.Active ? "R: repetir la situación · Retroceso: volver a la ficha · M: menú" : "Pulsa R para volver a la arena · M: cambiar de modo", 18, new Color(1, 1, 1, fade * (.7f + Mathf.Sin(Time.unscaledTime * 4) * .3f)), TextAnchor.MiddleCenter, true);
         }
     }
 }

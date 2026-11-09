@@ -41,6 +41,10 @@ namespace MagicWars
         public float Traveled { get; private set; }
         public int Bounced { get; private set; }
         public static int PebbleBounces, Reflected;
+        /// <summary>Quién lo lanzó (mago o centinela); no cambia aunque rebote o cambie de bando.</summary>
+        public IDamageable Source { get; private set; }
+        /// <summary>Lo ha devuelto un espejo de escarcha.</summary>
+        public bool WasReflected { get; private set; }
         float remaining = Lifetime;
         bool spent;
 
@@ -137,6 +141,7 @@ namespace MagicWars
             projectile.Team = team;
             projectile.Look = look;
             projectile.owner = owner;
+            projectile.Source = owner ? owner.GetComponentInParent<IDamageable>() : null;
             Active.Add(projectile);
             if (Application.isPlaying) projectile.AddTrail();
             if (muzzle > 0) projectile.Advance(muzzle);
@@ -217,6 +222,7 @@ namespace MagicWars
             if (!spent && remaining <= 0)
             {
                 spent = true;
+                Drill.ShotEnded(this, null, false);
                 Fx.Embers(transform.position, Look.Trail, 5, .15f, .18f, .4f);
                 Remove();
             }
@@ -262,6 +268,7 @@ namespace MagicWars
             if (struck is IceWall mirror && mirror.Reflects && mirror.TryReflect(this))
             {
                 Bounce(hit, mirror.Caster ? mirror.Caster.Team : Team);
+                WasReflected = true;
                 Reflected++;
                 return;
             }
@@ -303,6 +310,7 @@ namespace MagicWars
             }
             // Los golpes a magos y muros ya suenan en su propio código.
             ImpactEffect(point, damaged, target is Wizard || target is IceWall);
+            Drill.ShotEnded(this, target, damaged);
             Remove();
         }
 
@@ -449,6 +457,7 @@ namespace MagicWars
             exploded = true;
             Exploded = true;
             int hits = Detonate(transform.position, Team);
+            Drill.SealBlast(Team, hits);
             outline.enabled = dashes.enabled = fill.enabled = core.enabled = false;
             Vector3 p = transform.position;
             Color light = Look.Light, trail = Look.Trail;

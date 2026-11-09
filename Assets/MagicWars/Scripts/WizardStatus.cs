@@ -190,6 +190,13 @@ namespace MagicWars
             Fx.Text(transform.position + Vector3.up * 2.7f, "¡MARCADO!", new Color(.78f, .55f, 1), .9f);
         }
 
+        /// <summary>Fija la vida (ejercicios con un aliado herido). No cuenta como daño ni como curación.</summary>
+        public void SetHealth(int value)
+        {
+            if (IsDead) return;
+            Health = Mathf.Clamp(value, 1, MaxHealth);
+        }
+
         /// <summary>Cura sin pasar de la vida máxima. Devuelve lo curado.</summary>
         public int Heal(int amount)
         {

@@ -8,10 +8,12 @@
 - **2 · Duelo de práctica**: uno contra uno ante un mago de fuego controlado por la computadora.
 - **3 · Duelo local**: dos personas, teclado y ratón contra un mando o dos mandos.
 - **4 · Batalla de magos**: de 2 a 6 participantes en la misma pantalla, personas y bots; partida rápida o **Copa de la Academia**, individual o por equipos, en el **Patio de las Brasas** o el **Claustro de las Fuentes** (en la copa, también alternándolas).
-- **5 · Ajustes**: volumen general, temblor de cámara y dificultad del rival y de los bots.
-- **6 · Salir** (solo en el ejecutable).
+- **5 · Grimorio**: elige cualquiera de los 40 hechizos, lee su ficha y pruébalo en una situación preparada.
+- **6 · Pruebas de la Academia**: ocho desafíos breves, uno por clase; el progreso se guarda.
+- **7 · Ajustes**: volumen general, temblor de cámara y dificultad del rival y de los bots.
+- **8 · Salir** (solo en el ejecutable).
 
-Puedes elegir con el ratón, con las teclas 1 a 6 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
+Puedes elegir con el ratón, con las teclas 1 a 8 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
 
 ## Elegir clase y hechizos
 
@@ -31,6 +33,46 @@ Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige 
 Tríos recomendados: Fuego **Bola · Sello · Abanico**, Hielo **Esquirla · Muro · Armadura**, Agua **Pulso · Charco · Corriente**, Viento **Cuchilla · Remolino · Paso**, Rayo **Chispa · Descarga · Baliza** (los botones 1 y 2 son los de la etapa anterior), Tierra **Guijarro · Falla sísmica · Pilar de roca**, Naturaleza **Espina · Raíces · Flor vital**, Sombra **Dardo umbrío · Eco oscuro · Señuelo**. Al cambiar de clase vuelve el recomendado de la nueva clase. Una configuración antigua de dos hechizos conserva los dos en su orden y se completa con el primer hechizo libre de la clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su trío recomendado.
 
 En el **duelo local** cada jugador elige clase y trío **con su propio dispositivo** y **confirma por separado** (Enter en el teclado, A / Start en el mando); el duelo empieza cuando los dos han confirmado. Cada panel muestra qué botón está editando ese jugador y si ya confirmó. Dos jugadores de la misma clase pueden llevar tríos distintos. En la **Batalla de magos** y la **Copa** cada lugar muestra sus tres hechizos y se cambian igual (ver más abajo).
+
+## Grimorio
+
+**5 · Grimorio** muestra las ocho clases (pestañas con su icono y su nombre), los cinco hechizos de la clase elegida y la **ficha** del hechizo resaltado: qué hace, sus datos (recarga, alcance y los números de la frase, leídos de los ajustes reales del juego), con qué botón se lanza en la prueba, cómo puede responder un rival y en qué situación se prueba. **Probar** te lleva a la arena de entrenamiento con ese hechizo en el **botón 1** (clic izquierdo o RT) y los otros dos del trío recomendado de su clase. Ese equipo es **temporal**: no cambia el trío que elegiste para el entrenamiento, los duelos ni la batalla.
+
+| Situación | Qué hay en la arena | Hechizos |
+|---|---|---|
+| Ataque | Dos muñecos quietos y juntos (la descarga salta entre ellos) y otro que camina al fondo | Disparos, abanico, tajo, lanza, espina, dardo, marca… |
+| Defensa | Un centinela que te dispara cada 2,6 s con su línea roja de aviso | Muro, espejo, armadura, paso, remolino, pilar, coraza |
+| Apoyo | Un aliado herido y un centinela que le dispara | Burbuja guardiana, Flor vital |
+| Control del terreno | Dos muñecos que caminan hacia ti y otro que cruza | Sello, charco, raíces, zarzal, baliza, arco, derrumbe… |
+| Duelo | Un mago de fuego de la computadora | Señuelo, Velo de sombras |
+
+| En el Grimorio | Teclado y ratón | Mando |
+|---|---|---|
+| Clase | ← / → o 1 a 8 o clic en la pestaña | Cruceta ◄ ► o LB / RB |
+| Hechizo | ↑ / ↓ o clic | Cruceta ▲ ▼ |
+| Probar | Enter o «Probar» | A / Cruz |
+| Volver al menú | Esc o Retroceso | B / Círculo |
+| **En la arena:** repetir la situación | R | Y / Triángulo |
+| **En la arena:** volver a la ficha (con el mismo hechizo resaltado) | Retroceso | B / Círculo |
+
+## Pruebas de la Academia
+
+**6 · Pruebas de la Academia**: un desafío por clase. Puedes empezar por cualquiera. Cada uno dice en una frase qué conseguir, te da un trío adecuado (el hechizo clave va siempre en el **botón 2**: Q o LT) y gana solo con la acción real del combate:
+
+| Clase | Desafío | Cuándo se supera |
+|---|---|---|
+| Fuego | Sello en la ruta | La explosión de tu sello alcanza al muñeco que camina |
+| Hielo | Espejo de vuelta | Un disparo del centinela rebota en tu espejo y le alcanza a él |
+| Agua | Burbuja a tiempo | Tu burbuja, puesta en el aliado, para el disparo del centinela |
+| Viento | Remolino y contraataque | Tu remolino desvía un disparo y, en los 3,5 s de apertura, tu cuchilla alcanza al centinela |
+| Rayo | Dos de una descarga | Una sola descarga alcanza a los dos muñecos (los anillos amarillos muestran cuándo pueden saltar) |
+| Tierra | Pilar de cobertura | El siguiente disparo del tirador choca con tu pilar (esquivarlo no cuenta) |
+| Naturaleza | Flor que sostiene | El aliado herido recibe dos pulsos de tu flor sin caer |
+| Sombra | Marca y remate | Tu Dardo umbrío golpea al muñeco marcado antes de que la marca se apague |
+
+Al fallar aparece un aspa, «NO ESTA VEZ» y una **pista concreta** (por ejemplo, «Esquivar no cuenta…» o «El sello estalla 0,7 s después de ponerlo…»). **R / Y** (o Enter / A con el resultado en pantalla) reintenta al momento; **Retroceso / B** vuelve a la lista. Al ganar aparece una marca, «¡PRUEBA SUPERADA!» y **Siguiente** (Enter / A). La lista marca cada prueba como **SUPERADA** (con una marca) o **PENDIENTE** (con un anillo vacío); el progreso se guarda en cuanto superas una y sigue ahí al cerrar y volver a abrir el juego. Las pruebas automáticas usan su propio perfil y no tocan tu progreso.
+
+Todos los iconos (clases, hechizos, resultado y objetivo) los dibuja el propio juego: no dependen de los símbolos de las fuentes de Windows.
 
 ### Los cuarenta hechizos (valores iniciales, ajustables)
 
@@ -86,6 +128,7 @@ Todos se ajustan en **Magic Wars → Ajustes de los elementos** (secciones Fuego
 | Reiniciar | R (en el duelo: repetir la ronda; al terminar: revancha) | — |
 | Revancha | Enter, R o el botón «Revancha» | A / Cruz |
 | Cambiar de modo | M (en pausa, al terminar una ronda o tras caer) | Select / View / Share en pausa |
+| Grimorio y Academia: repetir / volver a la ficha o a la lista | R / Retroceso | Y / B |
 
 Las pulsaciones de esquiva, disparo y hechizo se recuerdan 0,15 s: si pulsas un poco antes de que termine la recarga, la acción sale igual.
 
@@ -343,6 +386,7 @@ En `Assets/MagicWars/Scripts`:
 - `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes. Los bots usan los dos hechizos que llevan equipados: el de disparo con aviso y el otro según la situación (sello, charco o baliza donde vio al rival; muro a medio camino; corriente hacia un charco o para sacar de una cobertura; remolino o armadura ante un disparo; paso de vendaval para apartarse; descarga cuando hay dos enemigos juntos) y salen de las zonas de aviso enemigas.
 - `DuelMatch.cs`: rondas del duelo y de la batalla (cuenta atrás, combate, eliminados, último en pie o último equipo, empate, marcador, copa con meta, repetición tras empate, campeón y otra copa; limpia proyectiles, sellos, muros y charcos).
 - `ArenaWorld.cs`: construcción de la arena y de cada mago según su elemento. `ArenaSession.cs`: menú, elección de elemento, sala local, ajustes, pausa y reinicio. `ArenaHud.cs`: interfaz.
+- `Drills.cs`: Grimorio y Pruebas de la Academia (fichas de cada hechizo y cómo responderle, situaciones reutilizables, los ocho desafíos, su detección de victoria y fallo con pistas y el progreso guardado). `ArenaSession.Drills.cs` y `ArenaHud.Drills.cs`: sus pantallas y controles. `GameIcons.cs`: iconos propios de clases, hechizos y avisos. `ArenaHud.Lobby.cs`: sala de la batalla compacta para ventanas pequeñas.
 - `GameSettings.cs`: ajustes del jugador (volumen, temblor, dificultad), su guardado y «Restaurar».
 - `PracticeTarget.cs`, `ArenaCamera.cs`, `Fx.cs`, `ArenaAudio.cs`, `ArenaAssets.cs`: muñecos, cámara, efectos, sonidos provisionales y materiales guardados.
 - `Testing/AutoPilot.cs`, `Testing/LocalAutoPilot.cs`, `Testing/BattleAutoPilot.cs` y `Testing/SettingsAutoPilot.cs`: pruebas automáticas que juegan solas (solo se activan al pedirlas).
@@ -362,6 +406,7 @@ En `Assets/MagicWars/Scripts`:
 - **Magic Wars → Prueba de las arenas en Play**: elegir arena y alternarlas (teclado y mando); puntos de inicio con 2 y 6 participantes (individual y equipos) en las dos arenas: separados, en suelo libre y con camino a todos; un bot que rodea la fuente por el oeste y por el este, y que con un muro de hielo cerrando el paso oeste llega por el otro lado; ángulos del Claustro (línea de fuego que corta un pilar, empujón que saca de la cobertura); copa con arenas alternas (Patio → Claustro → Claustro tras empate → Patio, cada mapa limpio y los mismos magos); y una ronda observada en el Claustro con estadísticas de fuego, hielo, agua y navegación. Informe en `PrototypeChecks/arenas/informe.txt` (`-magicwars-maptest` en el ejecutable).
 - **Magic Wars → Prueba de los hechizos en Play**: equipar con teclado y con mando; dos personas de Viento con parejas distintas (ronda y revancha, botones y recargas independientes); situaciones preparadas de los nueve hechizos nuevos (abanico con un impacto por rival, armadura que absorbe y se rompe o caduca, corriente hacia un punto, hacia un charco y detenida por una columna, cuchilla de ida y vuelta, paso lateral detenido por un obstáculo, remolino que desvía un disparo rival y no uno propio, chispa, descarga que salta o que corta una columna, baliza con aviso, el abanico derritiendo un muro) y limpieza al reiniciar; reglas de aliados; decisiones de los bots en situaciones preparadas (remolino ante un disparo, descarga con dos enemigos juntos); dos rondas reales con las cinco clases (decisiones observadas y capturas de las dos arenas); y la copa con Viento y Rayo (búmeran, desvío, cadena cortada por una columna, limpieza entre arenas, reconexión de mando, empate, campeón y otra copa). Con los tríos: el tercer botón (E y RB), la esquiva con los tres hechizos recargando, la pausa con los tres hechizos y la revancha que conserva los tríos. Informe en `PrototypeChecks/hechizos/informe.txt` (`-magicwars-spelltest`). En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
 - **Magic Wars → Prueba del catálogo de 40 hechizos en Play**: para cada clase y cada uno de sus cinco hechizos: equiparlo en uno de los tres botones, lanzarlo, comprobar su efecto característico (con aliados que no reciben daño, columnas que cortan la falla o devuelven el guijarro, el límite de la arena y la cobertura del pilar), comprobar que no se puede repetir mientras recarga y volver a lanzarlo tras la recarga con el mismo efecto; después, el fin de ronda sin zonas, flores, vainas, señuelos, muros ni estados; y una copa 3 contra 3 con Tierra, Naturaleza y Sombra en arenas alternas, anotando qué hechizos usan los bots. Informe en `PrototypeChecks/catalogo/informe.txt` (`-magicwars-catalogtest -magicwars-catalog-out <carpeta>` en el ejecutable).
+- **Magic Wars → Prueba del Grimorio y la Academia en Play**: la sala de la batalla llena (seis participantes, hechizos de nombre largo); los 40 hechizos desde el Grimorio (Probar carga el hechizo correcto en su situación, se lanza con clic, R repite y Retroceso vuelve con la misma selección); el Grimorio y la Academia con mando (cruceta, LB / RB, A, Y, B, Start); las ocho pruebas con un fallo y su pista, reintento, pausa, victoria y paso a la siguiente; el progreso guardado; y que el equipo de los jugadores se conserva entre dos partidas con una visita al Grimorio. Informe en `PrototypeChecks/grimorio/informe.txt` (`-magicwars-drilltest -magicwars-drill-out <carpeta>`; con `-magicwars-drill-keep` conserva el progreso y con `-magicwars-drill-phase reabrir` comprueba al volver a abrir el ejecutable que sigue guardado y lo borra).
 - **Prueba de duelo local** (ampliada): además, dos duelos completos con tríos: teclado + mando (los dos de Tierra, tríos distintos elegidos y confirmados por separado, tres lanzamientos cada uno, esquiva con los tres recargando y revancha con los mismos tríos) y dos mandos (los dos de Sombra, igual, con desconexión y reconexión del mando de J2).
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local y `MagicWars.exe -magicwars-battletest -magicwars-battle-out <carpeta>` la de la batalla y `MagicWars.exe -magicwars-cuptest -magicwars-cup-out <carpeta>` la de la copa. No toques el ratón ni el teclado mientras se ejecuta.
 - **Ajustes guardados en el ejecutable**: en PowerShell, desde la carpeta del proyecto, `.\Herramientas\probar-ajustes-exe.ps1`. Abre el juego tres veces: cambia los ajustes (teclado, mando virtual y un clic de ratón real enviado a la ventana) y sale por el menú; al reabrir comprueba que siguen igual y que se aplican (volumen, rival en Difícil, cámara quieta) y restaura con un clic; al abrir por tercera vez comprueba los originales y borra su perfil de prueba. Informes y capturas en `PrototypeChecks/ejecutable/ajustes/`; `registro.txt` muestra lo que quedó en el registro de Windows tras cada arranque.
@@ -377,6 +422,7 @@ Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.CupPlay
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.MapPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.SpellPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.CatalogPlaySmokeTest.Run
+Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.DrillPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
@@ -398,13 +444,14 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | `etapa7-arenas` | Claustro de las Fuentes y copas con arenas alternas |
 | `etapa8-hechizos` | Cinco clases (Viento y Rayo nuevas) y quince hechizos equipables |
 | `antes-40-hechizos` | Punto de recuperación antes de los tríos (igual que el último commit de la etapa 8) |
-| `40-hechizos` | Esta versión: ocho clases, cuarenta hechizos, tres hechizos equipados y esquiva independiente |
+| `40-hechizos` | Ocho clases, cuarenta hechizos, tres hechizos equipados y esquiva independiente |
+| `grimorio-academia` | Esta versión: Grimorio, Pruebas de la Academia, iconos propios y sala de la batalla compacta |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 
 ## Prueba personal de cinco minutos
 
-Abre `MagicWars.exe`. En **5 · Ajustes** deja el volumen al 100 % y la dificultad en Normal (el temblor, como prefieras). Usa auriculares o altavoces a un volumen cómodo.
+Abre `MagicWars.exe`. En **7 · Ajustes** deja el volumen al 100 % y la dificultad en Normal (el temblor, como prefieras). Usa auriculares o altavoces a un volumen cómodo.
 
 1. **¿Oyes a tiempo el aviso de un ataque? (2 min)** **2 · Duelo de práctica**, elige fuego. Durante un minuto **mira solo a tu mago, no al rival**, y esquiva (Espacio o A) en cuanto oigas la carga. Cuenta las bolas que te alcanzan. Luego **Esc → O → Dificultad: Difícil** (el aviso baja de 0,4 a 0,3 s), vuelve y repite otro minuto. Anota si la carga se distingue entre los demás sonidos y si te da tiempo a esquivar al oírla en cada dificultad.
 2. **¿Apuntas el muro cómodamente con mando? (1,5 min)** Con el mando: cruceta hasta **1 · Arena de entrenamiento**, **A**, cruceta ► (hielo), **A**. Coloca seis muros con **LT**: dos lejos (stick derecho a fondo), dos cerca (stick derecho a medias) y dos pegados a una columna (la silueta debe ponerse roja: «No cabe»). La recarga es de 7 s. Anota si el muro sale donde querías a la primera, si la silueta azul o roja se lee bien y si la distancia con el stick a medias es cómoda.

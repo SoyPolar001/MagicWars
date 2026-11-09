@@ -222,7 +222,9 @@ namespace MagicWars
             Mode = mode;
             Wizards.Clear();
             Rival = null;
-            var root = new GameObject(mode == ArenaMode.Battle ? "MAGIC WARS - Batalla de magos" : mode == ArenaMode.LocalDuel ? "MAGIC WARS - Duelo local" : mode == ArenaMode.Duel ? "MAGIC WARS - Duelo de práctica" : "MAGIC WARS - Patio de las brasas");
+            bool drill = mode == ArenaMode.Training && Drill.Active;
+            var root = new GameObject(mode == ArenaMode.Battle ? "MAGIC WARS - Batalla de magos" : mode == ArenaMode.LocalDuel ? "MAGIC WARS - Duelo local" : mode == ArenaMode.Duel ? "MAGIC WARS - Duelo de práctica"
+                : drill ? (Drill.Mode == DrillMode.Academy ? "MAGIC WARS - Pruebas de la Academia" : "MAGIC WARS - Grimorio") : "MAGIC WARS - Patio de las brasas");
             Root = root;
             Runtime = new GameObject("Efectos y proyectiles").transform;
             Runtime.SetParent(root.transform);
@@ -248,7 +250,12 @@ namespace MagicWars
 
             Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : Element.Fire;
             string firstName = "Aprendiz de " + ElementSettings.Name(first).ToLowerInvariant();
-            if (mode == ArenaMode.Training)
+            if (drill)
+            {
+                // Grimorio o Academia: la situación del ejercicio (con su equipo temporal) en lugar de los objetivos de siempre.
+                Player = root.AddComponent<DrillDirector>().Build(root.transform);
+            }
+            else if (mode == ArenaMode.Training)
             {
                 Player = SpawnWizard(root.transform, firstName, Spawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
                 Player.Kit.Trio = ChosenTrios[0];
@@ -370,7 +377,7 @@ namespace MagicWars
         }
 
         /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>
-        static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
+        public static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
         {
             bool ice = element == Element.Ice, water = element == Element.Water, wind = element == Element.Wind, bolt = element == Element.Lightning;
             bool earth = element == Element.Earth, nature = element == Element.Nature, shadow = element == Element.Shadow;
@@ -534,7 +541,10 @@ namespace MagicWars
             return wizard;
         }
 
-        static void Target(Transform root, Vector3 position, bool hostile)
+        static void Target(Transform root, Vector3 position, bool hostile) => MakeTarget(root, position, hostile);
+
+        /// <summary>Objetivo de práctica (muñeco quieto) o centinela que dispara.</summary>
+        public static PracticeTarget MakeTarget(Transform root, Vector3 position, bool hostile)
         {
             var obj = new GameObject(hostile ? "Centinela de práctica" : "Objetivo de práctica");
             obj.transform.SetParent(root);
@@ -550,6 +560,7 @@ namespace MagicWars
             Shape("Pedestal", PrimitiveType.Cylinder, Vector3.up * .14f, new Vector3(1.3f, .14f, 1.3f), Gold, target.Visual, false);
             Shape("Cuerpo", PrimitiveType.Capsule, Vector3.up * .9f, new Vector3(.7f, .6f, .7f), hostile ? Robe : Stone, target.Visual, false);
             target.Core = Shape("Núcleo", PrimitiveType.Sphere, new Vector3(0, 1.35f, -.32f), Vector3.one * .3f, hostile ? Red : Teal, target.Visual, false).transform;
+            return target;
         }
 
         public static Material Mat(Color color, bool glow = false)

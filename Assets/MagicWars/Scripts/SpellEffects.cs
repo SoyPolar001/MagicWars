@@ -136,6 +136,7 @@ namespace MagicWars
                     var set = Returning ? HitBack : HitOut;
                     if (!set.Add(damageable)) continue; // un impacto por objetivo en cada trayecto
                     CombatRules.Hit(damageable, damage, dir, Team, Element.Wind);
+                    Drill.BladeHit(Caster, damageable);
                     if (Returning) BackHits++; else OutHits++;
                     Fx.Sparks(hit.point == Vector3.zero ? transform.position : hit.point, Caster.Look.Light, 10, 4, .08f, .3f, dir);
                     if (damageable is IceWall) { if (Returning) { Vanish(); return; } StartReturn(); break; }
@@ -235,6 +236,7 @@ namespace MagicWars
                 // Gira la trayectoria hacia fuera del remolino.
                 float sign = Vector3.SignedAngle(shot.Direction, off.sqrMagnitude > .01f ? off : Vector3.Cross(Vector3.up, shot.Direction), Vector3.up) >= 0 ? 1 : -1;
                 shot.Deflect(Quaternion.Euler(0, sign * angle, 0) * shot.Direction, this);
+                Drill.Deflected(shot, this);
                 Deflections++;
                 Deflected++;
                 Fx.Text(shot.transform.position + Vector3.up * .8f, "¡DESVIADO!", new Color(.85f, 1, .95f), .8f);

@@ -8,7 +8,7 @@ namespace MagicWars
     /// Estado general de la partida: menú de modos, pausa, reinicio, marcador de entrenamiento
     /// y si el combate está activo. La interfaz se dibuja en <see cref="ArenaHud"/>.
     /// </summary>
-    public sealed class ArenaSession : MonoBehaviour
+    public sealed partial class ArenaSession : MonoBehaviour
     {
         public Wizard Player;
         public ArenaMode Mode;
@@ -73,9 +73,9 @@ namespace MagicWars
         public enum SettingsRow { Volume, Shake, Difficulty, Restore, Back }
         public const int SettingsRowCount = 5;
         /// <summary>Opciones del menú de modos (la última, Salir, solo en el ejecutable).</summary>
-        public static int MenuCount => Application.isEditor ? 5 : 6;
-        /// <summary>Posición de «Ajustes» en el menú de modos.</summary>
-        public const int SettingsMenuIndex = 4;
+        public static int MenuCount => Application.isEditor ? 7 : 8;
+        /// <summary>Posición de «Ajustes» en el menú de modos (después del Grimorio y las Pruebas de la Academia).</summary>
+        public const int SettingsMenuIndex = 6;
         /// <summary>
         /// Teclados de prueba además de <see cref="PlayerWizardInput.ForcedKeyboard"/> (la prueba automática comprueba que
         /// un segundo teclado no ocupa otro lugar). Sin teclado forzado se leen todos los teclados conectados.
@@ -236,6 +236,8 @@ namespace MagicWars
             else if (index == 1) OpenClassSelect(ArenaMode.Duel, pad);
             else if (index == 2) OpenLocalLobby();
             else if (index == 3) OpenBattleLobby();
+            else if (index == GrimoireMenuIndex) { MenuSelection = GrimoireMenuIndex; OpenGrimoire(); }
+            else if (index == AcademyMenuIndex) { MenuSelection = AcademyMenuIndex; OpenAcademy(); }
             else if (index == SettingsMenuIndex) { MenuSelection = SettingsMenuIndex; OpenSettings(); }
             else if (!Application.isEditor) Quit();
         }
@@ -245,7 +247,8 @@ namespace MagicWars
         public DuelMatch Duel => duel ? duel : duel = GetComponent<DuelMatch>();
 
         /// <summary>Falso en el menú, durante la cuenta atrás y tras acabar una ronda del duelo.</summary>
-        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !ClassSelectOpen && !SettingsOpen && !Paused && !InputLost && (!IsDuel || !Duel || Duel.State == RoundState.Fight);
+        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !ClassSelectOpen && !SettingsOpen && !GrimoireOpen && !AcademyOpen && !Paused && !InputLost
+            && (!IsDuel || !Duel || Duel.State == RoundState.Fight) && !(Mode == ArenaMode.Training && DrillResultShowing);
 
         public void RegisterHit(PracticeTarget target) { Defeated++; CounterPop = 1; }
         public void RegisterHit() => RegisterHit(null);
@@ -259,6 +262,7 @@ namespace MagicWars
             BattleLobbyOpen = false;
             ClassSelectOpen = false;
             SettingsOpen = false;
+            GrimoireOpen = AcademyOpen = false;
             InputLost = false;
             ApplyCombatState();
         }
@@ -272,6 +276,7 @@ namespace MagicWars
         /// <summary>Empieza el modo elegido con una arena nueva.</summary>
         public void ChooseMode(ArenaMode mode)
         {
+            Drill.Mode = DrillMode.None; // los modos normales nunca heredan el equipo temporal del Grimorio o la Academia
             ArenaWorld.ShowMenuOnStart = false;
             ArenaWorld.Restart(mode);
         }
@@ -307,7 +312,11 @@ namespace MagicWars
                 if (Duel.State == RoundState.Over) Duel.Rematch();
                 else Duel.RestartRound();
             }
-            else ArenaWorld.Restart(ArenaMode.Training);
+            else
+            {
+                if (Drill.Mode == DrillMode.Academy) Drill.Attempt++;
+                ArenaWorld.Restart(ArenaMode.Training);
+            }
         }
 
         void Update()
@@ -316,6 +325,8 @@ namespace MagicWars
             var keys = PlayerWizardInput.ForcedKeyboard ?? Keyboard.current;
             if (SettingsOpen) HandleSettings(keys);
             else if (ClassSelectOpen) HandleClassSelect(keys);
+            else if (GrimoireOpen) HandleGrimoire(keys);
+            else if (AcademyOpen) HandleAcademy(keys);
             else if (BattleLobbyOpen) HandleBattleLobby();
             else if (LobbyOpen)
             {
@@ -479,10 +490,13 @@ namespace MagicWars
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) SelectMenu(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) SelectMenu(2);
                 else if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) SelectMenu(3);
-                else if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) SelectMenu(SettingsMenuIndex);
-                else if (!Application.isEditor && (keys.digit6Key.wasPressedThisFrame || keys.numpad6Key.wasPressedThisFrame)) Quit();
+                else if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) SelectMenu(GrimoireMenuIndex);
+                else if (keys.digit6Key.wasPressedThisFrame || keys.numpad6Key.wasPressedThisFrame) SelectMenu(AcademyMenuIndex);
+                else if (keys.digit7Key.wasPressedThisFrame || keys.numpad7Key.wasPressedThisFrame) SelectMenu(SettingsMenuIndex);
+                else if (!Application.isEditor && (keys.digit8Key.wasPressedThisFrame || keys.numpad8Key.wasPressedThisFrame)) Quit();
                 return;
             }
+            if (Drill.Active && Mode == ArenaMode.Training && HandleDrillKeys(keys)) return;
             bool over = IsDuel && Duel && Duel.State == RoundState.Over;
             if (keys.escapeKey.wasPressedThisFrame && Player && (IsDuel || !Player.IsDead)) SetPaused(!Paused);
             if ((Paused || over || (Player && Player.IsDead)) && keys.mKey.wasPressedThisFrame) { OpenMenu(); return; }
@@ -522,6 +536,7 @@ namespace MagicWars
             else InputLost = false;
             if (InputLost) return;
             if (IsBattle) { HandleBattlePads(); return; }
+            if (Drill.Active && Mode == ArenaMode.Training && HandleDrillPad()) return;
             bool start = IsLocal ? LocalPlayers.StartPressed() : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.startButton.wasPressedThisFrame;
             bool confirm = IsLocal ? LocalPlayers.RematchPressed() : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.buttonSouth.wasPressedThisFrame;
             if (start) SetPaused(!Paused);

@@ -340,9 +340,9 @@ namespace MagicWars.Testing
         /// <summary>Ajustes desde el menú de modos, solo con teclado: cambiar, comprobar, restaurar y volver.</summary>
         IEnumerator MenuSettings()
         {
-            Tap(Key.Digit5);
+            Tap(Key.Digit7);
             yield return Until(() => Session.SettingsOpen, 2);
-            Check("Tecla 5 en el menú: se abren los ajustes", Session.SettingsOpen && Session.MenuOpen && Session.SettingsSelection == 0);
+            Check("Tecla 7 en el menú: se abren los ajustes", Session.SettingsOpen && Session.MenuOpen && Session.SettingsSelection == 0);
             Check("Los ajustes empiezan en los valores originales", GameSettings.AreDefaults && Mathf.Approximately(AudioListener.volume, 1));
             yield return Wait(.2f);
             Shot("01c-ajustes");

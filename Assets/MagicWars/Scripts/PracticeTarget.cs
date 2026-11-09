@@ -7,6 +7,13 @@ namespace MagicWars
         public const int MaxHealth = 100;
         public const float RespawnTime = 3f, ChargeTime = .7f, SightRange = 10f;
         public bool Hostile;
+        /// <summary>Ejercicios (Grimorio y Academia): dispara a <see cref="AimAt"/> (o a quien juega) a ritmo fijo, aunque no lo vea.</summary>
+        public bool Drill;
+        public Wizard AimAt;
+        public float Interval = 2.5f, FirstDelay = 2;
+        /// <summary>Deja de disparar (desafío resuelto o apertura tras un desvío).</summary>
+        public bool Hold;
+        public int ShotsFired { get; private set; }
         public Transform Visual;
         public Transform Core;
         public int Health { get; private set; } = MaxHealth;
@@ -26,6 +33,7 @@ namespace MagicWars
         {
             if (Visual) renderers = Visual.GetComponentsInChildren<Renderer>(true);
             if (!Application.isPlaying) return;
+            if (Drill) shotDelay = FirstDelay;
             if (Hostile)
             {
                 var obj = new GameObject("Aviso de disparo");
@@ -94,9 +102,9 @@ namespace MagicWars
             }
             UpdateFeedback(dt);
             if (!Hostile) return;
-            var player = ArenaWorld.Player;
+            var player = AimAt ? AimAt : ArenaWorld.Player;
             bool live = !ArenaWorld.Session || ArenaWorld.Session.CombatLive;
-            if (!player || player.IsDead || !live) { CancelCharge(); return; }
+            if (!player || player.IsDead || !live || Hold) { CancelCharge(); return; }
             Vector3 offset = player.transform.position - transform.position;
             offset.y = 0;
             if (charge > 0)
@@ -111,12 +119,22 @@ namespace MagicWars
                     MagicProjectile.Launch(ProjectileKind.SentinelShot, origin, shotDirection, Team, GetComponent<Collider>(), .8f, WizardLook.Sentinel);
                     Fx.Flash(origin + shotDirection * .8f, new Color(1, .4f, .45f, .9f), .7f, .12f);
                     ArenaAudio.Play(Sfx.SentinelShot, transform.position, .6f, .05f);
-                    shotDelay = 2.5f;
+                    shotDelay = Drill ? Interval : 2.5f;
+                    ShotsFired++;
                 }
                 return;
             }
             if (offset.sqrMagnitude > .01f) Face(offset.normalized, dt * 4);
             shotDelay -= dt;
+            if (Drill)
+            {
+                // Ejercicio: dispara con su aviso a ritmo fijo, aunque haya una cobertura en medio (el pilar o el espejo deben recibirlo).
+                if (shotDelay > 0) return;
+                shotDirection = offset.sqrMagnitude > .01f ? offset.normalized : Vector3.back;
+                charge = ChargeTime;
+                ArenaAudio.Play(Sfx.SentinelCharge, transform.position, .55f, 0);
+                return;
+            }
             if (shotDelay > 0 || offset.magnitude > SightRange) return;
             Vector3 eye = transform.position + Vector3.up * ArenaWorld.ShotHeight;
             if (Physics.Raycast(eye, offset.normalized, out var hit, SightRange, ~0, QueryTriggerInteraction.Ignore) && hit.collider.GetComponentInParent<Wizard>())
@@ -191,7 +209,7 @@ namespace MagicWars
             if (Application.isPlaying) RespawnMarker();
             if (respawn > 0) return;
             Health = MaxHealth;
-            shotDelay = 2;
+            shotDelay = Drill ? Interval : 2;
             popIn = 0;
             dying = false;
             GetComponent<Collider>().enabled = true;

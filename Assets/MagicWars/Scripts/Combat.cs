@@ -196,6 +196,9 @@ namespace MagicWars
         /// Aspecto de un lugar de la Batalla de magos: el del elemento (alternando las dos túnicas) con el color del jugador
         /// en el marcador, el cinturón y una banda del sombrero. Así seis magos del mismo elemento se distinguen.
         /// </summary>
+        /// <summary>Copia independiente (para cambiar el nombre o el color del marcador sin tocar el aspecto compartido).</summary>
+        public WizardLook Copy() => (WizardLook)MemberwiseClone();
+
         public static WizardLook ForSlot(Element element, int slot, Material band)
         {
             var look = (WizardLook)For(element, slot % 2 == 1).MemberwiseClone();
