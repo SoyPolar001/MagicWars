@@ -33,6 +33,8 @@ namespace MagicWars
         public bool EverTargetedBot { get; private set; }
         /// <summary>Prueba: si tiene valor, el bot solo camina hasta ese punto usando la navegación (sin atacar).</summary>
         public Vector3? GoTo;
+        /// <summary>Prueba: el bot se queda quieto y no ataca (para situaciones preparadas).</summary>
+        public bool Hold;
         /// <summary>Veces que ha seguido un camino de la rejilla porque el directo estaba bloqueado (para las pruebas).</summary>
         public int PathFollows { get; private set; }
         readonly List<Vector3> path = new List<Vector3>();
@@ -76,9 +78,13 @@ namespace MagicWars
             if (!Settings) Settings = DuelAISettings.Load();
             // La dificultad se lee cada fotograma: cambiarla en la pausa afecta ya a la ronda en curso.
             var s = Settings.For(GameSettings.Difficulty);
+            // Con el abanico de brasas como disparo, se acerca más (es de corto alcance).
+            if (self.Kit && (self.Kit.SlotSpell(0) == SpellId.EmberFan && !IsShot(self.Kit.SlotSpell(1)) || self.Kit.SlotSpell(1) == SpellId.EmberFan && !IsShot(self.Kit.SlotSpell(0))))
+                s.DistanciaPreferida = Mathf.Min(s.DistanciaPreferida, 3.2f);
             Tuning = s;
             var command = new WizardCommand();
             float now = Time.time;
+            if (Hold) { State = "Quieto (prueba)"; return new WizardCommand(); }
             if (GoTo.HasValue)
             {
                 State = "Caminando (prueba)";
@@ -130,6 +136,21 @@ namespace MagicWars
             move += side * (sight ? .7f : routed ? .25f : 1.1f);
             if (!sight && !routed) move += toward * .4f; // sin visión: rodea la cobertura acercándose un poco
             move += BoundsPush(me);
+            // Sale de las zonas de aviso enemigas (sello de brasas y baliza de tormenta).
+            foreach (var seal in EmberSeal.Active)
+            {
+                if (!seal || seal.Team == self.Team || !seal.IsWarning) continue;
+                Vector3 off = me - seal.transform.position;
+                off.y = 0;
+                if (off.magnitude < EmberSeal.Radius + .6f) move += (off.sqrMagnitude > .01f ? off.normalized : -toward) * 1.8f;
+            }
+            foreach (var beacon in StormBeacon.Active)
+            {
+                if (!beacon || beacon.Team == self.Team || beacon.Struck) continue;
+                Vector3 off = me - beacon.Center;
+                off.y = 0;
+                if (off.magnitude < beacon.Radius + .6f) { move += (off.sqrMagnitude > .01f ? off.normalized : -toward) * 1.8f; Decide(self, "sale de la zona de una baliza enemiga"); }
+            }
             // Si apenas avanza (atascado contra una columna), cambia de sentido.
             if (move.sqrMagnitude > .1f && self.Motor.velocity.magnitude < 1f) stuck += dt; else stuck = 0;
             if (stuck > .35f) { strafeSign = -strafeSign; stuck = 0; nextStrafeFlip = now + Random.Range(1f, 2f); }
@@ -139,26 +160,65 @@ namespace MagicWars
             command.AimPoint = seen + Vector3.up * ArenaWorld.ShotHeight;
             State = sight ? "Rodeando" : "Buscando ángulo";
 
-            // 4) Esquiva: solo reacciona a bolas de fuego que ya ha visto venir durante TiempoDeReaccion.
+            // Hechizos equipados: el de disparo (en línea) se usa con aviso; los demás, según la situación.
+            var kit = self.Kit;
+            SpellId spell0 = kit ? kit.SlotSpell(0) : SpellId.Fireball, spell1 = kit ? kit.SlotSpell(1) : SpellId.EmberSeal;
+            int attackSlot = IsShot(spell0) ? 0 : IsShot(spell1) ? 1 : -1;
+            SpellId attackSpell = attackSlot == 1 ? spell1 : spell0;
+            float attackWait = attackSlot == 1 ? self.SecondaryWait : self.PrimaryWait;
+            float attackRange = attackSpell == SpellId.EmberFan ? ElementSettings.Fire.AlcanceAbanico + .4f : attackSpell == SpellId.ChainLightning ? ElementSettings.Lightning.AlcanceDescarga : 15;
+            bool acted = false;
+
+            // 4) Defensa: solo reacciona a proyectiles que ya ha visto venir durante TiempoDeReaccion.
             var threat = Threat(self, now, s.TiempoDeReaccion);
-            if (threat && judged.Add(threat) && self.DashWait <= 0 && Random.value < s.ProbabilidadDeEsquiva)
+            if (threat && judged.Add(threat))
             {
                 Vector3 across = new Vector3(-threat.Direction.z, 0, threat.Direction.x);
                 Vector3 away = me - threat.transform.position;
                 if (Vector3.Dot(away, across) < 0) across = -across;
                 if (OutOfBounds(me + across * 3)) across = -across;
-                command.DashPressed = true;
-                command.Move = across * s.Velocidad;
-                DodgesTried++;
-                State = "Esquivando";
+                int whirl = SlotWith(kit, SpellId.Whirlwind), armor = SlotWith(kit, SpellId.FrostArmor), gust = SlotWith(kit, SpellId.GaleStep);
+                if (whirl >= 0 && SlotReady(self, whirl) && Random.value < .85f)
+                {
+                    // Remolino entre el mago y el disparo que llega.
+                    Vector3 toShot = threat.transform.position - me;
+                    toShot.y = 0;
+                    Vector3 spot = me + toShot.normalized * Mathf.Clamp(toShot.magnitude * .55f, 1.2f, 2.2f);
+                    Press(ref command, whirl, spot);
+                    Decide(self, "interpone un remolino ante un disparo");
+                    acted = true;
+                }
+                else if (armor >= 0 && SlotReady(self, armor) && Random.value < .8f)
+                {
+                    Press(ref command, armor, me);
+                    Decide(self, "se protege con la armadura de escarcha ante un disparo");
+                    acted = true;
+                }
+                else if (self.DashWait <= 0 && Random.value < s.ProbabilidadDeEsquiva)
+                {
+                    command.DashPressed = true;
+                    command.Move = across * s.Velocidad;
+                    DodgesTried++;
+                    State = "Esquivando";
+                }
+                else if (gust >= 0 && SlotReady(self, gust) && Random.value < s.ProbabilidadDeEsquiva)
+                {
+                    command.Move = across * s.Velocidad;
+                    Press(ref command, gust, me);
+                    Decide(self, "se aparta con el paso de vendaval");
+                    acted = true;
+                }
             }
 
             // 3) Ataque anunciado: fija la dirección con error y la mantiene durante el aviso.
-            if (!winding && now >= nextAttack && sight && distance < 15 && self.PrimaryWait <= 0)
+            if (!acted && !winding && attackSlot >= 0 && now >= nextAttack && sight && distance < attackRange && attackWait <= 0)
             {
                 winding = true;
                 windup = 0;
-                lockedDirection = Quaternion.Euler(0, Random.Range(-s.ErrorDePunteria, s.ErrorDePunteria), 0) * toward;
+                windSlot = attackSlot;
+                // La chispa es precisa: la mitad de error.
+                float error = attackSpell == SpellId.Spark ? s.ErrorDePunteria * .5f : s.ErrorDePunteria;
+                lockedDirection = Quaternion.Euler(0, Random.Range(-error, error), 0) * toward;
                 AttacksStarted++;
             }
             if (winding)
@@ -169,32 +229,156 @@ namespace MagicWars
                 State = "Apuntando";
                 if (windup >= s.AvisoDeDisparo)
                 {
-                    command.PrimaryPressed = true;
+                    if (windSlot == 1) command.SecondaryPressed = true; else command.PrimaryPressed = true;
                     winding = false;
                     nextAttack = now + s.IntervaloDeAtaque * Random.Range(.75f, 1.25f);
                 }
             }
-            // 5) Secundario: sello o charco donde te vio, con algo de imprecisión; el muro de hielo, a medio camino (cobertura).
-            else if (s.UsarSello && self.SecondaryWait <= 0 && now >= nextSealTry && sight && distance <= self.SecondaryRange)
+            else if (!acted)
             {
-                nextSealTry = now + 1.5f;
-                if (Random.value < s.ProbabilidadDeSello)
+                // 5) Los demás hechizos equipados, cada uno con su decisión.
+                for (int slot = 0; slot < 2 && !acted; slot++)
                 {
-                    Vector2 jitter = Random.insideUnitCircle * .6f;
-                    command.SecondaryPressed = true;
-                    command.HasTargetPoint = true;
-                    command.TargetPoint = new Vector3(seen.x + jitter.x, 0, seen.z + jitter.y);
-                    if (self.Element == Element.Ice)
-                    {
-                        Vector3 cover = me + toward * Mathf.Clamp(distance * .5f, self.Kit ? self.Kit.SecondaryMinRange : 1, self.SecondaryRange);
-                        command.TargetPoint = new Vector3(cover.x, 0, cover.z);
-                    }
-                    SealsCast++;
-                    State = "Lanzando sello";
+                    if (slot == attackSlot) continue;
+                    var spell = slot == 0 ? spell0 : spell1;
+                    if (!SlotReady(self, slot)) continue;
+                    acted = UseUtility(ref command, self, s, spell, slot, me, seen, toward, distance, sight, now);
                 }
             }
             return command;
         }
+
+        /// <summary>Disparos en línea (se lanzan con aviso, como la bola de fuego).</summary>
+        static bool IsShot(SpellId id) =>
+            id == SpellId.Fireball || id == SpellId.IceShard || id == SpellId.WaterPulse || id == SpellId.EmberFan ||
+            id == SpellId.AirBlade || id == SpellId.Spark || id == SpellId.ChainLightning;
+
+        static int SlotWith(SpellKit kit, SpellId id) => kit ? kit.SlotOf(id) : -1;
+        static bool SlotReady(Wizard self, int slot) => (slot == 0 ? self.PrimaryWait : self.SecondaryWait) <= 0;
+
+        static void Press(ref WizardCommand command, int slot, Vector3 point)
+        {
+            if (slot == 0) command.PrimaryPressed = true; else command.SecondaryPressed = true;
+            command.HasTargetPoint = true;
+            command.TargetPoint = new Vector3(point.x, 0, point.z);
+        }
+
+        /// <summary>Decisiones reconocibles de los bots (las lee la prueba automática y el informe).</summary>
+        public static readonly List<string> Log = new List<string>();
+        public static readonly Dictionary<string, int> DecisionCounts = new Dictionary<string, int>();
+        readonly Dictionary<string, float> lastDecision = new Dictionary<string, float>();
+        int windSlot;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ClearLog() { Log.Clear(); DecisionCounts.Clear(); }
+
+        void Decide(Wizard self, string text)
+        {
+            DecisionCounts[text] = DecisionCounts.TryGetValue(text, out int n) ? n + 1 : 1;
+            if (lastDecision.TryGetValue(text, out float t) && Time.time - t < 2) return;
+            lastDecision[text] = Time.time;
+            string who = self.Slot >= 0 ? BattleRoster.Label(self.Slot) + " (" + ElementSettings.Name(self.Element).ToLowerInvariant() + ")" : self.name;
+            Log.Add($"{Time.time:0.0} s · {who} {text}");
+            if (Log.Count > 200) Log.RemoveAt(0);
+        }
+
+        /// <summary>
+        /// Usa un hechizo que no es de disparo: sello, charco o baliza donde vio al rival; muro de hielo a medio camino (cobertura);
+        /// corriente hacia un charco o para sacarlo de su cobertura. La descarga en cadena también se usa aquí si hay dos rivales juntos.
+        /// </summary>
+        bool UseUtility(ref WizardCommand command, Wizard self, DuelAITuning s, SpellId spell, int slot, Vector3 me, Vector3 seen, Vector3 toward, float distance, bool sight, float now)
+        {
+            if (now < nextSealTry || !sight) return false;
+            var info = SpellBook.Get(spell);
+            switch (spell)
+            {
+                case SpellId.EmberSeal:
+                case SpellId.Puddle:
+                case SpellId.StormBeacon:
+                    if (!s.UsarSello || distance > info.Range()) return false;
+                    nextSealTry = now + 1.5f;
+                    if (Random.value >= s.ProbabilidadDeSello) return false;
+                    Vector2 jitter = Random.insideUnitCircle * .6f;
+                    Press(ref command, slot, new Vector3(seen.x + jitter.x, 0, seen.z + jitter.y));
+                    SealsCast++;
+                    State = spell == SpellId.StormBeacon ? "Lanzando baliza" : "Lanzando sello";
+                    if (spell == SpellId.StormBeacon && TwoClose(self, seen, ElementSettings.Lightning.RadioBaliza * 1.6f)) Decide(self, "lanza la baliza donde hay dos enemigos juntos");
+                    return true;
+                case SpellId.IceWall:
+                    if (!s.UsarSello || distance > info.Range() + 3) return false;
+                    nextSealTry = now + 1.5f;
+                    if (Random.value >= s.ProbabilidadDeSello) return false;
+                    Vector3 cover = me + toward * Mathf.Clamp(distance * .5f, info.MinRange(), info.Range());
+                    Press(ref command, slot, cover);
+                    SealsCast++;
+                    State = "Levantando un muro";
+                    return true;
+                case SpellId.Undertow:
+                {
+                    var water = ElementSettings.Water;
+                    if (distance > water.AlcanceCorriente + water.RadioCorriente - .5f) return false;
+                    nextSealTry = now + 1.5f;
+                    if (Random.value >= s.ProbabilidadDeSello) return false;
+                    Vector3 point;
+                    WaterPuddle near = null;
+                    foreach (var puddle in WaterPuddle.Active)
+                        if (puddle && (puddle.Center - new Vector3(seen.x, 0, seen.z)).magnitude < water.ArrastreCorriente && (puddle.Center - me).magnitude <= water.AlcanceCorriente) { near = puddle; break; }
+                    if (near) { point = near.Center; Decide(self, "arrastra a un rival hacia un charco"); }
+                    else if (NearCover(seen))
+                    {
+                        point = seen - toward * Mathf.Min(2.6f, distance * .5f);
+                        Decide(self, "saca a un rival de su cobertura con la corriente");
+                    }
+                    else point = seen - toward * Mathf.Min(2.2f, distance * .5f);
+                    Press(ref command, slot, point);
+                    return true;
+                }
+                case SpellId.ChainLightning:
+                case SpellId.EmberFan:
+                case SpellId.Spark:
+                case SpellId.AirBlade:
+                case SpellId.Fireball:
+                case SpellId.IceShard:
+                case SpellId.WaterPulse:
+                    // Segundo disparo equipado: la descarga se guarda para cuando hay dos rivales juntos; el abanico, para la corta distancia.
+                    if (spell == SpellId.ChainLightning)
+                    {
+                        if (distance > ElementSettings.Lightning.AlcanceDescarga) return false;
+                        bool pair = TwoClose(self, seen, ElementSettings.Lightning.DistanciaSalto);
+                        if (!pair && Random.value > .02f) return false;
+                        if (pair) Decide(self, "aprovecha que dos enemigos están juntos para la descarga en cadena");
+                    }
+                    else if (spell == SpellId.EmberFan) { if (distance > ElementSettings.Fire.AlcanceAbanico) return false; }
+                    else if (Random.value > .01f) return false;
+                    command.HasAim = true;
+                    command.AimPoint = seen + Vector3.up * ArenaWorld.ShotHeight;
+                    if (slot == 0) command.PrimaryPressed = true; else command.SecondaryPressed = true;
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>¿Hay otro enemigo a menos de <paramref name="range"/> m del rival al que mira?</summary>
+        bool TwoClose(Wizard self, Vector3 around, float range)
+        {
+            foreach (var w in ArenaWorld.Wizards)
+            {
+                if (!w || w == Opponent || w.IsDead || w.Team == self.Team) continue;
+                Vector3 d = w.transform.position - around;
+                d.y = 0;
+                if (d.magnitude <= range) return true;
+            }
+            return false;
+        }
+
+        /// <summary>¿El punto está pegado a una cobertura alta de la arena?</summary>
+        static bool NearCover(Vector3 p)
+        {
+            foreach (var b in ArenaMaps.Def.Blocks)
+                if (b.Kind == BlockKind.Tall && b.Contains(p, Wizard.BodyRadius + .8f)) return true;
+            return false;
+        }
+
 
         /// <summary>
         /// Batalla: elige entre los rivales vivos. Puntúa la distancia, si lo ve y una pequeña preferencia por el objetivo actual,

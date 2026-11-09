@@ -21,6 +21,8 @@ namespace MagicWars
         float trauma, seed;
         /// <summary>Desplazamiento del temblor en el último fotograma, en metros (lo comprueban las pruebas).</summary>
         public float LastShakeOffset { get; private set; }
+        /// <summary>Amplitud del temblor en el último fotograma (antes del ruido aleatorio), en metros: escala exacta con el ajuste.</summary>
+        public float LastShakeAmplitude { get; private set; }
 
         void Awake() { Instance = this; seed = Random.value * 100; }
         void OnEnable() { Instance = this; }
@@ -60,6 +62,7 @@ namespace MagicWars
                 trauma = Mathf.Max(0, trauma - Time.unscaledDeltaTime * 2.2f);
                 // GameSettings.Shake = 0 elimina el temblor por completo (ajuste del jugador).
                 float shake = trauma * trauma * .45f * GameSettings.Shake;
+                LastShakeAmplitude = shake;
                 float t = Time.unscaledTime * 28;
                 offset = right * (Mathf.PerlinNoise(seed, t) - .5f) * 2 * shake + up * (Mathf.PerlinNoise(seed + 7, t) - .5f) * 2 * shake;
             }

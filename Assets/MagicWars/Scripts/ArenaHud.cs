@@ -204,43 +204,34 @@ namespace MagicWars
         // ---------- Elementos ----------
 
         static Color ElementColor(Element element) =>
-            element == Element.Ice ? new Color(.55f, .9f, 1) : element == Element.Water ? new Color(.3f, .55f, 1) : new Color(.98f, .55f, .16f);
+            element == Element.Ice ? new Color(.55f, .9f, 1) : element == Element.Water ? new Color(.3f, .55f, 1) :
+            element == Element.Wind ? new Color(.55f, 1, .78f) : element == Element.Lightning ? new Color(1, .86f, .3f) : new Color(.98f, .55f, .16f);
 
-        static string ElementTitle(Element element) => element == Element.Ice ? "HIELO" : element == Element.Water ? "AGUA" : "FUEGO";
+        static string ElementTitle(Element element) =>
+            element == Element.Ice ? "HIELO" : element == Element.Water ? "AGUA" : element == Element.Wind ? "VIENTO" : element == Element.Lightning ? "RAYO" : "FUEGO";
 
-        static (string name, string info)[] ElementSkills(Element element)
+        /// <summary>Hechizos de la pareja (principal y secundario) con su descripción breve.</summary>
+        static (string name, string info)[] ElementSkills(Element element, int pair = -1)
         {
-            if (element == Element.Ice)
-            {
-                var v = ElementSettings.Ice;
-                return new[]
-                {
-                    ("Esquirla de hielo", $"{v.DanoEsquirla} de daño · ralentiza {v.Ralentizacion * 100:0} % durante {v.DuracionRalentizacion:0.0} s"),
-                    ("Muro de hielo", $"{v.VidaMuro} de vida · {v.DuracionMuro:0} s · alcance {v.AlcanceMuro:0} m · el fuego lo derrite"),
-                };
-            }
-            if (element == Element.Water)
-            {
-                var a = ElementSettings.Water;
-                return new[]
-                {
-                    ("Pulso de agua", $"{a.DanoPulso} de daño · empuja {a.Empuje:0.0} m · alcance {a.AlcancePulso:0} m"),
-                    ("Charco", $"Radio {a.RadioCharco:0.0} m · {a.DuracionCharco:0} s · se congela · apaga sellos"),
-                };
-            }
-            var f = ElementSettings.Fire;
-            return new[]
-            {
-                ("Bola de fuego", $"{f.DanoBola} de daño · recarga {f.RecargaBola:0.00} s · derrite el hielo"),
-                ("Sello de brasas", $"{f.DanoSello} de daño en área · aviso {f.AvisoSello:0.0} s · alcance {f.AlcanceSello:0} m"),
-            };
+            var a = SpellBook.Get(SpellBook.SlotSpell(element, pair, 0));
+            var b = SpellBook.Get(SpellBook.SlotSpell(element, pair, 1));
+            return new[] { (a.Name, a.Info()), (b.Name, b.Info()) };
         }
 
-        /// <summary>Tarjeta de un elemento con sus dos habilidades. Devuelve verdadero si se pulsa.</summary>
-        bool ElementCard(Rect rect, Element element, bool selected, string caption, bool clickable)
+        /// <summary>Botón del ratón con el que se ha pulsado un rectángulo: 0 izquierdo, 1 derecho, -1 ninguno.</summary>
+        int ClickIn(Rect rect)
+        {
+            var e = Event.current;
+            if (!AcceptMouse || e.type != EventType.MouseDown || !rect.Contains(e.mousePosition) || e.button > 1) return -1;
+            e.Use();
+            return e.button;
+        }
+
+        /// <summary>Tarjeta pequeña de una clase (selección): nombre y sus tres hechizos. Devuelve verdadero si se pulsa.</summary>
+        bool ClassCard(Rect rect, Element element, bool selected, string caption)
         {
             Color color = ElementColor(element);
-            bool hover = clickable && AcceptMouse && rect.Contains(Event.current.mousePosition);
+            bool hover = AcceptMouse && rect.Contains(Event.current.mousePosition);
             Box(rect, selected ? new Color(.1f, .14f, .2f, .98f) : hover ? new Color(.08f, .1f, .15f, .97f) : new Color(.05f, .07f, .1f, .95f));
             Box(new Rect(rect.x, rect.y, rect.width, 4), selected ? color : A(color, .35f));
             if (selected)
@@ -249,42 +240,74 @@ namespace MagicWars
                 Box(new Rect(rect.xMax - 3, rect.y, 3, rect.height), color);
                 Box(new Rect(rect.x, rect.yMax - 3, rect.width, 3), color);
             }
-            Text(new Rect(rect.x + 16, rect.y + 12, rect.width - 32, 34), ElementTitle(element), 26, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
-            if (!string.IsNullOrEmpty(caption)) Text(new Rect(rect.x + 16, rect.y + 18, rect.width - 32, 22), caption, 13, new Color(.75f, .8f, .86f), TextAnchor.UpperRight, true);
-            var skills = ElementSkills(element);
-            for (int i = 0; i < skills.Length; i++)
-            {
-                float sy = rect.y + 54 + i * 50;
-                Text(new Rect(rect.x + 16, sy, rect.width - 32, 22), (i == 0 ? "Principal · " : "Secundario · ") + skills[i].name, 16, Color.white, TextAnchor.UpperLeft, true);
-                Text(new Rect(rect.x + 16, sy + 22, rect.width - 32, 20), skills[i].info, 13, new Color(.76f, .82f, .88f));
-            }
-            return clickable && GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse;
+            Text(new Rect(rect.x + 12, rect.y + 10, rect.width - 24, 30), ElementTitle(element), 24, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
+            Text(new Rect(rect.x + 12, rect.y + 14, rect.width - 24, 22), caption, 13, Muted, TextAnchor.UpperRight, true);
+            var spells = SpellBook.ForElement(element);
+            for (int i = 0; i < spells.Length; i++)
+                Text(new Rect(rect.x + 12, rect.y + 44 + i * 17, rect.width - 20, 18), SpellBook.Get(spells[i]).Name, 12, i < 2 && element <= Element.Water ? Color.white : new Color(.85f, .9f, .95f));
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none) && AcceptMouse;
+        }
+
+        /// <summary>Tarjeta de un hechizo para equiparlo: nombre, forma de apuntar, descripción y en qué botón va.</summary>
+        void SpellCard(Rect rect, SpellInfo info, int role, Color accent, string key, bool pad, System.Action<int> assign)
+        {
+            Mark(key, rect);
+            bool on = role >= 0;
+            Box(rect, on ? new Color(.1f, .14f, .2f, .98f) : new Color(.05f, .07f, .1f, .92f));
+            Box(new Rect(rect.x, rect.y, 4, rect.height), on ? accent : A(accent, .3f));
+            Text(new Rect(rect.x + 14, rect.y + 8, rect.width - 24, 24), info.Name, 18, on ? Color.white : new Color(.75f, .78f, .84f), TextAnchor.UpperLeft, true);
+            string badge = role == 0 ? (pad ? "PRINCIPAL · RT" : "PRINCIPAL · CLIC IZQ.") : role == 1 ? (pad ? "SECUNDARIO · LT" : "SECUNDARIO · Q / CLIC DER.") : "SIN EQUIPAR";
+            var badgeRect = new Rect(rect.xMax - 214, rect.y + 8, 204, 22);
+            Box(badgeRect, role == 0 ? A(accent, .9f) : role == 1 ? A(accent, .55f) : new Color(.14f, .16f, .2f));
+            Text(badgeRect, badge, 11, role >= 0 ? new Color(.05f, .06f, .09f) : Muted, TextAnchor.MiddleCenter, true);
+            Text(new Rect(rect.x + 14, rect.y + 34, rect.width - 24, 18), "Se lanza " + info.AimLabel + " · recarga " + info.Cooldown().ToString("0.0#") + " s", 12, A(accent, .95f), TextAnchor.UpperLeft, true);
+            var style = new GUIStyle(label) { wordWrap = true, fontSize = 13, alignment = TextAnchor.UpperLeft, fontStyle = FontStyle.Normal };
+            style.normal.textColor = new Color(.82f, .86f, .92f);
+            GUI.Label(new Rect(rect.x + 14, rect.y + 54, rect.width - 24, rect.height - 58), info.Info(), style);
+            int click = ClickIn(rect);
+            if (click >= 0) assign(click);
         }
 
         void DrawClassSelect()
         {
-            Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .9f));
+            Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .92f));
             bool duel = session.PendingMode == ArenaMode.Duel;
             int count = ArenaSession.Selectable.Length;
-            float gap = 16, cardW = Mathf.Min(370, (w - 40 - gap * (count - 1)) / count), cardH = 160;
-            bool stacked = cardW < 300;
-            if (stacked) cardW = Mathf.Min(460, w - 40);
-            float total = stacked ? cardH * count + gap * (count - 1) : cardH;
-            float y = Mathf.Max(20, h / 2 - (total + 150) / 2);
-            Text(new Rect(0, y, w, 46), "ELIGE TU ELEMENTO", 36, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, y + 46, w, 24), duel ? "Duelo de práctica · el rival de la computadora es siempre un mago de fuego" : "Arena de entrenamiento", 15, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
+            float gap = 12, cardW = Mathf.Min(230, (w - 40 - gap * (count - 1)) / count), cardH = 100;
+            float y = Mathf.Max(10, h / 2 - 300);
+            Text(new Rect(0, y, w, 44), "ELIGE TU CLASE Y TUS HECHIZOS", 32, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, y + 42, w, 22), duel ? "Duelo de práctica · el rival de la computadora es siempre un mago de fuego" : "Arena de entrenamiento", 15, Muted, TextAnchor.MiddleCenter);
+            float x0 = (w - cardW * count - gap * (count - 1)) / 2;
             for (int i = 0; i < count; i++)
             {
                 var element = ArenaSession.Selectable[i];
-                var rect = stacked
-                    ? new Rect((w - cardW) / 2, y + 86 + i * (cardH + gap), cardW, cardH)
-                    : new Rect((w - cardW * count - gap * (count - 1)) / 2 + i * (cardW + gap), y + 86, cardW, cardH);
-                if (ElementCard(rect, element, session.ClassSelection == element, (i + 1).ToString(), true)) session.ConfirmClass(element);
+                var rect = new Rect(x0 + i * (cardW + gap), y + 74, cardW, cardH);
+                Mark("clase." + element, rect);
+                if (ClassCard(rect, element, session.ClassSelection == element, (i + 1).ToString())) session.HighlightClass(element);
             }
-            float fy = y + 86 + total + 16;
+            // Equipo: los tres hechizos de la clase resaltada; dos van a los botones.
+            var chosen = session.ClassSelection;
+            int pair = session.ClassPair < 0 ? SpellBook.DefaultPair(chosen) : session.ClassPair;
             bool pad = LocalPlayers.SoloUsesPad;
-            Text(new Rect(0, fy, w, 22), pad ? "Cruceta ◄ ►: elegir · A / Cruz: confirmar · B / Círculo: volver" : "1: Fuego · 2: Hielo · 3: Agua · ← / → y Enter · clic en una tarjeta · Esc: volver", 15, Color.white, TextAnchor.MiddleCenter, true);
-            Text(new Rect(0, fy + 26, w, 20), "Los tres elementos comparten vida, velocidad y esquiva; cambian sus hechizos.", 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
+            float sy = y + 74 + cardH + 18;
+            Text(new Rect(x0, sy, w - 2 * x0, 24), ElementTitle(chosen) + " · equipa dos hechizos: " + SpellBook.PairName(chosen, pair) + (pair == SpellBook.DefaultPair(chosen) ? "  (pareja predeterminada)" : ""), 16, ElementColor(chosen), TextAnchor.UpperLeft, true);
+            sy += 30;
+            var spells = SpellBook.ForElement(chosen);
+            float sw = (w - 2 * x0 - gap * 2) / 3, sh = 132;
+            for (int s = 0; s < spells.Length; s++)
+            {
+                int role = SpellBook.Pairs[pair][0] == s ? 0 : SpellBook.Pairs[pair][1] == s ? 1 : -1;
+                int index = s;
+                SpellCard(new Rect(x0 + s * (sw + gap), sy, sw, sh), SpellBook.Get(spells[s]), role, ElementColor(chosen), "hechizo." + s, pad, button => session.AssignClassSpell(index, button));
+            }
+            float fy = sy + sh + 16;
+            var start = new Rect((w - 380) / 2, fy, 380, 60);
+            Mark("clase.confirmar", start);
+            if (Button(start, "Entrar con " + ElementTitle(chosen).ToLowerInvariant(), pad ? "A / Cruz" : "Enter", ElementColor(chosen))) session.ConfirmClass(chosen);
+            fy += 70;
+            Text(new Rect(0, fy, w, 20), pad ? "Cruceta ◄ ►: clase · Stick derecho ◄ ►: pareja de hechizos · Y: intercambiar botones · A: entrar · B: volver"
+                : "← / →: clase · Z / C: pareja de hechizos · Tab: intercambiar botones · clic izq. / der. en un hechizo: principal / secundario · Enter: entrar · Esc: volver", 13, Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, fy + 21, w, 20), "1 a 5: entrar directamente con la pareja predeterminada · todas las clases comparten vida, velocidad y esquiva", 12, Muted, TextAnchor.MiddleCenter);
         }
 
         void DrawLocalLobby()
@@ -303,24 +326,24 @@ namespace MagicWars
                 var row = new Rect(x, sy, cw, 98);
                 Box(row, new Color(.06f, .08f, .12f));
                 Box(new Rect(x, sy, 4, row.height), color);
-                Text(new Rect(x + 15, sy + 6, cw * .45f, 23), "JUGADOR " + i + (connected ? " · LISTO" : " · SIN MANDO"), 17, color, TextAnchor.UpperLeft, true);
-                Text(new Rect(x + 15, sy + 30, cw * .45f, 22), LocalPlayers.Label(i), 14, Color.white);
+                Text(new Rect(x + 15, sy + 6, cw * .3f, 23), "JUGADOR " + i + (connected ? " · LISTO" : " · SIN MANDO"), 17, color, TextAnchor.UpperLeft, true);
+                Text(new Rect(x + 15, sy + 30, cw * .36f, 22), LocalPlayers.Label(i), 14, Color.white);
                 bool keyboardPlayer = i == 1 && !LocalPlayers.TwoPads;
                 string how = keyboardPlayer ? "A / D o ← / → (o clic)" : connected ? "Cruceta ◄ ► de su mando" : "Únete para elegir";
-                Text(new Rect(x + 15, sy + 54, cw * .45f, 20), "Elemento: " + how, 12, new Color(.7f, .78f, .86f));
+                Text(new Rect(x + 15, sy + 54, cw * .36f, 20), "Elemento: " + how, 12, new Color(.7f, .78f, .86f));
                 var skills = ElementSkills(element);
                 Text(new Rect(x + 15, sy + 74, cw - 30, 20), skills[0].name + " · " + skills[1].name, 12, ElementColor(element));
                 // Selector de elemento: el ratón solo vale para J1 cuando juega con teclado y ratón.
                 int options = ArenaSession.Selectable.Length;
-                float bw = Mathf.Min(100, cw * .16f);
+                float bw = Mathf.Min(74, cw * .12f);
                 for (int e = 0; e < options; e++)
                 {
                     var option = ArenaSession.Selectable[e];
-                    var r = new Rect(x + cw - 15 - (options - e) * (bw + 8) + 8, sy + 10, bw, 40);
+                    var r = new Rect(x + cw - 15 - (options - e) * (bw + 6) + 6, sy + 10, bw, 36);
                     bool on = element == option;
                     Color c = ElementColor(option);
                     Box(r, on ? A(c, .9f) : new Color(.1f, .12f, .16f));
-                    Text(r, ElementTitle(option), 16, on ? new Color(.05f, .06f, .09f) : A(c, .8f), TextAnchor.MiddleCenter, true);
+                    Text(r, ElementTitle(option), 13, on ? new Color(.05f, .06f, .09f) : A(c, .8f), TextAnchor.MiddleCenter, true);
                     if (keyboardPlayer && GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse) session.SetLocalElement(1, option);
                 }
             }
@@ -340,11 +363,10 @@ namespace MagicWars
                 float x = i == 0 ? 15 : w - cw - 15;
                 Box(new Rect(x, h - 82, cw, 62), new Color(.025f, .04f, .065f, .95f));
                 bool pad = LocalPlayers.UsesPad(i + 1);
-                bool ice = wizard.Element == Element.Ice, water = wizard.Element == Element.Water;
-                string first = ice ? "esquirla" : water ? "pulso" : "fuego", second = ice ? "muro" : water ? "charco" : "sello";
+                string first = wizard.Kit ? wizard.Kit.SlotInfo(0).Short.ToLowerInvariant() : "disparo", second = wizard.Kit ? wizard.Kit.SlotInfo(1).Short.ToLowerInvariant() : "hechizo";
                 Text(new Rect(x + 10, h - 78, cw - 20, 22), "J" + (i + 1) + " · " + ElementTitle(wizard.Element) + " · " + (pad ? $"RT: {first}  LT: {second}  A: esquiva" : $"Clic izq.: {first}  Q: {second}  Espacio: esquiva"), 13, wizard.Look.Marker, TextAnchor.UpperLeft, true);
                 float[] waits = { wizard.PrimaryWait, wizard.SecondaryWait, wizard.DashWait };
-                string[] names = { ice ? "Esquirla" : water ? "Pulso" : "Fuego", ice ? "Muro" : water ? "Charco" : "Sello", "Esquiva" };
+                string[] names = { wizard.Kit ? wizard.Kit.SlotInfo(0).Short : "Disparo", wizard.Kit ? wizard.Kit.SlotInfo(1).Short : "Hechizo", "Esquiva" };
                 for (int j = 0; j < 3; j++)
                     Text(new Rect(x + 10 + j * (cw - 20) / 3, h - 50, (cw - 20) / 3, 25), names[j] + ": " + (waits[j] <= 0 ? "LISTO" : waits[j].ToString("0.0") + " s"), 13, Color.white);
             }
@@ -587,18 +609,18 @@ namespace MagicWars
             int lostSlot = session.IsBattle ? BattleRoster.MissingSlot : -1;
             Text(new Rect(0, y, w, 50), session.InputLost ? "MANDO DESCONECTADO" + (lostSlot >= 0 ? " · " + BattleRoster.Label(lostSlot) : "") : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             var player = session.Player;
-            bool ice = player && player.Element == Element.Ice, water = player && player.Element == Element.Water;
-            string primary = ice ? "Esquirla de hielo" : water ? "Pulso de agua" : "Bola de fuego", secondary = ice ? "Muro de hielo" : water ? "Charco" : "Sello de brasas";
+            var kit = player ? player.Kit : null;
+            string primary = kit ? kit.PrimaryName : "Disparo", secondary = kit ? kit.SecondaryName : "Hechizo";
             string[] lines =
             {
                 "Mover: WASD o flechas",
                 "Apuntar: ratón (la línea muestra la trayectoria)",
-                primary + ": clic izquierdo (mantener para repetir)" + (ice ? " · ralentiza" : water ? " · empuja" : ""),
-                secondary + ": clic derecho o Q (alcance " + (player ? player.SecondaryRange : 6).ToString("0") + " m)" + (ice ? " · el fuego lo derrite" : water ? " · el hielo lo congela · apaga sellos" : ""),
+                primary + ": clic izquierdo (mantener para repetir)" + (kit ? " · " + kit.PrimaryInfo : ""),
+                secondary + ": clic derecho o Q" + (kit ? " · " + kit.SecondaryInfo : ""),
                 "Esquiva: Espacio (eres intocable durante el recorrido)",
             };
             if (session.IsLocal || LocalPlayers.SoloUsesPad)
-                lines = new[] { "Stick izquierdo: mover · Stick derecho: apuntar", "RT / R2: disparo (bola de fuego, esquirla o pulso) · LT / L2: sello, muro o charco", "A / Cruz: esquiva · Start / Options: pausa", "Inclina el stick derecho a medias para acercar el sello, el muro o el charco", "Teclado: WASD + ratón · Q: sello, muro o charco · Espacio: esquiva" };
+                lines = new[] { "Stick izquierdo: mover · Stick derecho: apuntar", "RT / R2: " + primary + " · LT / L2: " + secondary, "A / Cruz: esquiva · Start / Options: pausa", "Inclina el stick derecho a medias para acercar los hechizos que van al suelo", "Teclado: WASD + ratón · clic izq.: principal · Q: secundario · Espacio: esquiva" };
             if (session.IsBattle)
                 lines = new[]
                 {
@@ -720,9 +742,9 @@ namespace MagicWars
             if (age < 4 && BattleRoster.Notice.Length > 0)
                 Text(new Rect(0, by, w, 22), BattleRoster.Notice, 15, new Color(1, .85f, .5f, Mathf.Clamp01(4 - age)), TextAnchor.MiddleCenter, true);
             by += 24;
-            Text(new Rect(0, by, w, 19), "Teclado: Espacio unirse · A / D tu elemento · B bot · ↑ / ↓ elegir participante · Q / E elemento del bot · Supr quitarlo · Enter empezar · Esc volver", 12, Color.white, TextAnchor.MiddleCenter);
-            Text(new Rect(0, by + 19, w, 19), "F partida rápida / copa · V meta (2, 3 o 5) · T individual / equipos · R repartir equilibrado · G cambiar de equipo al elegido (o a ti)", 12, Color.white, TextAnchor.MiddleCenter);
-            Text(new Rect(0, by + 38, w, 19), "Mando: A unirse · ◄ ► elemento · X bot · ▲ ▼ elegir · LB / RB elemento del bot · Y quitarlo · B salir · Select copa · L3 meta · RT equipos · R3 repartir · LT equipo · Start", 12, Muted, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by, w, 19), "Teclado: Espacio unirse · A / D tu clase · Z / C tus hechizos · Tab intercambiar botones · B bot · ↑ / ↓ elegir · Q / E clase del bot · N hechizos del bot · Supr quitarlo · Enter empezar", 12, Color.white, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by + 19, w, 19), "F rápida / copa · V meta (2, 3 o 5) · T individual / equipos · R repartir · G cambiar de equipo · M arena · K alternar arenas · clic izq. / der. en un hechizo · Esc volver", 12, Color.white, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by + 38, w, 19), "Mando: A unirse · ◄ ► clase · stick der. ◄ ► hechizos (los del bot elegido) · ▲ arena · ▼ alternar · X bot · ▲ ▼ cruceta elegir · LB / RB clase del bot · Y quitar · B salir · Select copa · L3 meta · RT equipos · R3 repartir · LT equipo", 11, Muted, TextAnchor.MiddleCenter);
         }
 
         /// <summary>Panel de la arena en la sala: elegir mapa, vista previa de su distribución y «Alternar arenas» (copa).</summary>
@@ -800,9 +822,9 @@ namespace MagicWars
             }
             Text(new Rect(r.x + 16, r.y + 6, 60, 32), BattleRoster.Label(i), 26, slot.Taken ? color : A(color, .45f), TextAnchor.UpperLeft, true);
             bool lost = slot.Kind == SlotKind.Pad && !LocalPlayers.Connected(slot.Pad);
-            Text(new Rect(r.x + 70, r.y + 12, r.width * .45f, 22), BattleRoster.DeviceLabel(i), 14, lost ? new Color(1, .5f, .45f) : slot.Taken ? Color.white : Muted, TextAnchor.UpperLeft, slot.Taken);
             if (!slot.Taken)
             {
+                Text(new Rect(r.x + 70, r.y + 12, r.width * .45f, 22), BattleRoster.DeviceLabel(i), 14, Muted, TextAnchor.UpperLeft);
                 Text(new Rect(r.x + 16, r.y + (compact ? 40 : 44), r.width - 180, 20), "A en un mando o Espacio para unirse", 13, Muted);
                 var addHere = new Rect(r.xMax - 150, r.y + r.height - 44, 136, 34);
                 if (SmallButton(addHere, "+ Bot", "batalla.bot." + i)) BattleRoster.AddBotAt(i);
@@ -811,20 +833,35 @@ namespace MagicWars
             // Selector de elemento: el ratón cambia el de los bots y el de quien juega con teclado y ratón.
             bool clickable = slot.Kind == SlotKind.Bot || slot.Kind == SlotKind.Keyboard;
             int options = ArenaSession.Selectable.Length;
-            float bw = Mathf.Min(86, (r.width * .5f - 12) / options);
+            float bw = Mathf.Min(70, (r.width - 90) / options - 4);
             for (int e = 0; e < options; e++)
             {
                 var option = ArenaSession.Selectable[e];
-                var chip = new Rect(r.xMax - 12 - (options - e) * (bw + 6) + 6, r.y + 8, bw, 30);
+                var chip = new Rect(r.xMax - 12 - (options - e) * (bw + 4) + 4, r.y + 8, bw, 26);
                 bool on = slot.Element == option;
                 Color c = ElementColor(option);
                 Box(chip, on ? A(c, .9f) : new Color(.1f, .12f, .16f));
-                Text(chip, ElementTitle(option), 14, on ? new Color(.05f, .06f, .09f) : A(c, .8f), TextAnchor.MiddleCenter, true);
+                Text(chip, ElementTitle(option), 12, on ? new Color(.05f, .06f, .09f) : A(c, .8f), TextAnchor.MiddleCenter, true);
                 Mark("batalla.elemento." + i + "." + e, chip);
                 if (clickable && GUI.Button(chip, GUIContent.none, GUIStyle.none) && AcceptMouse) { BattleRoster.SetElement(i, option); BattleRoster.Select(i); }
             }
-            var skills = ElementSkills(slot.Element);
-            Text(new Rect(r.x + 16, r.y + (compact ? 38 : 42), r.width - 32, 20), skills[0].name + " · " + skills[1].name, 13, ElementColor(slot.Element), TextAnchor.UpperLeft, true);
+            // Segunda fila: dispositivo y pareja de hechizos (1 = principal, 2 = secundario). Clic izq. / der. para cambiarla.
+            float rowY = r.y + (compact ? 36 : 38);
+            Text(new Rect(r.x + 16, rowY + 3, 120, 20), BattleRoster.DeviceLabel(i), 12, lost ? new Color(1, .5f, .45f) : Color.white, TextAnchor.UpperLeft, true);
+            var classSpells = SpellBook.ForElement(slot.Element);
+            int pairIndex = slot.PairIndex;
+            float sx0 = r.x + 136, sw = (r.xMax - 12 - sx0 - 8) / 3;
+            for (int s = 0; s < classSpells.Length; s++)
+            {
+                int role = SpellBook.Pairs[pairIndex][0] == s ? 0 : SpellBook.Pairs[pairIndex][1] == s ? 1 : -1;
+                var spellChip = new Rect(sx0 + s * (sw + 4), rowY, sw, 24);
+                Mark("batalla.hechizo." + i + "." + s, spellChip);
+                Color ec = ElementColor(slot.Element);
+                Box(spellChip, role == 0 ? A(ec, .85f) : role == 1 ? A(ec, .5f) : new Color(.1f, .12f, .16f));
+                Text(spellChip, (role == 0 ? "1 · " : role == 1 ? "2 · " : "") + SpellBook.Get(classSpells[s]).Short, 12, role >= 0 ? new Color(.05f, .06f, .09f) : A(ec, .6f), TextAnchor.MiddleCenter, true);
+                int click = clickable ? ClickIn(spellChip) : -1;
+                if (click >= 0) { BattleRoster.AssignSpell(i, s, click); BattleRoster.Select(i); }
+            }
             float bottom = r.yMax - 40;
             float hx = r.x + 16;
             if (teams)

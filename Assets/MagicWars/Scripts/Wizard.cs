@@ -112,6 +112,22 @@ namespace MagicWars
         public int PushesReceived { get; private set; }
         /// <summary>Empujes que terminaron contra una columna, un muro de hielo o el borde de la arena.</summary>
         public int PushesStopped { get; private set; }
+        /// <summary>Arrastres recibidos por la corriente de retorno.</summary>
+        public int PullsReceived { get; private set; }
+        /// <summary>Último movimiento pedido (decide hacia qué lado sale el paso de vendaval).</summary>
+        public Vector3 LastMoveInput { get; private set; }
+        /// <summary>Pasos de vendaval dados (para las pruebas).</summary>
+        public int GustSteps { get; private set; }
+
+        /// <summary>Armadura de escarcha: segundos que le quedan y parte del siguiente golpe que absorbe.</summary>
+        public float ArmorRemaining { get; private set; }
+        public float ArmorAbsorb { get; private set; }
+        public bool HasFrostArmor => ArmorRemaining > 0;
+        /// <summary>Armaduras puestas, rotas por un golpe y caducadas sin usarse; daño que absorbió la última.</summary>
+        public int ArmorsGranted { get; private set; }
+        public int ArmorsBroken { get; private set; }
+        public int ArmorsExpired { get; private set; }
+        public int LastArmorAbsorbed { get; private set; }
         public event Action<Wizard> Died;
 
         CharacterController motor;
@@ -123,6 +139,7 @@ namespace MagicWars
         Transform staffEmber;
         LineRenderer aimLine;
         MeshRenderer rangeRing, footRing, frostRing, teamMark;
+        Transform armorShell;
         TrailRenderer dashTrail;
 
         public CharacterController Motor => motor ? motor : motor = GetComponent<CharacterController>();
@@ -217,6 +234,11 @@ namespace MagicWars
         /// <summary>Hace avanzar los estados temporales (ralentización). Público para las pruebas.</summary>
         public void AdvanceStatus(float dt)
         {
+            if (ArmorRemaining > 0)
+            {
+                ArmorRemaining = Mathf.Max(0, ArmorRemaining - dt);
+                if (ArmorRemaining <= 0) EndArmor(false);
+            }
             if (SlowRemaining <= 0) return;
             SlowRemaining = Mathf.Max(0, SlowRemaining - dt);
             if (SlowRemaining > 0) return;
@@ -236,6 +258,7 @@ namespace MagicWars
             if (command.HasAim) Aim(command.AimPoint, command.HasTargetPoint ? command.TargetPoint : command.AimPoint);
 
             Vector3 move = MovementLocked ? Vector3.zero : Vector3.ClampMagnitude(new Vector3(command.Move.x, 0, command.Move.z), 1);
+            LastMoveInput = move;
             if (now - dashPressed <= InputBuffer && TryDash(move.sqrMagnitude > .1f ? move : AimDirection)) dashPressed = -10;
             Move(move, dt);
             if ((command.PrimaryHeld || now - primaryPressed <= InputBuffer) && TryPrimary()) primaryPressed = -10;
@@ -313,8 +336,9 @@ namespace MagicWars
         {
             if (push.sqrMagnitude < .25f) { pushing = false; return; }
             Vector3 dir = push.normalized;
-            float wanted = Vector3.Dot(step, dir) * dt, got = Vector3.Dot(new Vector3(moved.x, 0, moved.z), dir);
-            if (wanted < .02f || got >= wanted * .35f) return;
+            // Se comparan velocidades (m/s) y no distancias por fotograma: así funciona igual a 60 que a 3000 fotogramas por segundo.
+            float wanted = Vector3.Dot(step, dir), got = dt > 0 ? Vector3.Dot(new Vector3(moved.x, 0, moved.z), dir) / dt : wanted;
+            if (wanted < 1f || got >= wanted * .35f) return;
             knockback = Vector3.zero;
             pushing = false;
             PushesStopped++;
@@ -349,6 +373,95 @@ namespace MagicWars
             return true;
         }
 
+        /// <summary>
+        /// Corriente de retorno: arrastra al mago hacia <paramref name="point"/> hasta <paramref name="distance"/> metros.
+        /// Usa el mismo retroceso que el empuje, así que una pared o cobertura lo detiene en seco.
+        /// </summary>
+        public bool Pull(Vector3 point, float distance)
+        {
+            Vector3 d = point - transform.position;
+            d.y = 0;
+            if (IsDead || IsDodging || !CombatActive || distance <= 0 || d.sqrMagnitude < .01f) return false;
+            knockback = d.normalized * Mathf.Sqrt(2 * KnockbackDecay * Mathf.Min(distance, d.magnitude));
+            pushing = true;
+            LastPushTime = Time.time;
+            PullsReceived++;
+            if (Application.isPlaying)
+            {
+                Fx.Text(transform.position + Vector3.up * 2.6f, "¡CORRIENTE!", new Color(.5f, .8f, 1), .85f);
+                Fx.Pulse(transform.position + Vector3.up * .05f, Fx.Ring, 1.1f, .3f, new Color(.4f, .75f, 1, 0), new Color(.4f, .75f, 1, .8f), .3f);
+            }
+            return true;
+        }
+
+        /// <summary>Paso de vendaval: desplazamiento lateral rápido que respeta los obstáculos (no vuelve intocable, a diferencia de la esquiva).</summary>
+        public void Gust(Vector3 direction, float distance)
+        {
+            direction.y = 0;
+            if (IsDead || !CombatActive || direction.sqrMagnitude < .001f) return;
+            knockback = direction.normalized * Mathf.Sqrt(2 * KnockbackDecay * distance);
+            pushing = false;
+            GustSteps++;
+            if (!Application.isPlaying) return;
+            if (dashTrail) { dashTrail.Clear(); dashTrail.emitting = true; Invoke(nameof(StopTrail), .3f); }
+            Fx.Sparks(transform.position + Vector3.up * .6f, Look.Light, 12, 4, .08f, .35f, -direction);
+            Fx.Pulse(transform.position + Vector3.up * .04f, Fx.Ring, .3f, 1.2f, WithAlpha(Look.Light, .9f), WithAlpha(Look.Light, 0), .25f);
+            ArenaAudio.Play(Sfx.Dash, transform.position, .8f, .06f, Look.Pitch * 1.3f);
+        }
+
+        void StopTrail() { if (dashTrail && !IsDashing) dashTrail.emitting = false; }
+
+        /// <summary>Armadura de escarcha: durante unos instantes, el siguiente golpe solo hace parte del daño y la rompe.</summary>
+        public void GrantFrostArmor(float duration, float absorb)
+        {
+            if (IsDead || duration <= 0) return;
+            ArmorRemaining = duration;
+            ArmorAbsorb = Mathf.Clamp01(absorb);
+            ArmorsGranted++;
+            if (!Application.isPlaying) return;
+            if (!armorShell) BuildArmorShell();
+            armorShell.gameObject.SetActive(true);
+            Fx.Text(transform.position + Vector3.up * 2.5f, "¡ESCARCHA!", new Color(.75f, .95f, 1), .9f);
+            Fx.Pulse(transform.position + Vector3.up * .8f, Fx.Ring, 1.4f, .7f, new Color(.8f, .97f, 1, 0), new Color(.8f, .97f, 1, .9f), .2f, true);
+            ArenaAudio.Play(Sfx.Freeze, transform.position, .8f, .04f);
+        }
+
+        void BuildArmorShell()
+        {
+            armorShell = new GameObject("Armadura de escarcha").transform;
+            armorShell.SetParent(transform, false);
+            var material = ArenaWorld.IceCrystal ? ArenaWorld.IceCrystal : ArenaWorld.Teal;
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * 60 * Mathf.Deg2Rad;
+                var shard = ArenaWorld.Shape("Placa de escarcha", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .52f, .55f + (i % 2) * .55f, Mathf.Sin(a) * .52f), new Vector3(.12f, .42f, .26f), material, armorShell, false);
+                shard.transform.localRotation = Quaternion.Euler(0, -i * 60, 12);
+                shard.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            armorShell.gameObject.AddComponent<Spinner>().Speed = 90;
+        }
+
+        void EndArmor(bool broken)
+        {
+            ArmorRemaining = 0;
+            if (armorShell) armorShell.gameObject.SetActive(false);
+            if (broken) ArmorsBroken++; else ArmorsExpired++;
+            if (!Application.isPlaying || IsDead) return;
+            Vector3 p = transform.position + Vector3.up * 1f;
+            if (broken)
+            {
+                Fx.Text(p + Vector3.up * 1.4f, "¡ESCARCHA ROTA!", new Color(.75f, .95f, 1), .9f);
+                Fx.Sparks(p, new Color(.8f, .97f, 1), 16, 4.5f, .09f, .4f);
+                ArenaAudio.Play(Sfx.WallShatter, transform.position, .7f, .05f, 1.3f);
+            }
+            else
+            {
+                Fx.Text(p + Vector3.up * 1.4f, "escarcha fundida", new Color(.65f, .8f, .9f), .7f);
+                Fx.Sparks(p, new Color(.8f, .97f, 1), 6, 1.2f, .07f, .5f, Vector3.down);
+                ArenaAudio.Play(Sfx.WallFade, transform.position, .5f, .05f, 1.4f);
+            }
+        }
+
         // ---------- Acciones (mismas reglas para cualquier controlador y elemento) ----------
 
         public bool TryDash(Vector3 direction)
@@ -378,7 +491,7 @@ namespace MagicWars
             if (!CombatActive || IsDead || PrimaryWait > 0 || !Kit) return false;
             // Sale desde el centro del mago y avanza hasta la mano en el mismo fotograma.
             Vector3 origin = transform.position + Vector3.up * ArenaWorld.ShotHeight;
-            Kit.CastPrimary(this, origin, AimDirection);
+            if (!Kit.CastSlot(0, this, origin, AimDirection, TargetPoint)) return false;
             PrimaryWait = PrimaryCooldown;
             PrimaryCasts++;
             recoil = 1;
@@ -389,7 +502,7 @@ namespace MagicWars
         public bool TrySecondary()
         {
             if (!CombatActive || IsDead || SecondaryWait > 0 || !Kit) return false;
-            if (!Kit.CastSecondary(this, TargetPoint)) return false;
+            if (!Kit.CastSlot(1, this, transform.position + Vector3.up * ArenaWorld.ShotHeight, AimDirection, TargetPoint)) return false;
             SecondaryWait = SecondaryCooldown;
             SecondaryCasts++;
             return true;
@@ -504,6 +617,14 @@ namespace MagicWars
         {
             if (sourceTeam == Team) return false;
             if (IsDead || IsDodging || hurtWait > 0 || !CombatActive) return false;
+            if (ArmorRemaining > 0)
+            {
+                // La armadura de escarcha absorbe parte de este golpe y se rompe.
+                int absorbed = Mathf.RoundToInt(damage * ArmorAbsorb);
+                LastArmorAbsorbed = absorbed;
+                damage -= absorbed;
+                EndArmor(true);
+            }
             Health = Mathf.Max(0, Health - damage);
             hurtWait = HurtProtection;
             flashTime = .12f;
@@ -548,6 +669,8 @@ namespace MagicWars
             if (dashTrail) dashTrail.emitting = false;
             telegraph = 0;
             SlowAmount = SlowRemaining = 0;
+            ArmorRemaining = 0;
+            if (armorShell) armorShell.gameObject.SetActive(false);
             HideIndicators();
             Vector3 p = transform.position;
             Fx.Sparks(p + Vector3.up * .8f, Look.Trail, 40, 7, .22f, .7f, Vector3.up);
@@ -577,6 +700,9 @@ namespace MagicWars
             SlowAmount = SlowRemaining = 0;
             velocity = knockback = Vector3.zero;
             pushing = OnIce = false;
+            ArmorRemaining = 0;
+            if (armorShell) armorShell.gameObject.SetActive(false);
+            LastMoveInput = Vector3.zero;
             LastPushTime = LastPushStopTime = -10;
             primaryPressed = secondaryPressed = dashPressed = -10;
             lastSecondaryWait = 0;

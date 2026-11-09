@@ -13,20 +13,48 @@
 
 Puedes elegir con el ratón, con las teclas 1 a 6 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
 
-## Elegir elemento: fuego, hielo o agua
+## Elegir clase y hechizos
 
-Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige tu elemento»**:
+Hay **cinco clases**: Fuego, Hielo, Agua, **Viento** y **Rayo**. Todas comparten vida (200), velocidad, esquiva y reglas; cada una tiene **tres hechizos propios** y cada jugador **equipa dos distintos**: uno en el botón principal (clic izquierdo · RT) y otro en el secundario (Q o clic derecho · LT).
+
+Después de elegir **entrenamiento** o **duelo de práctica** aparece **«Elige tu clase y tus hechizos»**: cinco tarjetas de clase y, debajo, los tres hechizos de la clase resaltada, con su descripción y en qué botón va cada uno.
 
 | Teclado y ratón | Mando (el que eligió el modo) |
 |---|---|
-| **1** = fuego · **2** = hielo · **3** = agua (directo) | Cruceta o stick ◄ ► para elegir |
-| ← / → (o A / D) y **Enter** | **A / Cruz** para confirmar |
-| Clic en una tarjeta | **B / Círculo** para volver |
-| **Esc** para volver al menú | |
+| ← / → (o A / D) o clic: clase | Cruceta ◄ ►: clase |
+| **Z / C**: pareja de hechizos anterior / siguiente | Stick derecho ◄ ►: pareja |
+| **Tab**: intercambiar principal y secundario | **Y / Triángulo**: intercambiar |
+| Clic izquierdo en un hechizo: ponerlo de principal · clic derecho: de secundario | |
+| **Enter** (o el botón «Entrar»): empezar con lo que se ve | **A / Cruz**: empezar |
+| **1 a 5**: entrar directamente con esa clase y su **pareja predeterminada** | **B / Círculo**: volver |
 
-Cada tarjeta muestra las dos habilidades del elemento y sus valores. El **rival de la computadora es siempre un mago de fuego**: puedes enfrentarlo con cualquiera de los tres elementos.
+Parejas predeterminadas (para entrar rápido): Fuego **Bola de fuego + Sello de brasas**, Hielo **Esquirla + Muro**, Agua **Pulso + Charco** (las de siempre), Viento **Cuchilla de aire + Remolino**, Rayo **Chispa + Descarga en cadena**. Al cambiar de clase, la pareja vuelve a la predeterminada de la nueva clase. El **rival de la computadora del duelo de práctica es siempre un mago de fuego** con su pareja de siempre.
 
-En el **duelo local** cada jugador elige en la sala **con su propio dispositivo**: J1 con **A / D** o **← / →** (o clic) si juega con teclado y ratón; con mando, cada uno con la **cruceta ◄ ►** de su mando (fuego ← hielo → agua; ▲ ▼ van pasando por los tres). Ambos pueden elegir el mismo elemento. Un mando sin asignar no cambia nada. La elección se recuerda para la siguiente partida.
+En el **duelo local** cada jugador elige la clase en la sala con su propio dispositivo (cruceta ◄ ► o A / D) y juega con la pareja predeterminada. Las parejas se eligen en la **Batalla de magos** (ver más abajo).
+
+### Los quince hechizos (valores iniciales, ajustables)
+
+| Clase | Hechizo | Se lanza | Qué hace | Valores |
+|---|---|---|---|---|
+| Fuego | Bola de fuego | en línea | Proyectil; derrite el muro de hielo | 35 de daño · 16 m/s · recarga 0,38 s |
+| Fuego | Sello de brasas | al suelo | Explota tras un aviso | 65 de daño · radio 1,65 m · aviso 0,7 s · alcance 6 m · recarga 4 s |
+| Fuego | **Abanico de brasas** | en línea | 5 brasas en un cono; **cada rival recibe un solo impacto** por lanzamiento | 18 de daño · cono de 60° · 4,5 m · 18 m/s · recarga 2,5 s |
+| Hielo | Esquirla de hielo | en línea | Ralentiza | 20 de daño · 18 m/s · 40 % durante 1,5 s (tope 50 %) · recarga 0,45 s |
+| Hielo | Muro de hielo | al suelo | Cobertura destruible con aviso de colocación | 160 de vida · 6 s · 2,6 × 1,5 × 0,45 m · alcance 1,6–5 m · recarga 7 s |
+| Hielo | **Armadura de escarcha** | sobre ti | Placas de escarcha alrededor del mago; **absorbe parte del siguiente golpe y se rompe** («¡ESCARCHA ROTA!»); si nadie te golpea, caduca («escarcha fundida») | 1,5 s · absorbe el 60 % · recarga 6 s |
+| Agua | Pulso de agua | en línea | Empuja | 12 de daño · empuje 2,4 m · alcance 9 m · recarga 0,6 s |
+| Agua | Charco | al suelo | Se congela, se deshiela, apaga sellos | radio 1,5 m · 9 s · alcance 6 m · recarga 6 s |
+| Agua | **Corriente de retorno** | al suelo | Marca un punto y **arrastra hacia él al rival más cercano** (no a aliados); sirve para meterlo en un charco o sacarlo de su cobertura; las paredes detienen el arrastre | captura a 3,5 m del punto · arrastre máx. 4 m · alcance 7 m · recarga 7 s |
+| Viento | **Cuchilla de aire** | en línea | Búmeran: **sale y vuelve** a ti; golpea como mucho **una vez a cada rival a la ida y otra a la vuelta**; si choca con una cobertura a la ida, vuelve antes | 16 de daño · 14 m/s · ida de 7 m · recarga 1,4 s |
+| Viento | **Paso de vendaval** | sobre ti | Desplazamiento **lateral** (hacia donde te mueves respecto a donde apuntas; quieto, a tu derecha); los obstáculos lo detienen; no te hace intocable | 3,2 m · recarga 2,5 s |
+| Viento | **Remolino** | al suelo | Zona breve que **desvía los proyectiles rivales** que entran (los de tu equipo pasan) | radio 1,8 m · 1,6 s · desvío 100° · alcance 6 m · recarga 7 s |
+| Rayo | **Chispa** | en línea | Disparo muy rápido y fino | 14 de daño · 32 m/s · 13 m · recarga 0,42 s |
+| Rayo | **Descarga en cadena** | en línea | Rayo instantáneo; si hay **otro rival cerca del primero y se ven**, salta a él; una columna o un muro entre ellos **corta el salto** | 24 de daño (salto 16) · 8 m · salto hasta 4,5 m · recarga 3,5 s |
+| Rayo | **Baliza de tormenta** | al suelo | Marca el suelo con un pararrayos; **anillo que se llena y pitidos cada vez más rápidos**; tras el aviso cae un rayo | 50 de daño · radio 1,7 m · aviso 1,1 s · alcance 7 m · recarga 6 s |
+
+Todos se ajustan en **Magic Wars → Ajustes de los elementos** (secciones Fuego, Hielo, Agua, Viento y Rayo). Los seis hechizos de siempre conservan exactamente sus valores.
+
+**Cómo se reconoce cada clase desde la cámara**: Viento lleva túnica verde menta muy clara, un sombrero de **ala muy ancha**, una **bufanda** que ondea y **aspas que giran** sobre el bastón, y ráfagas a su alrededor. Rayo lleva túnica azul noche, **puntas en zigzag** en el sombrero, **hombreras** y un **pararrayos con anillo**, y suelta chispazos. Con el puntero sobre el suelo se ven las guías del hechizo equipado: zona del sello, del remolino o de la baliza, alcance de la corriente, contorno del abanico, hasta dónde llega la cuchilla o la descarga.
 
 ## Controles
 
@@ -205,7 +233,7 @@ Para ver el **sello apagado**: **2 · Duelo de práctica** → **3** (agua). Cua
 
 ## Ajustar fuego, hielo y agua
 
-**Magic Wars → Ajustes de los elementos** abre `Assets/MagicWars/Resources/ElementSettings.asset`. También aparecen dentro del componente *Fire Spells*, *Ice Spells* o *Water Spells* de cada mago durante el juego. Del **agua** puedes cambiar daño, velocidad, recarga, alcance y **empuje** del pulso; **radio, duración máxima, recarga y alcance** del charco; el **agarre sobre el hielo** y cuánto frena un empuje sobre el hielo. Puedes cambiar daño, velocidad y recarga de cada disparo; daño, radio, aviso, recarga y alcance del sello; ralentización (fuerza, duración y tope); vida, duración, recarga, alcance, aviso y medidas del muro; y los multiplicadores del fuego y del hielo contra el muro. Los valores de las tablas de arriba son los iniciales.
+(Viento, Rayo y los hechizos nuevos de Fuego, Hielo y Agua: ver la tabla de «Los quince hechizos».) **Magic Wars → Ajustes de los elementos** abre `Assets/MagicWars/Resources/ElementSettings.asset`. También aparecen dentro del componente *Fire Spells*, *Ice Spells* o *Water Spells* de cada mago durante el juego. Del **agua** puedes cambiar daño, velocidad, recarga, alcance y **empuje** del pulso; **radio, duración máxima, recarga y alcance** del charco; el **agarre sobre el hielo** y cuánto frena un empuje sobre el hielo. Puedes cambiar daño, velocidad y recarga de cada disparo; daño, radio, aviso, recarga y alcance del sello; ralentización (fuerza, duración y tope); vida, duración, recarga, alcance, aviso y medidas del muro; y los multiplicadores del fuego y del hielo contra el muro. Los valores de las tablas de arriba son los iniciales.
 
 ## Duelo local y mandos
 
@@ -228,10 +256,12 @@ Por ejemplo, tú solo contra cinco bots, con agua: **4**, **Espacio**, **D D** (
 | En la sala | Teclado y ratón | Mando |
 |---|---|---|
 | Unirse | Espacio (o el botón «Unirse con teclado») | A / Cruz |
-| Tu elemento | A / D o ← / → (o clic en FUEGO · HIELO · AGUA de tu lugar) | Cruceta ◄ ► |
+| Tu clase | A / D o ← / → (o clic en FUEGO · HIELO · AGUA · VIENTO · RAYO de tu lugar) | Cruceta ◄ ► |
+| Tu pareja de hechizos | **Z / C** (anterior / siguiente) y **Tab** (intercambiar botones); o clic izquierdo (principal) / derecho (secundario) en un hechizo de tu lugar | Stick derecho ◄ ► (si no hay un bot elegido) |
+| Pareja del bot elegido | **N** (o clic en sus hechizos) | Stick derecho ◄ ► con el bot elegido |
 | Añadir bot | B (o «+ Bot» en un lugar libre, o «Añadir bot») | X / Cuadrado |
 | Elegir un participante (persona o bot) | ↑ / ↓ (o clic en su lugar) | Cruceta ▲ ▼ |
-| Elemento del bot elegido | Q / E (o clic en sus elementos) | LB / RB |
+| Clase del bot elegido | Q / E (o clic en sus clases) | LB / RB |
 | Quitar el bot elegido | Supr o X (o «✕ Quitar») | Y / Triángulo |
 | Dejar tu lugar | Retroceso (o «✕ Salir») | B / Círculo |
 | Partida rápida o Copa | F (o los botones de arriba) | Select / View |
@@ -285,7 +315,8 @@ Las dos arenas miden lo mismo (23 × 19 m) y se ven enteras con la misma cámara
 En `Assets/MagicWars/Scripts`:
 
 - `Wizard.cs`: **reglas comunes** del mago (movimiento, esquiva, vida, daño, bandos, ralentización, recargas). No sabe quién lo controla ni qué elemento es.
-- `SpellKit.cs`: base de las habilidades de un elemento. `FireSpells.cs` (bola de fuego y sello), `IceSpells.cs` (esquirla y muro) y `WaterSpells.cs` (pulso, charco y su vista previa).
+- `SpellBook.cs`: los quince hechizos (nombre, forma de apuntar, descripción, recarga, alcance) y las parejas equipables. `SpellKit.cs`: base de las habilidades de una clase (pareja equipada, botones, alcance del puntero). `FireSpells.cs` (bola, sello, abanico), `IceSpells.cs` (esquirla, muro, armadura), `WaterSpells.cs` (pulso, charco, corriente) y `WindSpells.cs` (Viento: cuchilla, paso, remolino; y Rayo: chispa, descarga, baliza).
+- `SpellEffects.cs`: cuchilla de aire, remolino, corriente de retorno, baliza de tormenta, descarga en cadena y su rayo visible, y la limpieza común entre rondas.
 - `WaterPuddle.cs`: el charco (agua, hielo, deshielo, duración máxima, sellos apagados). El empuje y el agarre sobre el hielo están en `Wizard.cs`.
 - `ElementSettings.cs`: valores de fuego y hielo editables en el Inspector.
 - `IceWall.cs`: el muro de hielo (colocación, aviso, vida, duración, derretido).
@@ -293,7 +324,7 @@ En `Assets/MagicWars/Scripts`:
 - `PlayerWizardInput.cs` y `LocalPlayers.cs`: control humano (teclado, ratón y mandos asignados).
 - `ArenaMaps.cs`: las dos arenas (obstáculos altos y bajos, puntos de inicio, construcción, agua de la fuente); `ArenaNav.cs`: rejilla de navegación y caminos de los bots.
 - `BattleRoster.cs`: sala de la Batalla de magos (seis lugares, teclado único, mandos, bots, colores J1–J6, puntos de inicio, formato y meta de la copa, equipos y reparto equilibrado).
-- `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes.
+- `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes. Los bots usan los dos hechizos que llevan equipados: el de disparo con aviso y el otro según la situación (sello, charco o baliza donde vio al rival; muro a medio camino; corriente hacia un charco o para sacar de una cobertura; remolino o armadura ante un disparo; paso de vendaval para apartarse; descarga cuando hay dos enemigos juntos) y salen de las zonas de aviso enemigas.
 - `DuelMatch.cs`: rondas del duelo y de la batalla (cuenta atrás, combate, eliminados, último en pie o último equipo, empate, marcador, copa con meta, repetición tras empate, campeón y otra copa; limpia proyectiles, sellos, muros y charcos).
 - `ArenaWorld.cs`: construcción de la arena y de cada mago según su elemento. `ArenaSession.cs`: menú, elección de elemento, sala local, ajustes, pausa y reinicio. `ArenaHud.cs`: interfaz.
 - `GameSettings.cs`: ajustes del jugador (volumen, temblor, dificultad), su guardado y «Restaurar».
@@ -312,7 +343,8 @@ En `Assets/MagicWars/Scripts`:
 - **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento, elección con mando en el modo de una persona, ajustes solo con mando (menú y pausa) y **la ronda de agua contra hielo**: J1 pone el charco entre dos columnas, J2 lo congela con RT, J1 empuja a J2 al hielo, J2 arranca despacio y recupera el control al salir, J1 también resbala en su propio charco, y reinicio y revancha sin charcos; además, la vista previa del charco con el stick derecho y LT. Informe en `PrototypeChecks/local/informe.txt`.
 - **Magic Wars → Prueba de la batalla de magos en Play**: un teclado, un segundo teclado, un ratón y siete mandos virtuales. (1) Teclado y ratón con agua + cinco bots: unirse, elegir agua, segundo teclado rechazado, séptimo participante rechazado, cambiar y quitar bots, puntos de inicio separados, indicadores en pantalla, J1 cae primero, la pelea entre bots sigue hasta el último en pie, y revancha con los mismos seis y el marcador. (2) Dos participantes (mando + bot): reglas para empezar, victoria y revancha con el mando. (3) Teclado y ratón + cinco mandos: cada dispositivo elige su elemento y mueve y dispara solo con su mago; eliminados que esperan y empate cuando los dos últimos caen por la misma explosión. (4) Seis mandos, todos de agua: se distinguen los seis, interacciones entre bandos (congelar, deshielar, apagar un sello, muro, empujón), desconectar y reconectar el mando de J4 en plena ronda (vuelve al mismo mago), sustituirlo con otro mando, y revancha. Informe en `PrototypeChecks/batalla/informe.txt`.
 - **Magic Wars → Prueba de la Copa de la Academia en Play**: (1) tu primera copa (teclado y ratón con agua, dos bots aliados contra tres, meta 2) desde el menú hasta el campeón, con una ronda en la que caes primero y tus aliados siguen, un empate que repite la ronda sin puntos, limpieza de la arena entre rondas, otra copa con el marcador a cero y vuelta a la sala; (2) copa con teclado, dos mandos y tres bots: formato, meta, equipos, cambios de equipo y reparto con el mando, desconexión y reconexión durante la copa, y copa individual hasta el campeón; (3) seis mandos de agua en 3 contra 3: emblemas, hechizos que respetan a los aliados (daño, ralentización, empuje y sello), terreno compartido, muro que cubre a todos y empate. Informe en `PrototypeChecks/copa/informe.txt`.
-- **Magic Wars → Prueba de las arenas en Play**: elegir arena y alternarlas (teclado y mando); puntos de inicio con 2 y 6 participantes (individual y equipos) en las dos arenas: separados, en suelo libre y con camino a todos; un bot que rodea la fuente por el oeste y por el este, y que con un muro de hielo cerrando el paso oeste llega por el otro lado; ángulos del Claustro (línea de fuego que corta un pilar, empujón que saca de la cobertura); copa con arenas alternas (Patio → Claustro → Claustro tras empate → Patio, cada mapa limpio y los mismos magos); y una ronda observada en el Claustro con estadísticas de fuego, hielo, agua y navegación. Informe en `PrototypeChecks/arenas/informe.txt` (`-magicwars-maptest` en el ejecutable). En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
+- **Magic Wars → Prueba de las arenas en Play**: elegir arena y alternarlas (teclado y mando); puntos de inicio con 2 y 6 participantes (individual y equipos) en las dos arenas: separados, en suelo libre y con camino a todos; un bot que rodea la fuente por el oeste y por el este, y que con un muro de hielo cerrando el paso oeste llega por el otro lado; ángulos del Claustro (línea de fuego que corta un pilar, empujón que saca de la cobertura); copa con arenas alternas (Patio → Claustro → Claustro tras empate → Patio, cada mapa limpio y los mismos magos); y una ronda observada en el Claustro con estadísticas de fuego, hielo, agua y navegación. Informe en `PrototypeChecks/arenas/informe.txt` (`-magicwars-maptest` en el ejecutable).
+- **Magic Wars → Prueba de los hechizos en Play**: equipar con teclado y con mando; dos personas de Viento con parejas distintas (ronda y revancha, botones y recargas independientes); situaciones preparadas de los nueve hechizos nuevos (abanico con un impacto por rival, armadura que absorbe y se rompe o caduca, corriente hacia un punto, hacia un charco y detenida por una columna, cuchilla de ida y vuelta, paso lateral detenido por un obstáculo, remolino que desvía un disparo rival y no uno propio, chispa, descarga que salta o que corta una columna, baliza con aviso, el abanico derritiendo un muro) y limpieza al reiniciar; reglas de aliados; decisiones de los bots en situaciones preparadas (remolino ante un disparo, descarga con dos enemigos juntos); dos rondas reales con las cinco clases (decisiones observadas y capturas de las dos arenas); y la copa con Viento y Rayo (búmeran, desvío, cadena cortada por una columna, limpieza entre arenas, reconexión de mando, empate, campeón y otra copa). Informe en `PrototypeChecks/hechizos/informe.txt` (`-magicwars-spelltest`). En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
 - **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local y `MagicWars.exe -magicwars-battletest -magicwars-battle-out <carpeta>` la de la batalla y `MagicWars.exe -magicwars-cuptest -magicwars-cup-out <carpeta>` la de la copa. No toques el ratón ni el teclado mientras se ejecuta.
 - **Ajustes guardados en el ejecutable**: en PowerShell, desde la carpeta del proyecto, `.\Herramientas\probar-ajustes-exe.ps1`. Abre el juego tres veces: cambia los ajustes (teclado, mando virtual y un clic de ratón real enviado a la ventana) y sale por el menú; al reabrir comprueba que siguen igual y que se aplican (volumen, rival en Difícil, cámara quieta) y restaura con un clic; al abrir por tercera vez comprueba los originales y borra su perfil de prueba. Informes y capturas en `PrototypeChecks/ejecutable/ajustes/`; `registro.txt` muestra lo que quedó en el registro de Windows tras cada arranque.
 
@@ -325,6 +357,7 @@ Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.LocalPl
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BattlePlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.CupPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.MapPlaySmokeTest.Run
+Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.SpellPlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
@@ -344,6 +377,7 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | `etapa6-copa` | Copa de la Academia y equipos |
 | `antes-etapa7` | Punto de recuperación antes de las arenas (igual que `etapa6-copa`) |
 | `etapa7-arenas` | Claustro de las Fuentes y copas con arenas alternas |
+| `etapa8-hechizos` | Esta versión: cinco clases (Viento y Rayo nuevas) y quince hechizos equipables |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 

@@ -147,6 +147,38 @@ namespace MagicWars
             Pitch = .84f,
         };
 
+        /// <summary>Viento para quien juega (o J1): túnica verde menta muy clara y brillo menta.</summary>
+        public static readonly WizardLook WindPlayer = new WizardLook
+        {
+            Name = "TÚ", Element = Element.Wind,
+            Robe = new Color(.72f, .9f, .82f), Flame = new Color(.55f, 1, .8f), Trail = new Color(.7f, 1, .88f),
+            Hud = new Color(.55f, 1, .78f), Light = new Color(.88f, 1, .95f), Marker = FirstMarker, Pitch = 1.18f,
+        };
+
+        /// <summary>Viento para J2: túnica gris celeste y brillo cian.</summary>
+        public static readonly WizardLook WindRival = new WizardLook
+        {
+            Name = "J2", Element = Element.Wind,
+            Robe = new Color(.62f, .8f, .9f), Flame = new Color(.6f, .95f, 1), Trail = new Color(.65f, .95f, 1),
+            Hud = new Color(.6f, .9f, 1), Light = new Color(.88f, .98f, 1), Marker = SecondMarker, Pitch = 1.05f,
+        };
+
+        /// <summary>Rayo para quien juega (o J1): túnica azul noche y brillo amarillo eléctrico.</summary>
+        public static readonly WizardLook LightningPlayer = new WizardLook
+        {
+            Name = "TÚ", Element = Element.Lightning,
+            Robe = new Color(.16f, .17f, .36f), Flame = new Color(1, .86f, .25f), Trail = new Color(1, .9f, .35f),
+            Hud = new Color(1, .86f, .3f), Light = new Color(1, .96f, .6f), Marker = FirstMarker, Pitch = 1.25f,
+        };
+
+        /// <summary>Rayo para J2: túnica violeta oscura y brillo ámbar.</summary>
+        public static readonly WizardLook LightningRival = new WizardLook
+        {
+            Name = "J2", Element = Element.Lightning,
+            Robe = new Color(.27f, .14f, .4f), Flame = new Color(1, .72f, .25f), Trail = new Color(1, .78f, .35f),
+            Hud = new Color(1, .75f, .3f), Light = new Color(1, .9f, .6f), Marker = SecondMarker, Pitch = 1.1f,
+        };
+
         public static readonly WizardLook Sentinel = new WizardLook
         {
             Name = "CENTINELA",
@@ -181,6 +213,8 @@ namespace MagicWars
         {
             if (element == Element.Ice) return second ? IceRival : IcePlayer;
             if (element == Element.Water) return second ? WaterRival : WaterPlayer;
+            if (element == Element.Wind) return second ? WindRival : WindPlayer;
+            if (element == Element.Lightning) return second ? LightningRival : LightningPlayer;
             return second ? Rival : Player;
         }
     }

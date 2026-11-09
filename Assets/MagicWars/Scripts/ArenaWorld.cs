@@ -50,6 +50,10 @@ namespace MagicWars
         /// El rival de la computadora es siempre de fuego.
         /// </summary>
         public static readonly Element[] ChosenElements = { Element.Fire, Element.Fire };
+        /// <summary>Pareja de hechizos elegida para cada puesto (ver <see cref="SpellBook.Pairs"/>); -1 = la predeterminada de su clase.</summary>
+        public static readonly int[] ChosenPairs = { -1, -1 };
+        /// <summary>Materiales de Viento y Rayo (copias de los de piedra y fuego con su color, para no necesitar archivos nuevos).</summary>
+        static Material windRobe, windGlow, windRobe2, windGlow2, boltRobe, boltGlow, boltRobe2, boltGlow2;
 
         public static ArenaMode Mode { get; private set; }
         /// <summary>Raíz de la arena actual y contenedor de objetos temporales (proyectiles, efectos, sonido).</summary>
@@ -80,6 +84,7 @@ namespace MagicWars
             IceWall.Active.Clear();
             WaterPuddle.Active.Clear();
             ChosenElements[0] = ChosenElements[1] = Element.Fire;
+            ChosenPairs[0] = ChosenPairs[1] = -1;
             BattleRoster.Reset();
             ArenaMaps.Reset();
             ShowMenuOnStart = true;
@@ -168,6 +173,23 @@ namespace MagicWars
             WizardLook.WaterRival.FlameMaterial = WaterOrb2;
             WizardLook.WaterPlayer.BeltMaterial = Gold;
             WizardLook.WaterRival.BeltMaterial = RivalRobe;
+            Material Tint(ref Material cache, Material source, Color c, bool glow)
+            {
+                if (cache) return cache;
+                cache = new Material(source) { name = "Mago " + c, color = c };
+                if (glow) cache.SetColor("_EmissionColor", c * 1.4f);
+                return cache;
+            }
+            void Dress(WizardLook look, ref Material robe, ref Material glow)
+            {
+                look.RobeMaterial = Tint(ref robe, Stone, look.Robe, false);
+                look.FlameMaterial = Tint(ref glow, Fire, look.Flame, true);
+                look.BeltMaterial = look.FlameMaterial;
+            }
+            Dress(WizardLook.WindPlayer, ref windRobe, ref windGlow);
+            Dress(WizardLook.WindRival, ref windRobe2, ref windGlow2);
+            Dress(WizardLook.LightningPlayer, ref boltRobe, ref boltGlow);
+            Dress(WizardLook.LightningRival, ref boltRobe2, ref boltGlow2);
             for (int i = 0; i < SlotBands.Length; i++)
             {
                 if (SlotBands[i]) continue;
@@ -222,6 +244,7 @@ namespace MagicWars
             if (mode == ArenaMode.Training)
             {
                 Player = SpawnWizard(root.transform, firstName, Spawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
+                Player.Kit.Pair = ChosenPairs[0];
                 Target(root.transform, new Vector3(-7, 0, 2), false);
                 Target(root.transform, new Vector3(0, 0, 4), false);
                 Target(root.transform, new Vector3(7, 0, 2), false);
@@ -233,6 +256,8 @@ namespace MagicWars
             {
                 Player = SpawnWizard(root.transform, firstName, DuelPlayerSpawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
                 Rival = SpawnWizard(root.transform, "Rival de fuego (IA)", DuelRivalSpawn, Vector3.back, WizardLook.For(second, true), Teams.Rival, false, second);
+                Player.Kit.Pair = ChosenPairs[0];
+                if (mode == ArenaMode.LocalDuel) Rival.Kit.Pair = ChosenPairs[1];
                 if (mode == ArenaMode.LocalDuel)
                 {
                     var ai = Rival.Brain;
@@ -283,6 +308,7 @@ namespace MagicWars
                 var look = WizardLook.ForSlot(place.Element, slot, SlotBand(slot));
                 if (BattleRoster.TeamMode) name += " · equipo " + BattleRoster.TeamTag(place.Team);
                 var wizard = SpawnWizard(root, name, spawn, facing, look, BattleRoster.CombatTeam(slot), place.Human, place.Element);
+                wizard.Kit.Pair = place.Pair;
                 if (place.Human)
                 {
                     ((PlayerWizardInput)wizard.Brain).BattleSlot = slot;
@@ -339,7 +365,7 @@ namespace MagicWars
         /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>
         static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
         {
-            bool ice = element == Element.Ice, water = element == Element.Water;
+            bool ice = element == Element.Ice, water = element == Element.Water, wind = element == Element.Wind, bolt = element == Element.Lightning;
             var obj = new GameObject(name);
             obj.transform.SetParent(root);
             obj.transform.position = position;
@@ -361,12 +387,13 @@ namespace MagicWars
             wizard.Body.SetParent(obj.transform, false);
             Cone("Túnica", .51f, .22f, .95f, new Vector3(0, .18f, 0), look.RobeMaterial, wizard.Body);
             Shape("Cabeza", PrimitiveType.Sphere, new Vector3(0, 1.27f, 0), Vector3.one * .46f, Skin, wizard.Body, false);
-            Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
+            // Viento: ala muy ancha. Rayo: ala normal, pero con puntas en zigzag arriba.
+            Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), wind ? new Vector3(1.38f, .045f, 1.38f) : new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
             Cone("Sombrero", .38f, 0, .8f, new Vector3(0, 1.55f, 0), look.RobeMaterial, wizard.Body);
             // Batalla de magos: banda del color del jugador en el sombrero (se ve desde arriba aunque todos sean del mismo elemento).
             if (look.BandMaterial) Shape("Banda del jugador", PrimitiveType.Cylinder, new Vector3(0, 1.6f, 0), new Vector3(.86f, .05f, .86f), look.BandMaterial, wizard.Body, false);
             Shape("Cinturón", PrimitiveType.Cylinder, new Vector3(0, .66f, 0), new Vector3(.78f, .055f, .78f), look.BeltMaterial ? look.BeltMaterial : Gold, wizard.Body, false);
-            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice || water ? Stone : Gold, wizard.Body, false);
+            Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice || water || wind || bolt ? Stone : Gold, wizard.Body, false);
             // El tamaño del ascua lo anima Wizard (crece cuando el mago avisa de un ataque). En el hielo es un cristal.
             var ember = Shape("Ascua del bastón", ice ? PrimitiveType.Cube : PrimitiveType.Sphere, new Vector3(.48f, 1.48f, .3f), Vector3.one * .24f, look.FlameMaterial, wizard.Body, false);
             if (ice)
@@ -391,7 +418,44 @@ namespace MagicWars
                     Shape("Gota del sombrero", PrimitiveType.Sphere, new Vector3(Mathf.Cos(a) * .27f, 1.6f, Mathf.Sin(a) * .27f), new Vector3(.1f, .14f, .1f), look.FlameMaterial, wizard.Body, false);
                 }
             }
-            wizard.Kit = ice ? obj.AddComponent<IceSpells>() : water ? obj.AddComponent<WaterSpells>() : obj.AddComponent<FireSpells>();
+            if (wind)
+            {
+                // Viento: aspas que giran sobre el bastón y una bufanda larga que ondea hacia atrás.
+                var fan = new GameObject("Aspas del bastón").transform;
+                fan.SetParent(wizard.Body, false);
+                fan.localPosition = new Vector3(.48f, 1.62f, .3f);
+                for (int i = 0; i < 3; i++)
+                {
+                    var blade = Shape("Aspa", PrimitiveType.Cube, Vector3.zero, new Vector3(.5f, .03f, .1f), look.FlameMaterial, fan, false);
+                    blade.transform.localRotation = Quaternion.Euler(0, i * 120, 0);
+                    blade.transform.localPosition = blade.transform.localRotation * new Vector3(.22f, 0, 0);
+                }
+                fan.gameObject.AddComponent<Spinner>().Speed = 520;
+                for (int i = 0; i < 2; i++)
+                {
+                    var scarf = Shape("Bufanda", PrimitiveType.Cube, new Vector3((i == 0 ? -.13f : .13f), 1.0f, -.45f), new Vector3(.12f, .04f, .7f), look.FlameMaterial, wizard.Body, false);
+                    scarf.transform.localRotation = Quaternion.Euler(18 + i * 8, i == 0 ? -12 : 12, 0);
+                }
+            }
+            if (bolt)
+            {
+                // Rayo: puntas en zigzag en el sombrero, pararrayos con anillo y hombreras angulosas.
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = (i * 120 + 30) * Mathf.Deg2Rad;
+                    var spike = Shape("Punta del sombrero", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .2f, 1.95f, Mathf.Sin(a) * .2f), new Vector3(.06f, .34f, .06f), look.FlameMaterial, wizard.Body, false);
+                    spike.transform.localRotation = Quaternion.Euler(Mathf.Sin(a) * 35, 0, -Mathf.Cos(a) * 35);
+                }
+                Shape("Pararrayos", PrimitiveType.Cylinder, new Vector3(.48f, 1.78f, .3f), new Vector3(.035f, .2f, .035f), look.FlameMaterial, wizard.Body, false);
+                Shape("Anillo del pararrayos", PrimitiveType.Cylinder, new Vector3(.48f, 1.7f, .3f), new Vector3(.32f, .015f, .32f), look.FlameMaterial, wizard.Body, false);
+                for (int i = 0; i < 2; i++)
+                {
+                    var pad = Shape("Hombrera", PrimitiveType.Cube, new Vector3(i == 0 ? -.3f : .3f, 1.02f, 0), new Vector3(.2f, .1f, .26f), look.FlameMaterial, wizard.Body, false);
+                    pad.transform.localRotation = Quaternion.Euler(0, 0, i == 0 ? 25 : -25);
+                }
+            }
+            wizard.Kit = ice ? obj.AddComponent<IceSpells>() : water ? obj.AddComponent<WaterSpells>() : wind ? obj.AddComponent<WindSpells>()
+                : bolt ? obj.AddComponent<LightningSpells>() : obj.AddComponent<FireSpells>();
             wizard.Kit.Settings = ElementSettings.Current;
             if (human) wizard.Brain = obj.AddComponent<PlayerWizardInput>();
             else

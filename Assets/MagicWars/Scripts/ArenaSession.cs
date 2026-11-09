@@ -24,8 +24,21 @@ namespace MagicWars
         public bool ClassSelectOpen { get; private set; }
         /// <summary>Modo que empezará al confirmar el elemento.</summary>
         public ArenaMode PendingMode { get; private set; }
-        /// <summary>Elemento resaltado en la selección (fuego, hielo o agua).</summary>
+        /// <summary>Elemento resaltado en la selección (fuego, hielo, agua, viento o rayo).</summary>
         public Element ClassSelection { get; private set; }
+        /// <summary>Pareja de hechizos elegida en la selección para la clase resaltada (-1 = la predeterminada).</summary>
+        public int ClassPair { get; private set; } = -1;
+
+        /// <summary>Selección de clase: cambia la clase resaltada (la pareja vuelve a la predeterminada si cambia de clase).</summary>
+        public void HighlightClass(Element element)
+        {
+            if (element != ClassSelection) ClassPair = -1;
+            ClassSelection = element;
+        }
+
+        public void CycleClassPair(int direction) => ClassPair = SpellBook.Cycle(ClassSelection, ClassPair, direction);
+        public void SwapClassPair() => ClassPair = SpellBook.Swap(ClassPair < 0 ? SpellBook.DefaultPair(ClassSelection) : ClassPair);
+        public void AssignClassSpell(int index, int button) => ClassPair = SpellBook.Assign(ClassSelection, ClassPair, index, button);
         /// <summary>Panel de ajustes (volumen, temblor de cámara, dificultad), abierto desde el menú o la pausa.</summary>
         public bool SettingsOpen { get; private set; }
         /// <summary>Fila resaltada del panel de ajustes (ver <see cref="SettingsRow"/>).</summary>
@@ -36,7 +49,7 @@ namespace MagicWars
         /// <summary>Falso durante la prueba automática con teclado: los mandos reales no tocan el menú.</summary>
         public static bool PadsInMenu = true;
 
-        public static readonly Element[] Selectable = { Element.Fire, Element.Ice, Element.Water };
+        public static readonly Element[] Selectable = { Element.Fire, Element.Ice, Element.Water, Element.Wind, Element.Lightning };
 
         /// <summary>Elemento anterior (-1) o siguiente (+1) de la lista, sin dar la vuelta.</summary>
         public static Element Step(Element element, int direction)
@@ -167,6 +180,7 @@ namespace MagicWars
             LocalPlayers.SoloUsesPad = pad != null;
             PendingMode = mode;
             ClassSelection = ArenaWorld.ChosenElements[0];
+            ClassPair = ArenaWorld.ChosenPairs[0];
             MenuOpen = false;
             LobbyOpen = false;
             ClassSelectOpen = true;
@@ -177,6 +191,8 @@ namespace MagicWars
         public void ConfirmClass(Element element)
         {
             if (!ClassSelectOpen) return;
+            // Con las teclas 1 a 5 (otra clase) se entra con la pareja predeterminada; con Enter, con la que se ve.
+            ArenaWorld.ChosenPairs[0] = element == ClassSelection ? ClassPair : -1;
             ArenaWorld.ChosenElements[0] = element;
             ClassSelectOpen = false;
             ChooseMode(PendingMode);
@@ -331,6 +347,11 @@ namespace MagicWars
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) { ConfirmClass(Element.Fire); return; }
                 if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) { ConfirmClass(Element.Ice); return; }
                 if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) { ConfirmClass(Element.Water); return; }
+                if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) { ConfirmClass(Element.Wind); return; }
+                if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) { ConfirmClass(Element.Lightning); return; }
+                if (keys.zKey.wasPressedThisFrame) CycleClassPair(-1);
+                if (keys.cKey.wasPressedThisFrame) CycleClassPair(1);
+                if (keys.tabKey.wasPressedThisFrame) SwapClassPair();
                 left = keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame;
                 right = keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame;
                 confirm = keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame;
@@ -343,10 +364,13 @@ namespace MagicWars
                 right |= pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame;
                 confirm |= pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame;
                 back |= pad.buttonEast.wasPressedThisFrame;
+                if (pad.rightStick.left.wasPressedThisFrame) CycleClassPair(-1);
+                if (pad.rightStick.right.wasPressedThisFrame) CycleClassPair(1);
+                if (pad.buttonNorth.wasPressedThisFrame) SwapClassPair();
             }
             if (back) { OpenMenu(); return; }
-            if (left) ClassSelection = Step(ClassSelection, -1);
-            if (right) ClassSelection = Step(ClassSelection, 1);
+            if (left) HighlightClass(Step(ClassSelection, -1));
+            if (right) HighlightClass(Step(ClassSelection, 1));
             if (confirm) ConfirmClass(ClassSelection);
         }
 
@@ -500,11 +524,15 @@ namespace MagicWars
                 if (enter) { if (StartBattle()) return; continue; }
                 if (own >= 0)
                 {
+                    if (k.zKey.wasPressedThisFrame) BattleRoster.CyclePair(own, -1);
+                    if (k.cKey.wasPressedThisFrame) BattleRoster.CyclePair(own, 1);
+                    if (k.tabKey.wasPressedThisFrame) BattleRoster.SwapPair(own);
                     if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) BattleRoster.StepElement(own, -1);
                     if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) BattleRoster.StepElement(own, 1);
                     if (k.backspaceKey.wasPressedThisFrame) BattleRoster.Leave(own);
                 }
                 if (k.bKey.wasPressedThisFrame) BattleRoster.AddBot();
+                if (k.nKey.wasPressedThisFrame) BattleRoster.CyclePair(BattleRoster.BotCursor, 1);
                 if (k.fKey.wasPressedThisFrame) BattleRoster.ToggleFormat();
                 if (k.vKey.wasPressedThisFrame) BattleRoster.CycleGoal();
                 if (k.tKey.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
@@ -541,6 +569,10 @@ namespace MagicWars
                 if (pad.leftStickButton.wasPressedThisFrame) BattleRoster.CycleGoal();
                 if (pad.rightTrigger.wasPressedThisFrame) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
                 if (pad.rightStickButton.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.Balance();
+                // Stick derecho ◄ ►: pareja de hechizos del bot elegido o, si no hay un bot elegido, la propia.
+                int pairTarget = BattleRoster.BotCursor >= 0 ? BattleRoster.BotCursor : slot;
+                if (pad.rightStick.left.wasPressedThisFrame) BattleRoster.CyclePair(pairTarget, -1);
+                if (pad.rightStick.right.wasPressedThisFrame) BattleRoster.CyclePair(pairTarget, 1);
                 if (pad.rightStick.up.wasPressedThisFrame) BattleRoster.ToggleMap();
                 if (pad.rightStick.down.wasPressedThisFrame) BattleRoster.SetRotateMaps(!BattleRoster.RotateMaps);
                 if (pad.leftTrigger.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : slot);

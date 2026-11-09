@@ -289,6 +289,8 @@ namespace MagicWars
                 if (fizzle) puddle.Fizzle(); else ArenaWorld.Dispose(puddle.gameObject);
             }
             WaterPuddle.Active.Clear();
+            // Hechizos nuevos: cuchillas, remolinos, corrientes, balizas y rayos.
+            SpellEffects.ClearAll();
         }
     }
 }

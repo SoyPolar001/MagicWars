@@ -22,6 +22,7 @@ namespace MagicWars.Testing
         public static TestSuite Suite = TestSuite.Battle;
         /// <summary>Serie de la copa en lugar de la de la batalla.</summary>
         public static bool CupSuite { get => Suite == TestSuite.Cup; set => Suite = value ? TestSuite.Cup : TestSuite.Battle; }
+        List<ArenaMapId> firstCupMaps = new List<ArenaMapId>();
 
         /// <summary>Los gatillos del mando virtual son ejes: se pulsan a fondo y se sueltan.</summary>
         IEnumerator PadTrigger(int pad, bool right)
@@ -30,6 +31,18 @@ namespace MagicWars.Testing
             yield return new WaitForSecondsRealtime(.1f);
             padStates[pad] = default;
             yield return new WaitForSecondsRealtime(.1f);
+        }
+
+        /// <summary>Pasa a la ronda siguiente con Enter y, en la copa con arenas alternas, comprueba la arena: la otra tras una ronda decidida, la misma tras un empate.</summary>
+        IEnumerator NextRoundChecked(DuelMatch match)
+        {
+            var before = ArenaMaps.Current;
+            bool draw = match.Draw;
+            var expected = match.NextMap;
+            yield return KeyTap(Key.Enter);
+            if (match.RotateMaps)
+                Check(ArenaMaps.Current == expected && (draw ? expected == before : expected != before),
+                    (draw ? "Tras el empate se repite la arena: " : "Ronda decidida: la siguiente es en ") + ArenaMaps.Name(expected));
         }
 
         /// <summary>Quién es cada mago (dispositivo, elemento y equipo) para comprobar que no cambia entre rondas.</summary>
@@ -124,6 +137,8 @@ namespace MagicWars.Testing
             yield return KeyTap(Key.V);
             Check(BattleRoster.CupGoal == 2, "V otra vez: meta 2");
             yield return KeyTap(Key.T);
+            yield return KeyTap(Key.K);
+            Check(BattleRoster.RotateMaps, "K: arenas alternas");
             var teamA = Enumerable.Range(0, 6).Where(i => BattleRoster.Slots[i].Team == 0).ToList();
             Check(BattleRoster.TeamMode && BattleRoster.TeamSize(0) == 3 && BattleRoster.TeamSize(1) == 3 && BattleRoster.Slots[0].Team == 0 && teamA.Count(i => BattleRoster.Slots[i].Kind == SlotKind.Bot) == 2,
                 "T: equipos repartidos de forma equilibrada: tú y dos bots (" + string.Join(", ", teamA.Select(BattleRoster.Label)) + ") contra tres bots");
@@ -183,7 +198,7 @@ namespace MagicWars.Testing
             yield return Wait(1f);
             yield return Shot("05-fin-ronda-1");
             int round = match.Round;
-            yield return KeyTap(Key.Enter);
+            yield return NextRoundChecked(match);
             Check(match.Round == (match.Replay ? round : round + 1), "Enter: siguiente ronda");
             CheckNewRound(match, ids, "Ronda " + match.Round);
             yield return Until(() => match.State == RoundState.Fight, 4);
@@ -195,7 +210,7 @@ namespace MagicWars.Testing
             Check(match.State == RoundState.Over && match.Draw && match.TeamWins.SequenceEqual(scoreBefore) && !match.CupOver, "Los dos últimos equipos caen a la vez: empate y nadie suma puntos");
             yield return Wait(1f);
             yield return Shot("06-empate-se-repite");
-            yield return KeyTap(Key.Enter);
+            yield return NextRoundChecked(match);
             Check(match.Round == drawRound && match.Replay, "Tras el empate se repite la ronda " + drawRound + " (mismo número, marcada como repetición)");
             CheckNewRound(match, ids, "Repetición");
             NoteScore(match);
@@ -215,10 +230,11 @@ namespace MagicWars.Testing
                 NoteScore(match);
                 if (match.CupOver) break;
                 yield return Wait(1f);
-                yield return KeyTap(Key.Enter);
+                yield return NextRoundChecked(match);
                 CheckNewRound(match, ids, "Ronda " + match.Round + (match.Replay ? " (repite)" : ""));
                 yield return Until(() => match.State == RoundState.Fight, 4);
             }
+            firstCupMaps = match.MapHistory.ToList();
             Check(match.CupOver && match.WinnerTeam >= 0 && match.TeamWins[match.WinnerTeam] == 2 && match.TeamWins[1 - match.WinnerTeam] < 2 && !match.CanRematch,
                 "Un equipo llega a 2 victorias: campeón de la copa (" + BattleRoster.TeamTag(match.WinnerTeam) + ")");
             yield return Wait(1.1f);
@@ -238,6 +254,7 @@ namespace MagicWars.Testing
             yield return KeyTap(Key.Backspace);
             Check(Session.BattleLobbyOpen && BattleRoster.IsCup && BattleRoster.CupGoal == 2 && BattleRoster.TeamMode && BattleRoster.Count == 6 && BattleRoster.Slots[0].Element == Element.Water,
                 "Retroceso: vuelta a la sala con el mismo grupo, equipos y copa a 2");
+            Note("Arenas de la primera copa: " + string.Join(" → ", firstCupMaps.Select(m => ArenaMaps.Get(m).Short)));
         }
 
         /// <summary>

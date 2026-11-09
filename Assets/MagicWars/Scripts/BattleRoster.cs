@@ -19,6 +19,9 @@ namespace MagicWars
         public Element Element = Element.Fire;
         /// <summary>Equipo en el modo por equipos: 0 = ▲ Triángulo, 1 = ■ Cuadrado.</summary>
         public int Team;
+        /// <summary>Pareja de hechizos equipada (ver <see cref="SpellBook.Pairs"/>); -1 = la predeterminada de su clase.</summary>
+        public int Pair = -1;
+        public int PairIndex => Pair < 0 ? SpellBook.DefaultPair(Element) : Pair;
         public bool Human => Kind == SlotKind.Keyboard || Kind == SlotKind.Pad;
         public bool Taken => Kind != SlotKind.Empty;
     }
@@ -102,7 +105,7 @@ namespace MagicWars
 
         public static void Reset()
         {
-            foreach (var slot in Slots) { slot.Kind = SlotKind.Empty; slot.Pad = null; slot.Element = Element.Fire; slot.Team = 0; }
+            foreach (var slot in Slots) { slot.Kind = SlotKind.Empty; slot.Pad = null; slot.Element = Element.Fire; slot.Team = 0; slot.Pair = -1; }
             Cursor = -1;
             Format = BattleFormat.Quick;
             CupGoal = DefaultGoal;
@@ -237,6 +240,7 @@ namespace MagicWars
             int slot = FirstFree();
             if (slot < 0) { Say("La batalla está completa: 6 de 6 lugares", true); return -1; }
             Slots[slot].Team = SmallerTeam();
+            Slots[slot].Pair = -1;
             Slots[slot].Kind = SlotKind.Keyboard;
             Slots[slot].Pad = null;
             Say(Label(slot) + " se une con teclado y ratón" + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
@@ -253,6 +257,7 @@ namespace MagicWars
             int slot = FirstFree();
             if (slot < 0) { Say("La batalla está completa: 6 de 6 lugares", true); return -1; }
             Slots[slot].Team = SmallerTeam();
+            Slots[slot].Pair = -1;
             Slots[slot].Kind = SlotKind.Pad;
             Slots[slot].Pad = pad;
             Say(Label(slot) + " se une con " + pad.displayName + (TeamMode ? " · equipo " + TeamTag(Slots[slot].Team) : ""));
@@ -294,6 +299,7 @@ namespace MagicWars
             }
             int before = Bots;
             Slots[slot].Team = SmallerTeam();
+            Slots[slot].Pair = -1;
             Slots[slot].Kind = SlotKind.Bot;
             Slots[slot].Pad = null;
             Slots[slot].Element = element ?? ArenaSession.Selectable[before % ArenaSession.Selectable.Length];
@@ -313,16 +319,45 @@ namespace MagicWars
             return true;
         }
 
+        /// <summary>Cambia la clase; la pareja de hechizos vuelve a la predeterminada de la nueva clase.</summary>
         public static void SetElement(int slot, Element element)
         {
             if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            if (Slots[slot].Element != element) Slots[slot].Pair = -1;
             Slots[slot].Element = element;
+        }
+
+        /// <summary>Pareja de hechizos siguiente (+1) o anterior (-1) de un lugar.</summary>
+        public static void CyclePair(int slot, int direction)
+        {
+            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            var s = Slots[slot];
+            s.Pair = SpellBook.Cycle(s.Element, s.Pair, direction);
+            Say(Label(slot) + ": " + SpellBook.PairName(s.Element, s.Pair));
+        }
+
+        /// <summary>Intercambia los botones principal y secundario de un lugar.</summary>
+        public static void SwapPair(int slot)
+        {
+            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            var s = Slots[slot];
+            s.Pair = SpellBook.Swap(s.PairIndex);
+            Say(Label(slot) + ": " + SpellBook.PairName(s.Element, s.Pair));
+        }
+
+        /// <summary>Pone el hechizo <paramref name="index"/> (0..2) de su clase en el botón <paramref name="button"/> (0 principal, 1 secundario).</summary>
+        public static void AssignSpell(int slot, int index, int button)
+        {
+            if (slot < 0 || slot >= Size || !Slots[slot].Taken) return;
+            var s = Slots[slot];
+            s.Pair = SpellBook.Assign(s.Element, s.Pair, index, button);
+            Say(Label(slot) + ": " + SpellBook.PairName(s.Element, s.Pair));
         }
 
         public static void StepElement(int slot, int direction)
         {
             if (slot < 0 || slot >= Size || !Slots[slot].Taken || direction == 0) return;
-            Slots[slot].Element = ArenaSession.Step(Slots[slot].Element, direction);
+            SetElement(slot, ArenaSession.Step(Slots[slot].Element, direction));
         }
 
         /// <summary>Cambia de elemento dando la vuelta (para los bots).</summary>
@@ -331,7 +366,7 @@ namespace MagicWars
             if (slot < 0 || slot >= Size || !Slots[slot].Taken || direction == 0) return;
             var list = ArenaSession.Selectable;
             int i = System.Array.IndexOf(list, Slots[slot].Element);
-            Slots[slot].Element = list[((i < 0 ? 0 : i) + direction + list.Length) % list.Length];
+            SetElement(slot, list[((i < 0 ? 0 : i) + direction + list.Length) % list.Length]);
         }
 
         /// <summary>Resalta el participante siguiente (+1) o anterior (-1): personas y bots.</summary>

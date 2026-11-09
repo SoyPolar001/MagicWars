@@ -472,9 +472,38 @@ namespace MagicWars.Editor
             Require(JsonUtility.ToJson(ElementSettings.Fire) == JsonUtility.ToJson(new FireValues()) &&
                     JsonUtility.ToJson(ElementSettings.Ice) == JsonUtility.ToJson(new IceValues()),
                 "Fire and ice keep their current values");
-            Require(ArenaSession.Selectable.Length == 3 && ArenaSession.Selectable[2] == Element.Water &&
-                    ArenaSession.Step(Element.Fire, 1) == Element.Ice && ArenaSession.Step(Element.Ice, 1) == Element.Water && ArenaSession.Step(Element.Water, 1) == Element.Water,
-                "Water is the third selectable element (right arrow: fire → ice → water)");
+            Require(ArenaSession.Selectable.Length == 5 && ArenaSession.Selectable[2] == Element.Water && ArenaSession.Selectable[3] == Element.Wind && ArenaSession.Selectable[4] == Element.Lightning &&
+                    ArenaSession.Step(Element.Fire, 1) == Element.Ice && ArenaSession.Step(Element.Ice, 1) == Element.Water && ArenaSession.Step(Element.Water, 1) == Element.Wind &&
+                    ArenaSession.Step(Element.Lightning, 1) == Element.Lightning,
+                "Five selectable classes (right arrow: fire → ice → water → wind → lightning)");
+            // Etapa 8: quince hechizos, tres por clase, con nombre y descripción; parejas predeterminadas; los seis de siempre sin cambios.
+            int spells = 0;
+            foreach (var element in ArenaSession.Selectable)
+            {
+                var three = SpellBook.ForElement(element);
+                Require(three.Length == 3 && three[0] != three[1] && three[1] != three[2] && three[0] != three[2], ElementSettings.Name(element) + " has three distinct spells");
+                foreach (var id in three)
+                {
+                    var info = SpellBook.Get(id);
+                    Require(info.Element == element && !string.IsNullOrEmpty(info.Name) && !string.IsNullOrEmpty(info.Info()) && info.Cooldown() > 0, info.Name + " has a name, a description and a cooldown");
+                    spells++;
+                }
+            }
+            Require(spells == 15, "Fifteen spells in total");
+            Require(SpellBook.SlotSpell(Element.Fire, -1, 0) == SpellId.Fireball && SpellBook.SlotSpell(Element.Fire, -1, 1) == SpellId.EmberSeal &&
+                    SpellBook.SlotSpell(Element.Ice, -1, 0) == SpellId.IceShard && SpellBook.SlotSpell(Element.Ice, -1, 1) == SpellId.IceWall &&
+                    SpellBook.SlotSpell(Element.Water, -1, 0) == SpellId.WaterPulse && SpellBook.SlotSpell(Element.Water, -1, 1) == SpellId.Puddle &&
+                    SpellBook.SlotSpell(Element.Wind, -1, 0) == SpellId.AirBlade && SpellBook.SlotSpell(Element.Wind, -1, 1) == SpellId.Whirlwind &&
+                    SpellBook.SlotSpell(Element.Lightning, -1, 0) == SpellId.Spark && SpellBook.SlotSpell(Element.Lightning, -1, 1) == SpellId.ChainLightning,
+                "Default pairs: the original two for fire, ice and water; blade + whirlwind for wind; spark + chain for lightning");
+            bool allPairsDistinct = true;
+            foreach (var element in ArenaSession.Selectable)
+                for (int pair = 0; pair < SpellBook.Pairs.Length; pair++)
+                    allPairsDistinct &= SpellBook.SlotSpell(element, pair, 0) != SpellBook.SlotSpell(element, pair, 1) && SpellBook.Swap(SpellBook.Swap(pair)) == pair;
+            Require(allPairsDistinct, "Every equippable pair has two different spells and swapping twice restores it");
+            var F8 = ElementSettings.Fire; var I8 = ElementSettings.Ice; var A8 = ElementSettings.Water;
+            Require(F8.DanoBola == 35 && F8.RecargaBola == .38f && F8.DanoSello == 65 && I8.DanoEsquirla == 20 && I8.VidaMuro == 160 && A8.DanoPulso == 12 && A8.Empuje == 2.4f && A8.RadioCharco == 1.5f,
+                "The six original spells keep their values");
 
             ArenaWorld.ChosenElements[0] = Element.Water;
             ArenaWorld.Restart(ArenaMode.Training);

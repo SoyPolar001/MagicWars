@@ -377,11 +377,18 @@ namespace MagicWars.Testing
             for (float end = Time.realtimeSinceStartup + .4f; Time.realtimeSinceStartup < end;) { off = Mathf.Max(off, cam.LastShakeOffset); yield return null; }
             Check("Temblor al 100 %: la cámara tiembla en un golpe fuerte", on > .05f, $"desplazamiento máximo {on:0.000} m");
             Check("Temblor al 0 %: la cámara no se mueve nada", off == 0, $"desplazamiento máximo {off:0.000} m");
-            GameSettings.SetShake(.5f);
-            float half = 0;
+            // Al 50 %: se compara la amplitud que aplica la cámara (sin el ruido aleatorio, que hacía variar la medida entre pruebas).
+            yield return Wait(.8f);
+            GameSettings.SetShake(1);
             ArenaCamera.Shake(1);
-            for (float end = Time.realtimeSinceStartup + .4f; Time.realtimeSinceStartup < end;) { half = Mathf.Max(half, cam.LastShakeOffset); yield return null; }
-            Check("Temblor al 50 %: la mitad de desplazamiento aproximadamente", half > on * .3f && half < on * .7f, $"{half:0.000} m frente a {on:0.000} m");
+            yield return null;
+            float full = cam.LastShakeAmplitude;
+            yield return Wait(.8f);
+            GameSettings.SetShake(.5f);
+            ArenaCamera.Shake(1);
+            yield return null;
+            float half = cam.LastShakeAmplitude;
+            Check("Temblor al 50 %: la mitad de amplitud", full > 0 && Mathf.Abs(half / full - .5f) < .08f, $"{half:0.000} m frente a {full:0.000} m");
             GameSettings.SetShake(1);
 
             // Dificultad: el jugador (fuego) se queda quieto; se mide cómo juega el rival.

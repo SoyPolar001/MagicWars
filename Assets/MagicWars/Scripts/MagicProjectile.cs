@@ -3,12 +3,14 @@ using UnityEngine;
 
 namespace MagicWars
 {
-    public enum ProjectileKind { Fireball, SentinelShot, IceShard, WaterPulse }
+    public enum ProjectileKind { Fireball, SentinelShot, IceShard, WaterPulse, EmberShard, Spark }
 
     public sealed class MagicProjectile : MonoBehaviour
     {
         /// <summary>Disparos de cada tipo que han chocado con una cobertura o un muro de la arena (para observar partidas).</summary>
         public static readonly int[] CoverHits = new int[16];
+        /// <summary>Brasas del abanico que atravesaron a un rival ya alcanzado por otra brasa del mismo lanzamiento.</summary>
+        public static int GroupSkips;
         public const float HostileSpeed = 7, Lifetime = 2.2f, Radius = .18f;
         public const int HostileDamage = 25;
         /// <summary>Proyectiles en vuelo (la IA los mira para decidir si esquiva).</summary>
@@ -28,6 +30,10 @@ namespace MagicWars
         /// <summary>Metros que empuja al mago alcanzado (pulso de agua).</summary>
         public float PushDistance { get; private set; }
         public WizardLook Look { get; private set; }
+        /// <summary>Registro de impactos compartido por las brasas de un mismo abanico: cada objetivo, un impacto por lanzamiento.</summary>
+        public HashSet<IDamageable> HitGroup;
+        /// <summary>Remolinos que ya lo han desviado (cada uno, una vez).</summary>
+        public readonly HashSet<Whirlwind> DeflectedBy = new HashSet<Whirlwind>();
         Vector3 direction, baseScale;
         Collider owner;
         float remaining = Lifetime;
@@ -50,14 +56,17 @@ namespace MagicWars
         {
             look ??= kind == ProjectileKind.Fireball ? WizardLook.Player : kind == ProjectileKind.IceShard ? WizardLook.IcePlayer : kind == ProjectileKind.WaterPulse ? WizardLook.WaterPlayer : WizardLook.Sentinel;
             bool fireball = kind == ProjectileKind.Fireball, shard = kind == ProjectileKind.IceShard, pulse = kind == ProjectileKind.WaterPulse;
-            var material = look.FlameMaterial ? look.FlameMaterial : (fireball ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : pulse ? ArenaWorld.WaterOrb : ArenaWorld.Red);
+            bool ember = kind == ProjectileKind.EmberShard, spark = kind == ProjectileKind.Spark;
+            var material = look.FlameMaterial ? look.FlameMaterial : (fireball || ember ? ArenaWorld.Fire : shard ? ArenaWorld.IceCrystal : pulse ? ArenaWorld.WaterOrb : ArenaWorld.Red);
             direction.y = 0;
             direction = direction.sqrMagnitude > 0 ? direction.normalized : Vector3.forward;
             // La esquirla es un cristal alargado que gira; el pulso de agua, una gota ancha y aplastada que ondula.
-            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : pulse ? new Vector3(.5f, .26f, .36f) : Vector3.one * (fireball ? .4f : .3f);
-            string label = fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : pulse ? "Pulso de agua" : "Pulso del centinela";
-            var obj = ArenaWorld.Shape(label, shard ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
+            // La brasa del abanico es pequeña; la chispa, una aguja fina y alargada.
+            Vector3 scale = shard ? new Vector3(.17f, .17f, .55f) : pulse ? new Vector3(.5f, .26f, .36f) : ember ? Vector3.one * .2f : spark ? new Vector3(.09f, .09f, .62f) : Vector3.one * (fireball ? .4f : .3f);
+            string label = fireball ? "Bola de fuego" : shard ? "Esquirla de hielo" : pulse ? "Pulso de agua" : ember ? "Brasa del abanico" : spark ? "Chispa" : "Pulso del centinela";
+            var obj = ArenaWorld.Shape(label, shard || spark ? PrimitiveType.Cube : PrimitiveType.Sphere, position, scale, material, ArenaWorld.Runtime, false);
             if (shard) obj.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0, 0, 45);
+            if (spark) obj.transform.rotation = Quaternion.LookRotation(direction);
             if (pulse) obj.transform.rotation = Quaternion.LookRotation(direction);
             obj.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var projectile = obj.AddComponent<MagicProjectile>();
@@ -81,6 +90,16 @@ namespace MagicWars
                     projectile.PushDistance = water.Empuje;
                     projectile.remaining = water.AlcancePulso / Mathf.Max(.1f, water.VelocidadPulso);
                     break;
+                case ProjectileKind.EmberShard:
+                    var fan = ElementSettings.Fire;
+                    projectile.Speed = fan.VelocidadAbanico; projectile.Damage = fan.DanoAbanico; projectile.Element = Element.Fire;
+                    projectile.remaining = fan.AlcanceAbanico / Mathf.Max(.1f, fan.VelocidadAbanico);
+                    break;
+                case ProjectileKind.Spark:
+                    var bolt = ElementSettings.Lightning;
+                    projectile.Speed = bolt.VelocidadChispa; projectile.Damage = bolt.DanoChispa; projectile.Element = Element.Lightning;
+                    projectile.remaining = bolt.AlcanceChispa / Mathf.Max(.1f, bolt.VelocidadChispa);
+                    break;
                 default:
                     projectile.Speed = HostileSpeed; projectile.Damage = HostileDamage; projectile.Element = Element.Neutral;
                     break;
@@ -95,6 +114,22 @@ namespace MagicWars
         }
 
         void OnDestroy() { Active.Remove(this); }
+
+        /// <summary>Remolino: cambia la trayectoria (una vez por remolino) sin cambiar de bando.</summary>
+        public void Deflect(Vector3 newDirection, Whirlwind by)
+        {
+            newDirection.y = 0;
+            if (newDirection.sqrMagnitude < .001f) return;
+            direction = newDirection.normalized;
+            DeflectedBy.Add(by);
+            Deflections++;
+            owner = null; // ya puede alcanzar a quien lo lanzó
+            if (Kind == ProjectileKind.IceShard || Kind == ProjectileKind.Spark || Kind == ProjectileKind.WaterPulse)
+                transform.rotation = Quaternion.LookRotation(direction) * (Kind == ProjectileKind.IceShard ? Quaternion.Euler(0, 0, 45) : Quaternion.identity);
+        }
+
+        /// <summary>Veces que lo ha desviado un remolino.</summary>
+        public int Deflections { get; private set; }
 
         void AddTrail()
         {
@@ -169,6 +204,8 @@ namespace MagicWars
                     if (damageable is Wizard wizard && wizard.IsDodging) continue;
                     // Los magos del mismo bando no se estorban.
                     if (damageable is Wizard && damageable.Team == Team) continue;
+                    // Abanico: un objetivo ya alcanzado por otra brasa del mismo lanzamiento no recibe otro impacto (la brasa sigue).
+                    if (HitGroup != null && damageable is Wizard && HitGroup.Contains(damageable)) { GroupSkips++; continue; }
                 }
                 if (hits[i].distance < bestDistance) { bestDistance = hits[i].distance; best = i; }
             }
@@ -189,8 +226,13 @@ namespace MagicWars
             var target = hit.collider.GetComponentInParent<IDamageable>();
             // Estadística para observar partidas: disparos que acaban en una cobertura (no en un personaje ni en un muro de hielo).
             if (target == null) CoverHits[(int)Kind]++;
-            if (target != null && (target is IceWall || target.Team != Team))
+            // Abanico: el muro de hielo también recibe un solo impacto por lanzamiento (las demás brasas se apagan contra él).
+            bool repeated = HitGroup != null && target is IceWall && HitGroup.Contains(target);
+            if (target != null && !repeated && (target is IceWall || target.Team != Team))
+            {
                 damaged = CombatRules.Hit(target, Damage, direction, Team, Element, SlowAmount, SlowDuration, PushDistance);
+                HitGroup?.Add(target);
+            }
             // Los golpes a magos y muros ya suenan en su propio código.
             ImpactEffect(point, damaged, target is Wizard || target is IceWall);
             Remove();
