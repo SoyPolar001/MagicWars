@@ -101,8 +101,8 @@ namespace MagicWars.Testing
             GameSettings.Load();
             Check("Perfil de prueba vacío: valores originales", GameSettings.AreDefaults && !GameSettings.LoadedFromDisk);
             Check("Al iniciar se muestra el menú de modos", Session && Session.MenuOpen);
-            yield return Tap(Key.Digit4);
-            Check("Tecla 4: ajustes abiertos", Session.SettingsOpen);
+            yield return Tap(Key.Digit5);
+            Check("Tecla 5: ajustes abiertos", Session.SettingsOpen);
             Shot("s1-ajustes-originales");
             for (int i = 0; i < 7; i++) yield return Tap(Key.LeftArrow);
             yield return Tap(Key.DownArrow);
@@ -129,7 +129,7 @@ namespace MagicWars.Testing
             Check("Al reabrir: volumen 30 %, temblor 0 %, Difícil", Near(GameSettings.Volume, .3f) && GameSettings.Shake == 0 && GameSettings.Difficulty == AIDifficulty.Dificil,
                 $"{GameSettings.Percent(GameSettings.Volume)}, {GameSettings.Percent(GameSettings.Shake)}, {GameSettings.Name(GameSettings.Difficulty)}");
             Check("Al reabrir: el volumen guardado se aplica al sonido", Near(AudioListener.volume, .3f), $"AudioListener.volume {AudioListener.volume:0.00}");
-            yield return Tap(Key.Digit4);
+            yield return Tap(Key.Digit5);
             yield return Wait(.2f);
             Shot("s3-ajustes-al-reabrir");
             yield return Tap(Key.Escape);
@@ -155,7 +155,7 @@ namespace MagicWars.Testing
         IEnumerator Restored()
         {
             Check("Al reabrir otra vez: valores originales guardados en disco", GameSettings.LoadedFromDisk && GameSettings.AreDefaults);
-            yield return Tap(Key.Digit4);
+            yield return Tap(Key.Digit5);
             yield return Wait(.2f);
             Shot("s5-ajustes-tercer-arranque");
             yield return Tap(Key.Escape);
@@ -174,7 +174,7 @@ namespace MagicWars.Testing
                 else yield return Tap(Key.Escape);
             }
             if (Session.SettingsOpen) yield return Tap(Key.Escape);
-            yield return Tap(Key.Digit5);
+            yield return Tap(Key.Digit6);
         }
 
         /// <summary>Pide un clic real en un botón (lo envía un script externo a la ventana) y espera su efecto.</summary>

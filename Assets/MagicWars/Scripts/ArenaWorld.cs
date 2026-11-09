@@ -6,13 +6,15 @@ using UnityEngine.Rendering;
 
 namespace MagicWars
 {
-    public enum ArenaMode { Training, Duel, LocalDuel }
+    public enum ArenaMode { Training, Duel, LocalDuel, Battle }
 
     public static class ArenaWorld
     {
         public static Material Stone, DarkStone, Gold, Fire, Robe, Skin, Teal, Red, RivalRobe, RivalFire;
         public static Material IceRobe, IceCrystal, IceRobe2, IceCrystal2, WallIce;
         public static Material WaterRobe, WaterOrb, WaterRobe2, WaterOrb2;
+        /// <summary>Bandas de color de J1 a J6 (se crean a partir del material de fuego, que ya incluye la emisión).</summary>
+        static readonly Material[] SlotBands = new Material[BattleRoster.Size];
         public static readonly Vector3 Spawn = new Vector3(0, 0, -4);
         public static readonly Vector3 DuelPlayerSpawn = new Vector3(0, 0, -6.5f);
         public static readonly Vector3 DuelRivalSpawn = new Vector3(0, 0, 6.5f);
@@ -78,6 +80,7 @@ namespace MagicWars
             IceWall.Active.Clear();
             WaterPuddle.Active.Clear();
             ChosenElements[0] = ChosenElements[1] = Element.Fire;
+            BattleRoster.Reset();
             ShowMenuOnStart = true;
             ArenaSession.MenuPadOnly = null;
             LocalPlayers.Reset();
@@ -164,6 +167,21 @@ namespace MagicWars
             WizardLook.WaterRival.FlameMaterial = WaterOrb2;
             WizardLook.WaterPlayer.BeltMaterial = Gold;
             WizardLook.WaterRival.BeltMaterial = RivalRobe;
+            for (int i = 0; i < SlotBands.Length; i++)
+            {
+                if (SlotBands[i]) continue;
+                Color c = BattleRoster.ColorOf(i);
+                SlotBands[i] = new Material(Fire) { name = "Banda " + BattleRoster.Label(i), color = c };
+                SlotBands[i].SetColor("_EmissionColor", c * 1.2f);
+            }
+        }
+
+        /// <summary>Material de la banda de color de un lugar de la batalla (J1 a J6).</summary>
+        public static Material SlotBand(int slot)
+        {
+            slot = Mathf.Clamp(slot, 0, SlotBands.Length - 1);
+            if (!SlotBands[slot]) Materials();
+            return SlotBands[slot];
         }
 
         public static GameObject Build() => Build(ArenaMode.Training);
@@ -174,7 +192,7 @@ namespace MagicWars
             Mode = mode;
             Wizards.Clear();
             Rival = null;
-            var root = new GameObject(mode == ArenaMode.LocalDuel ? "MAGIC WARS - Duelo local" : mode == ArenaMode.Duel ? "MAGIC WARS - Duelo de práctica" : "MAGIC WARS - Patio de las brasas");
+            var root = new GameObject(mode == ArenaMode.Battle ? "MAGIC WARS - Batalla de magos" : mode == ArenaMode.LocalDuel ? "MAGIC WARS - Duelo local" : mode == ArenaMode.Duel ? "MAGIC WARS - Duelo de práctica" : "MAGIC WARS - Patio de las brasas");
             Root = root;
             Runtime = new GameObject("Efectos y proyectiles").transform;
             Runtime.SetParent(root.transform);
@@ -227,6 +245,7 @@ namespace MagicWars
                 Target(root.transform, new Vector3(-7, 0, 6), true);
                 Target(root.transform, new Vector3(7, 0, 6), true);
             }
+            else if (mode == ArenaMode.Battle) BuildBattle(root.transform);
             else
             {
                 Player = SpawnWizard(root.transform, firstName, DuelPlayerSpawn, Vector3.forward, WizardLook.For(first, false), Teams.Player, true, first);
@@ -263,6 +282,36 @@ namespace MagicWars
             return root;
         }
 
+        /// <summary>
+        /// Batalla de magos: un mago por cada lugar ocupado de la sala (personas y bots), cada uno en su propio bando.
+        /// Los puntos de inicio se reparten por orden para que siempre queden separados.
+        /// </summary>
+        static void BuildBattle(Transform root)
+        {
+            Wizard keyboard = null, firstHuman = null;
+            int order = 0;
+            for (int slot = 0; slot < BattleRoster.Size; slot++)
+            {
+                var place = BattleRoster.Slots[slot];
+                if (!place.Taken) continue;
+                Vector3 spawn = BattleRoster.Spawns[order++ % BattleRoster.Spawns.Length];
+                Vector3 facing = -new Vector3(spawn.x, 0, spawn.z);
+                facing = facing.sqrMagnitude > .01f ? facing.normalized : Vector3.forward;
+                string element = ElementSettings.Name(place.Element);
+                string name = BattleRoster.Label(slot) + " · " + (place.Human ? element + (place.Kind == SlotKind.Keyboard ? " (teclado y ratón)" : " (mando)") : "bot de " + element.ToLowerInvariant());
+                var look = WizardLook.ForSlot(place.Element, slot, SlotBand(slot));
+                var wizard = SpawnWizard(root, name, spawn, facing, look, BattleRoster.Team(slot), place.Human, place.Element);
+                if (place.Human)
+                {
+                    ((PlayerWizardInput)wizard.Brain).BattleSlot = slot;
+                    if (!firstHuman) firstHuman = wizard;
+                    if (place.Kind == SlotKind.Keyboard) keyboard = wizard;
+                }
+            }
+            Player = keyboard ? keyboard : firstHuman;
+            root.gameObject.AddComponent<DuelMatch>();
+        }
+
         /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>
         static Wizard SpawnWizard(Transform root, string name, Vector3 position, Vector3 facing, WizardLook look, int team, bool human, Element element)
         {
@@ -290,6 +339,8 @@ namespace MagicWars
             Shape("Cabeza", PrimitiveType.Sphere, new Vector3(0, 1.27f, 0), Vector3.one * .46f, Skin, wizard.Body, false);
             Shape("Ala del sombrero", PrimitiveType.Cylinder, new Vector3(0, 1.52f, 0), new Vector3(1.02f, .055f, 1.02f), look.RobeMaterial, wizard.Body, false);
             Cone("Sombrero", .38f, 0, .8f, new Vector3(0, 1.55f, 0), look.RobeMaterial, wizard.Body);
+            // Batalla de magos: banda del color del jugador en el sombrero (se ve desde arriba aunque todos sean del mismo elemento).
+            if (look.BandMaterial) Shape("Banda del jugador", PrimitiveType.Cylinder, new Vector3(0, 1.6f, 0), new Vector3(.86f, .05f, .86f), look.BandMaterial, wizard.Body, false);
             Shape("Cinturón", PrimitiveType.Cylinder, new Vector3(0, .66f, 0), new Vector3(.78f, .055f, .78f), look.BeltMaterial ? look.BeltMaterial : Gold, wizard.Body, false);
             Shape("Bastón", PrimitiveType.Cylinder, new Vector3(.48f, .76f, .3f), new Vector3(.07f, .65f, .07f), ice || water ? Stone : Gold, wizard.Body, false);
             // El tamaño del ascua lo anima Wizard (crece cuando el mago avisa de un ataque). En el hielo es un cristal.
@@ -325,6 +376,8 @@ namespace MagicWars
                 ai.Settings = DuelAISettings.Load();
                 wizard.Brain = ai;
             }
+            wizard.HomePosition = position;
+            wizard.HomeFacing = facing;
             wizard.ResetForRound(position, facing);
             Wizards.Add(wizard);
             return wizard;

@@ -135,10 +135,19 @@ namespace MagicWars
             if (session.MenuOpen) { DrawMenu(); return; }
             if (session.ClassSelectOpen) { DrawClassSelect(); return; }
             if (session.LobbyOpen) { DrawLocalLobby(); return; }
+            if (session.BattleLobbyOpen) { DrawBattleLobby(); return; }
             var player = session.Player;
-            if (!session.IsLocal) DrawVignette(player);
+            if (!session.IsLocal && !session.IsBattle) DrawVignette(player);
             DrawWorldMarkers();
             DrawFloatingTexts();
+            if (session.IsBattle)
+            {
+                DrawBattlePanels();
+                DrawBattleBottom(player);
+                if (session.Duel) DrawBattleRound(session.Duel);
+                if (session.Paused) DrawPause();
+                return;
+            }
             DrawPlayerPanel(player);
             if (session.IsDuel) DrawDuelTop();
             else DrawTrainingCounter();
@@ -152,27 +161,33 @@ namespace MagicWars
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .86f));
             float cardW = Mathf.Min(600, w - 40);
-            float x = (w - cardW) / 2, y = Mathf.Max(30, h / 2 - 245);
+            float x = (w - cardW) / 2, y = Mathf.Max(16, h / 2 - 280);
             Text(new Rect(0, y, w, 56), "MAGIC WARS", 46, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             Text(new Rect(0, y + 56, w, 26), "Elige un modo; después elegirás tu elemento: fuego, hielo o agua", 16, new Color(.75f, .8f, .86f), TextAnchor.MiddleCenter);
-            if (Button(new Rect(x, y + 100, cardW, 78), "1 · Arena de entrenamiento", "Muñecos y centinelas para practicar los hechizos", new Color(.98f, .55f, .16f)))
+            const float cardH = 68, step = 77;
+            float top = y + 94;
+            if (Button(new Rect(x, top, cardW, cardH), "1 · Arena de entrenamiento", "Muñecos y centinelas para practicar los hechizos", new Color(.98f, .55f, .16f)))
                 session.SelectMenu(0);
-            if (Button(new Rect(x, y + 192, cardW, 78), "2 · Duelo de práctica", "Uno contra uno ante un mago de fuego controlado por la computadora", WizardLook.Rival.Hud))
+            if (Button(new Rect(x, top + step, cardW, cardH), "2 · Duelo de práctica", "Uno contra uno ante un mago de fuego controlado por la computadora", WizardLook.Rival.Hud))
                 session.SelectMenu(1);
-            if (Button(new Rect(x, y + 284, cardW, 78), "3 · Duelo local", "Dos personas · teclado + mando o dos mandos", new Color(.35f, .85f, 1)))
+            if (Button(new Rect(x, top + step * 2, cardW, cardH), "3 · Duelo local", "Dos personas · teclado + mando o dos mandos", new Color(.35f, .85f, 1)))
                 session.OpenLocalLobby();
-            var settingsCard = new Rect(x, y + 376, cardW, 70);
-            Mark("menu.ajustes", settingsCard);
-            if (Button(settingsCard, "4 · Ajustes", "Volumen, temblor de cámara y dificultad del rival", new Color(.75f, .8f, .9f)))
+            var battleCard = new Rect(x, top + step * 3, cardW, cardH);
+            Mark("menu.batalla", battleCard);
+            if (Button(battleCard, "4 · Batalla de magos", "De 2 a 6 · personas y bots · todos contra todos", BattleRoster.Colors[2]))
                 session.SelectMenu(3);
-            float next = y + 458;
+            var settingsCard = new Rect(x, top + step * 4, cardW, 60);
+            Mark("menu.ajustes", settingsCard);
+            if (Button(settingsCard, "5 · Ajustes", "Volumen, temblor de cámara y dificultad de los bots", new Color(.75f, .8f, .9f)))
+                session.SelectMenu(ArenaSession.SettingsMenuIndex);
+            float next = top + step * 4 + 70;
             if (!Application.isEditor)
             {
-                if (Button(new Rect(x, next, cardW, 52), "5 · Salir", null, new Color(.5f, .55f, .6f))) session.Quit();
-                next += 64;
+                if (Button(new Rect(x, next, cardW, 48), "6 · Salir", null, new Color(.5f, .55f, .6f))) session.Quit();
+                next += 58;
             }
             int sel = session.MenuSelection;
-            float arrow = sel < 3 ? y + 100 + sel * 92 + 39 : sel == 3 ? y + 376 + 35 : y + 458 + 26;
+            float arrow = sel < 4 ? top + sel * step + cardH / 2 : sel == 4 ? top + step * 4 + 30 : top + step * 4 + 70 + 24;
             Text(new Rect(x - 25, arrow - 14, 22, 28), "›", 24, Color.white, TextAnchor.MiddleCenter, true);
             Text(new Rect(0, next + 6, w, 22), "Mando: cruceta para elegir · A / Cruz para confirmar · O usa las teclas 1 a " + ArenaSession.MenuCount, 13, new Color(.68f, .75f, .81f), TextAnchor.MiddleCenter);
         }
@@ -481,13 +496,18 @@ namespace MagicWars
             {
                 if (!wizard || wizard.IsDead || !ToGui(wizard.transform.position + Vector3.up * 2.55f, out var head)) continue;
                 var look = wizard.Look;
-                float barW = wizard.IsLocalPlayer ? 54 : 64;
-                Box(new Rect(head.x - barW / 2 - 1, head.y - 1, barW + 2, 7), new Color(.02f, .03f, .05f, .9f));
-                Box(new Rect(head.x - barW / 2, head.y, barW * wizard.Health / Wizard.MaxHealth, 5), look.Marker);
+                bool battle = session.IsBattle && wizard.Slot >= 0;
+                // En el resultado de la batalla, la clasificación ocupa el centro: sin etiquetas encima.
+                if (battle && session.Duel && session.Duel.State == RoundState.Over) continue;
+                float barW = battle ? 62 : wizard.IsLocalPlayer ? 54 : 64, barH = battle ? 6 : 5;
+                Box(new Rect(head.x - barW / 2 - 1, head.y - 1, barW + 2, barH + 2), new Color(.02f, .03f, .05f, .9f));
+                Box(new Rect(head.x - barW / 2, head.y, barW * wizard.Health / Wizard.MaxHealth, barH), look.Marker);
                 float dash = 1 - wizard.DashWait / Wizard.DashCooldown;
-                Box(new Rect(head.x - barW / 2, head.y + 7, barW * dash, 2), wizard.DashWait <= 0 ? look.Light : new Color(.6f, .6f, .65f));
-                string tag = session.IsLocal ? (wizard == session.Player ? "▼ JUGADOR 1" : "▼ JUGADOR 2") : wizard.IsLocalPlayer ? "▼ TÚ" : "▼ RIVAL";
-                Text(new Rect(head.x - 60, head.y - 22, 120, 20), tag, 13, look.Marker, TextAnchor.MiddleCenter, true);
+                Box(new Rect(head.x - barW / 2, head.y + barH + 2, barW * dash, 2), wizard.DashWait <= 0 ? look.Light : new Color(.6f, .6f, .65f));
+                string tag = battle ? "▼ " + BattleRoster.Label(wizard.Slot) + (wizard.IsLocalPlayer ? "" : " · BOT")
+                    : session.IsLocal ? (wizard == session.Player ? "▼ JUGADOR 1" : "▼ JUGADOR 2") : wizard.IsLocalPlayer ? "▼ TÚ" : "▼ RIVAL";
+                Text(new Rect(head.x - 60, head.y - 22, 120, 20), tag, battle && wizard.IsLocalPlayer ? 15 : 13, look.Marker, TextAnchor.MiddleCenter, true);
+                if (battle) Mark("batalla.cabeza." + wizard.Slot, new Rect(head.x - barW / 2, head.y - 22, barW, 30));
                 if (wizard.IsSlowed || wizard.OnIce)
                     Text(new Rect(head.x - 70, head.y + 10, 140, 18), wizard.IsSlowed && wizard.OnIce ? "LENTO · RESBALA" : wizard.OnIce ? "RESBALA" : "LENTO", 12, new Color(.7f, .92f, 1), TextAnchor.MiddleCenter, true);
                 // La vista previa del charco cubre el centro de un sello: lo apagaría.
@@ -554,7 +574,8 @@ namespace MagicWars
         {
             Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .82f));
             float y = h / 2 - 170;
-            Text(new Rect(0, y, w, 50), session.InputLost ? "MANDO DESCONECTADO" : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
+            int lostSlot = session.IsBattle ? BattleRoster.MissingSlot : -1;
+            Text(new Rect(0, y, w, 50), session.InputLost ? "MANDO DESCONECTADO" + (lostSlot >= 0 ? " · " + BattleRoster.Label(lostSlot) : "") : "PAUSA", 34, new Color(1, .79f, .43f), TextAnchor.MiddleCenter, true);
             var player = session.Player;
             bool ice = player && player.Element == Element.Ice, water = player && player.Element == Element.Water;
             string primary = ice ? "Esquirla de hielo" : water ? "Pulso de agua" : "Bola de fuego", secondary = ice ? "Muro de hielo" : water ? "Charco" : "Sello de brasas";
@@ -568,8 +589,18 @@ namespace MagicWars
             };
             if (session.IsLocal || LocalPlayers.SoloUsesPad)
                 lines = new[] { "Stick izquierdo: mover · Stick derecho: apuntar", "RT / R2: disparo (bola de fuego, esquirla o pulso) · LT / L2: sello, muro o charco", "A / Cruz: esquiva · Start / Options: pausa", "Inclina el stick derecho a medias para acercar el sello, el muro o el charco", "Teclado: WASD + ratón · Q: sello, muro o charco · Espacio: esquiva" };
+            if (session.IsBattle)
+                lines = new[]
+                {
+                    "Teclado y ratón: WASD mover · ratón apuntar · clic izq. disparo · Q / clic der. secundario · Espacio esquiva",
+                    "Mandos: stick izq. mover · stick der. apuntar · RT disparo · LT secundario · A esquiva",
+                    "Todos contra todos: gana el último mago en pie",
+                    "Los eliminados esperan a la ronda siguiente; la sala y el marcador se conservan",
+                };
             if (session.InputLost)
-                lines = new[] { "La ronda está detenida y nadie recibe daño.", "Reconecta el mando o pulsa A / Cruz en uno de reemplazo.", "Cada mando conserva su jugador asignado.", "Después pulsa Start / Options o Esc para continuar.", "M: volver al menú de modos" };
+                lines = session.IsBattle && lostSlot >= 0
+                    ? new[] { "La ronda está detenida y nadie recibe daño.", "Reconecta el mando de " + BattleRoster.Label(lostSlot) + ": volverá a controlar al mismo mago.", "O pulsa A / Cruz en un mando sin lugar para sustituirlo.", "Después pulsa Start / Options o Esc para continuar.", "M: volver al menú de modos" }
+                    : new[] { "La ronda está detenida y nadie recibe daño.", "Reconecta el mando o pulsa A / Cruz en uno de reemplazo.", "Cada mando conserva su jugador asignado.", "Después pulsa Start / Options o Esc para continuar.", "M: volver al menú de modos" };
             for (int i = 0; i < lines.Length; i++)
                 Text(new Rect(0, y + 64 + i * 26, w, 24), lines[i], 16, Color.white, TextAnchor.MiddleCenter);
             string actions = session.IsDuel ? "Esc / Start: continuar · R: repetir · M / Select en pausa: menú" : "Esc: continuar  ·  R: reiniciar  ·  M: cambiar de modo";
@@ -579,6 +610,224 @@ namespace MagicWars
             var settingsButton = new Rect((w - bw) / 2, y + 64 + lines.Length * 26 + 58, bw, 66);
             Mark("pausa.ajustes", settingsButton);
             if (Button(settingsButton, "Ajustes", "O en el teclado · Y / Triángulo en el mando", new Color(.75f, .8f, .9f))) session.OpenSettings();
+        }
+
+        // ---------- Batalla de magos ----------
+
+        static readonly Color Muted = new Color(.72f, .78f, .84f);
+
+        void DrawBattleLobby()
+        {
+            Box(new Rect(0, 0, w, h), new Color(.02f, .03f, .055f, .94f));
+            float gap = 12, cardW = Mathf.Min(560, (w - 40 - gap) / 2), cardH = 108;
+            bool oneColumn = cardW < 380;
+            if (oneColumn) { cardW = Mathf.Min(560, w - 30); cardH = 84; }
+            int rows = oneColumn ? BattleRoster.Size : 3;
+            float gridW = oneColumn ? cardW : cardW * 2 + gap, gridH = rows * cardH + (rows - 1) * (oneColumn ? 6 : gap);
+            float y = Mathf.Max(8, (h - (gridH + 250)) / 2), x0 = (w - gridW) / 2;
+            Text(new Rect(0, y, w, 42), "BATALLA DE MAGOS", 34, Color.white, TextAnchor.MiddleCenter, true);
+            Text(new Rect(0, y + 40, w, 22), "De 2 a 6 participantes · todos contra todos · gana el último mago en pie", 15, Muted, TextAnchor.MiddleCenter);
+            float gy = y + 72;
+            for (int i = 0; i < BattleRoster.Size; i++)
+            {
+                int col = oneColumn ? 0 : i % 2, row = oneColumn ? i : i / 2;
+                SlotCard(i, new Rect(x0 + col * (cardW + gap), gy + row * (cardH + (oneColumn ? 6 : gap)), cardW, cardH), oneColumn);
+            }
+            float by = gy + gridH + 12;
+            int humans = BattleRoster.Humans, bots = BattleRoster.Bots;
+            string problem = BattleRoster.StartProblem;
+            Text(new Rect(x0, by, gridW, 22), $"{BattleRoster.Count} / {BattleRoster.Size} · {humans} {(humans == 1 ? "persona" : "personas")} · {bots} {(bots == 1 ? "bot" : "bots")}", 16, Color.white, TextAnchor.UpperLeft, true);
+            Text(new Rect(x0, by, gridW, 22), problem.Length > 0 ? problem : "Listo para empezar", 15, problem.Length > 0 ? new Color(1, .62f, .5f) : new Color(.5f, 1, .6f), TextAnchor.UpperRight, true);
+            by += 28;
+            float bw = (gridW - gap * 2) / 3;
+            var join = new Rect(x0, by, bw, 58);
+            Mark("batalla.teclado", join);
+            bool keyboardFree = BattleRoster.KeyboardSlot < 0;
+            if (Button(join, keyboardFree ? "Unirse con teclado" : "Teclado: " + BattleRoster.Label(BattleRoster.KeyboardSlot), keyboardFree ? "Espacio · teclado y ratón" : "Solo una persona con teclado", BattleRoster.Colors[0], keyboardFree && !BattleRoster.Full))
+                BattleRoster.JoinKeyboard();
+            var add = new Rect(x0 + bw + gap, by, bw, 58);
+            Mark("batalla.anadir", add);
+            if (Button(add, "Añadir bot", "B en el teclado · X en un mando", new Color(.75f, .8f, .9f), !BattleRoster.Full)) BattleRoster.AddBot();
+            var start = new Rect(x0 + (bw + gap) * 2, by, bw, 58);
+            Mark("batalla.comenzar", start);
+            if (Button(start, "Comenzar", "Enter · Start en un mando", new Color(.4f, 1, .6f), BattleRoster.CanStart)) session.StartBattle();
+            by += 66;
+            float age = Time.unscaledTime - BattleRoster.NoticeTime;
+            if (age < 4 && BattleRoster.Notice.Length > 0)
+                Text(new Rect(0, by, w, 22), BattleRoster.Notice, 15, new Color(1, .85f, .5f, Mathf.Clamp01(4 - age)), TextAnchor.MiddleCenter, true);
+            by += 26;
+            Text(new Rect(0, by, w, 20), "Teclado: Espacio unirse · A / D tu elemento · B bot · ↑ / ↓ elegir bot · Q / E su elemento · Supr quitarlo · Enter empezar · Esc volver", 13, Color.white, TextAnchor.MiddleCenter);
+            Text(new Rect(0, by + 21, w, 20), "Mando: A unirse · ◄ ► tu elemento · X bot · ▲ ▼ elegir bot · LB / RB su elemento · Y quitarlo · B dejar el lugar · Start empezar", 13, Muted, TextAnchor.MiddleCenter);
+        }
+
+        void SlotCard(int i, Rect r, bool compact)
+        {
+            var slot = BattleRoster.Slots[i];
+            Color color = BattleRoster.ColorOf(i);
+            bool cursor = slot.Kind == SlotKind.Bot && BattleRoster.BotCursor == i;
+            Mark("batalla.lugar." + i, r);
+            Box(r, slot.Taken ? new Color(.06f, .08f, .12f, .97f) : new Color(.04f, .05f, .08f, .9f));
+            Box(new Rect(r.x, r.y, 6, r.height), slot.Taken ? color : A(color, .3f));
+            if (cursor)
+            {
+                Box(new Rect(r.x, r.y, r.width, 2), color);
+                Box(new Rect(r.x, r.yMax - 2, r.width, 2), color);
+                Box(new Rect(r.xMax - 2, r.y, 2, r.height), color);
+            }
+            Text(new Rect(r.x + 16, r.y + 6, 60, 32), BattleRoster.Label(i), 26, slot.Taken ? color : A(color, .45f), TextAnchor.UpperLeft, true);
+            bool lost = slot.Kind == SlotKind.Pad && !LocalPlayers.Connected(slot.Pad);
+            Text(new Rect(r.x + 70, r.y + 12, r.width * .45f, 22), BattleRoster.DeviceLabel(i), 14, lost ? new Color(1, .5f, .45f) : slot.Taken ? Color.white : Muted, TextAnchor.UpperLeft, slot.Taken);
+            if (!slot.Taken)
+            {
+                Text(new Rect(r.x + 16, r.y + (compact ? 40 : 44), r.width - 180, 20), "A en un mando o Espacio para unirse", 13, Muted);
+                var addHere = new Rect(r.xMax - 150, r.y + r.height - 46, 136, 36);
+                Mark("batalla.bot." + i, addHere);
+                if (SmallButton(addHere, "+ Bot", "batalla.bot." + i)) BattleRoster.AddBotAt(i);
+                return;
+            }
+            // Selector de elemento: el ratón cambia el de los bots y el de quien juega con teclado y ratón.
+            bool clickable = slot.Kind == SlotKind.Bot || slot.Kind == SlotKind.Keyboard;
+            int options = ArenaSession.Selectable.Length;
+            float bw = Mathf.Min(86, (r.width * .5f - 12) / options);
+            for (int e = 0; e < options; e++)
+            {
+                var option = ArenaSession.Selectable[e];
+                var chip = new Rect(r.xMax - 12 - (options - e) * (bw + 6) + 6, r.y + 8, bw, 30);
+                bool on = slot.Element == option;
+                Color c = ElementColor(option);
+                Box(chip, on ? A(c, .9f) : new Color(.1f, .12f, .16f));
+                Text(chip, ElementTitle(option), 14, on ? new Color(.05f, .06f, .09f) : A(c, .8f), TextAnchor.MiddleCenter, true);
+                Mark("batalla.elemento." + i + "." + e, chip);
+                if (clickable && GUI.Button(chip, GUIContent.none, GUIStyle.none) && AcceptMouse) { BattleRoster.SetElement(i, option); BattleRoster.SelectBot(i); }
+            }
+            var skills = ElementSkills(slot.Element);
+            Text(new Rect(r.x + 16, r.y + (compact ? 40 : 44), r.width - 32, 20), skills[0].name + " · " + skills[1].name, 13, ElementColor(slot.Element), TextAnchor.UpperLeft, true);
+            string how = slot.Kind == SlotKind.Keyboard ? "A / D: elemento · Retroceso: dejar el lugar"
+                : slot.Kind == SlotKind.Pad ? (lost ? "Reconecta el mando o el lugar quedará libre" : "Cruceta ◄ ►: elemento · B: dejar el lugar")
+                : cursor ? "Seleccionado · Q / E o LB / RB: elemento · Supr o Y: quitar" : "Clic o ▲ ▼ para seleccionarlo";
+            if (!compact) Text(new Rect(r.x + 16, r.y + 70, r.width - 150, 20), how, 12, Muted);
+            if (slot.Kind == SlotKind.Bot)
+            {
+                var remove = new Rect(r.xMax - 124, r.y + r.height - 44, 110, 34);
+                if (SmallButton(remove, "✕ Quitar", "batalla.quitar." + i)) BattleRoster.RemoveBot(i);
+                else if (GUI.Button(new Rect(r.x, r.y, r.width - 140, r.height), GUIContent.none, GUIStyle.none) && AcceptMouse) BattleRoster.SelectBot(i);
+            }
+            else if (slot.Kind == SlotKind.Keyboard)
+            {
+                var leave = new Rect(r.xMax - 124, r.y + r.height - 44, 110, 34);
+                if (SmallButton(leave, "✕ Salir", "batalla.salir." + i)) BattleRoster.Leave(i);
+            }
+        }
+
+        /// <summary>Paneles de los participantes (arriba): color y etiqueta del jugador, elemento, vida, victorias y estado.</summary>
+        void DrawBattlePanels()
+        {
+            var duel = session.Duel;
+            var fighters = new List<Wizard>();
+            foreach (var wizard in ArenaWorld.Wizards) if (wizard && wizard.Slot >= 0) fighters.Add(wizard);
+            int n = fighters.Count;
+            if (n == 0) return;
+            float gap = 8;
+            int cols = w >= n * 176 + 20 ? n : Mathf.CeilToInt(n / 2f);
+            float pw = Mathf.Min(230, (w - 20 - (cols - 1) * gap) / cols), ph = 54;
+            float x0 = (w - (cols * pw + (cols - 1) * gap)) / 2;
+            for (int i = 0; i < n; i++)
+            {
+                var wizard = fighters[i];
+                var r = new Rect(x0 + (i % cols) * (pw + gap), 6 + (i / cols) * (ph + 4), pw, ph);
+                Mark("batalla.panel." + wizard.Slot, r);
+                BattlePanel(r, wizard, duel);
+            }
+        }
+
+        void BattlePanel(Rect r, Wizard wizard, DuelMatch duel)
+        {
+            int slot = wizard.Slot;
+            Color marker = wizard.Look.Marker;
+            bool dead = wizard.IsDead;
+            bool winner = duel && duel.State == RoundState.Over && duel.Winner == wizard;
+            Box(r, dead ? new Color(.03f, .035f, .05f, .8f) : new Color(.035f, .055f, .08f, .93f));
+            Box(new Rect(r.x, r.y, 5, r.height), dead ? A(marker, .4f) : marker);
+            if (winner)
+            {
+                Box(new Rect(r.x, r.y, r.width, 2), new Color(1, .8f, .35f));
+                Box(new Rect(r.x, r.yMax - 2, r.width, 2), new Color(1, .8f, .35f));
+            }
+            var place = BattleRoster.Slots[slot];
+            Text(new Rect(r.x + 12, r.y + 3, 40, 20), BattleRoster.Label(slot), 15, dead ? A(marker, .55f) : marker, TextAnchor.UpperLeft, true);
+            Text(new Rect(r.x + 42, r.y + 5, r.width - 100, 18), BattleRoster.KindTag(slot), 11, Muted, TextAnchor.UpperLeft, true);
+            Text(new Rect(r.x, r.y + 5, r.width - 8, 18), ElementTitle(wizard.Element), 11, ElementColor(wizard.Element), TextAnchor.UpperRight, true);
+            var bar = new Rect(r.x + 12, r.y + 24, r.width - 62, 11);
+            Box(bar, new Color(.16f, .19f, .23f));
+            float health = wizard.Health / (float)Wizard.MaxHealth;
+            Box(new Rect(bar.x, bar.y, bar.width * health, bar.height), health <= .3f && !dead ? Color.Lerp(marker, Color.white, Mathf.PingPong(Time.unscaledTime * 3, 1) * .5f) : marker);
+            Text(new Rect(bar.xMax + 4, r.y + 19, r.xMax - bar.xMax - 10, 20), wizard.Health.ToString(), 15, dead ? Muted : Color.white, TextAnchor.UpperRight, true);
+            int wins = duel ? duel.SlotWins[slot] : 0;
+            Text(new Rect(r.x + 12, r.y + 37, r.width - 20, 16), "Victorias " + wins, 11, new Color(1, .85f, .5f), TextAnchor.UpperLeft, true);
+            string status = place.Kind == SlotKind.Pad && !LocalPlayers.Connected(place.Pad) ? "SIN MANDO"
+                : dead ? (duel && duel.Draw && duel.Place(wizard) == 1 ? "EMPATE · 1º" : "ELIMINADO" + (duel ? " · " + duel.Place(wizard) + "º" : ""))
+                : winner ? "¡GANADOR!" : (wizard.IsSlowed ? "LENTO" : "") + (wizard.OnIce ? (wizard.IsSlowed ? " · " : "") + "RESBALA" : "");
+            Color statusColor = status == "SIN MANDO" ? new Color(1, .5f, .45f, Mathf.Sin(Time.unscaledTime * 8) > 0 ? 1 : .5f) : dead ? new Color(1, .55f, .5f) : winner ? new Color(1, .8f, .35f) : new Color(.7f, .92f, 1);
+            if (status.Length > 0) Text(new Rect(r.x, r.y + 37, r.width - 8, 16), status, 11, statusColor, TextAnchor.UpperRight, true);
+        }
+
+        void DrawBattleBottom(Wizard player)
+        {
+            bool keyboard = player && player.Slot >= 0 && BattleRoster.Slots[player.Slot].Kind == SlotKind.Keyboard;
+            if (keyboard && !player.IsDead) { DrawSkills(player); return; }
+            bool pads = false;
+            foreach (var slot in BattleRoster.Slots) pads |= slot.Kind == SlotKind.Pad;
+            string hint = pads ? "Mandos: stick izq. mover · stick der. apuntar · RT disparo · LT secundario · A esquiva · Start pausa"
+                : "Esc: pausa · R: repetir la ronda · M en pausa: menú";
+            Text(new Rect(0, h - 26, w, 20), hint, 12, new Color(.68f, .75f, .81f, .9f), TextAnchor.UpperCenter);
+        }
+
+        void DrawBattleRound(DuelMatch duel)
+        {
+            var player = session.Player;
+            // Eliminado con la ronda en marcha: aviso que no tapa la arena para seguir mirando la pelea.
+            if (duel.State == RoundState.Fight && player && player.IsDead && !session.Paused)
+            {
+                float bw = Mathf.Min(560, w - 30);
+                var banner = new Rect((w - bw) / 2, 74, bw, 52);
+                Mark("batalla.eliminado", banner);
+                Box(banner, new Color(.02f, .03f, .055f, .78f));
+                Box(new Rect(banner.x, banner.y, 4, banner.height), player.Look.Marker);
+                Text(new Rect(banner.x, banner.y + 4, bw, 24), BattleRoster.Label(player.Slot) + " ELIMINADO · " + duel.Place(player) + "º PUESTO", 18, player.Look.Marker, TextAnchor.UpperCenter, true);
+                Text(new Rect(banner.x, banner.y + 28, bw, 20), "La pelea sigue: quedan " + duel.AliveCount + " magos en pie · espera a la revancha", 14, Color.white, TextAnchor.UpperCenter);
+            }
+            if (duel.State != RoundState.Over) { DrawRound(duel); return; }
+            float fade = Mathf.Clamp01(duel.Timer / .5f);
+            Box(new Rect(0, 62, w, h - 62), new Color(.02f, .03f, .055f, .62f * fade));
+            float y = Mathf.Max(80, h / 2 - 210);
+            var winner = duel.Winner;
+            Color color = winner ? winner.Look.Marker : new Color(.9f, .92f, 1);
+            string title = duel.Draw ? "¡EMPATE!" : "¡GANA " + BattleRoster.Label(winner.Slot) + "!";
+            Text(new Rect(0, y, w, 64), title, 52, A(color, fade), TextAnchor.MiddleCenter, true);
+            string detail = duel.Draw ? "Los últimos magos cayeron a la vez"
+                : (winner.IsLocalPlayer ? "Persona con " + (BattleRoster.Slots[winner.Slot].Kind == SlotKind.Keyboard ? "teclado y ratón" : "mando") : "Bot") + " · mago de " + ElementSettings.Name(winner.Element).ToLowerInvariant() + " · último mago en pie";
+            Text(new Rect(0, y + 64, w, 24), detail, 17, A(Color.white, fade), TextAnchor.MiddleCenter);
+            // Clasificación de la ronda y victorias acumuladas.
+            var order = new List<Wizard>(duel.Fighters);
+            order.RemoveAll(f => !f);
+            order.Sort((a, b) => duel.Place(a).CompareTo(duel.Place(b)) != 0 ? duel.Place(a).CompareTo(duel.Place(b)) : a.Slot.CompareTo(b.Slot));
+            float ly = y + 98, lw = Mathf.Min(460, w - 40), lx = (w - lw) / 2;
+            foreach (var f in order)
+            {
+                var row = new Rect(lx, ly, lw, 22);
+                Box(new Rect(lx, ly + 3, 4, 16), f.Look.Marker);
+                Text(new Rect(lx + 12, ly, 50, 22), duel.Place(f) + "º", 15, A(Color.white, fade), TextAnchor.UpperLeft, true);
+                Text(new Rect(lx + 52, ly, 200, 22), BattleRoster.Label(f.Slot) + " · " + BattleRoster.KindTag(f.Slot) + " · " + ElementTitle(f.Element), 15, A(f.Look.Marker, fade), TextAnchor.UpperLeft, true);
+                Text(row, "victorias " + duel.SlotWins[f.Slot], 14, A(new Color(1, .85f, .5f), fade), TextAnchor.UpperRight, true);
+                ly += 23;
+            }
+            if (duel.Draws > 0) { Text(new Rect(lx, ly, lw, 20), "Empates: " + duel.Draws, 13, A(Muted, fade), TextAnchor.UpperRight); ly += 20; }
+            float bw2 = Mathf.Min(420, w - 40);
+            var rematch = new Rect((w - bw2) / 2, ly + 10, bw2, 70);
+            Mark("batalla.revancha", rematch);
+            if (Button(rematch, "Revancha", "Mismos participantes y marcador · Enter / R o A en un mando", winner ? winner.Look.Marker : new Color(.75f, .8f, .9f), duel.CanRematch))
+                session.RequestRematch();
+            Text(new Rect(0, ly + 88, w, 22), "M: volver al menú (la sala se conserva) · Esc: pausa", 13, A(new Color(.75f, .8f, .86f), fade), TextAnchor.MiddleCenter);
         }
 
         // ---------- Ajustes ----------
@@ -651,7 +900,7 @@ namespace MagicWars
             RowFrame(row, rect);
             var current = GameSettings.Difficulty;
             Text(new Rect(rect.x + 20, rect.y + 12, 300, 28), "Dificultad del rival", 21, Color.white, TextAnchor.UpperLeft, true);
-            Text(new Rect(rect.x + 20, rect.y + 40, 300, 22), "Solo en el duelo de práctica", 13, new Color(.72f, .78f, .84f));
+            Text(new Rect(rect.x + 20, rect.y + 40, 300, 22), "Duelo de práctica y bots de la batalla", 13, new Color(.72f, .78f, .84f));
             float ax = rect.xMax - 382, cw = (378 - 16) / 3f;
             for (int i = 0; i < 3; i++)
             {

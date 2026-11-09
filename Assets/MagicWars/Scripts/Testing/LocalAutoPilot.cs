@@ -256,9 +256,9 @@ namespace MagicWars.Testing
             var session = ArenaWorld.Session;
             session.OpenMenu();
             yield return new WaitForSecondsRealtime(.12f);
-            int steps = (3 - session.MenuSelection + ArenaSession.MenuCount) % ArenaSession.MenuCount;
+            int steps = (ArenaSession.SettingsMenuIndex - session.MenuSelection + ArenaSession.MenuCount) % ArenaSession.MenuCount;
             for (int i = 0; i < steps; i++) yield return PadTap(GamepadButton.DpadDown);
-            Check(session.MenuSelection == 3, "La cruceta llega a «Ajustes» en el menú de modos");
+            Check(session.MenuSelection == ArenaSession.SettingsMenuIndex, "La cruceta llega a «Ajustes» en el menú de modos");
             yield return PadTap(GamepadButton.South);
             Check(session.SettingsOpen && session.MenuOpen && session.SettingsSelection == 0, "A abre los ajustes con el mando");
             yield return PadTap(GamepadButton.DpadLeft);

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MagicWars
@@ -5,12 +6,16 @@ namespace MagicWars
     public enum RoundState { Countdown, Fight, Over }
 
     /// <summary>
-    /// Rondas del duelo: cuenta atrás (sin combate) → combate → victoria o derrota (sin combate) → revancha.
+    /// Rondas del duelo y de la Batalla de magos: cuenta atrás (sin combate) → combate → resultado (sin combate) → revancha.
+    /// En el duelo la ronda acaba con la primera caída. En la batalla los eliminados esperan y gana el último mago en pie;
+    /// si los últimos caen a la vez (dentro de <see cref="DrawWindow"/>), es empate.
     /// La revancha reutiliza los mismos magos: no crea personajes, sistemas de efectos ni fuentes de sonido nuevas.
     /// </summary>
     public sealed class DuelMatch : MonoBehaviour
     {
         public const float CountdownTime = 3f, FightBannerTime = .9f, RematchDelay = .8f;
+        /// <summary>Segundos en los que dos caídas cuentan como simultáneas (empate en la batalla).</summary>
+        public const float DrawWindow = .15f;
 
         public RoundState State { get; private set; } = RoundState.Countdown;
         /// <summary>Segundos en el estado actual (se detiene en pausa).</summary>
@@ -22,8 +27,23 @@ namespace MagicWars
         public bool CanRematch => State == RoundState.Over && Timer >= RematchDelay;
         public int Resets { get; private set; }
 
+        /// <summary>Batalla de magos (todos contra todos) en lugar de duelo.</summary>
+        public bool IsBattle { get; private set; }
+        /// <summary>Último mago en pie de la ronda (nulo si fue empate o la ronda sigue).</summary>
+        public Wizard Winner { get; private set; }
+        public bool Draw { get; private set; }
+        public int Draws { get; private set; }
+        /// <summary>Victorias de cada lugar de la batalla (J1 a J6). Se conservan en la revancha.</summary>
+        public readonly int[] SlotWins = new int[BattleRoster.Size];
+        /// <summary>Magos de la ronda y orden en que han caído en ella.</summary>
+        public readonly List<Wizard> Fighters = new List<Wizard>();
+        public readonly List<Wizard> Eliminated = new List<Wizard>();
+        readonly Dictionary<Wizard, float> fallTime = new Dictionary<Wizard, float>();
+        public int AliveCount { get { int n = 0; foreach (var w in Fighters) if (w && !w.IsDead) n++; return n; } }
+
         Wizard player, rival;
-        bool initialized;
+        bool initialized, deciding;
+        float decideTimer;
         int lastBeep = -1;
 
         void Start() { Initialize(); }
@@ -34,15 +54,31 @@ namespace MagicWars
             initialized = true;
             player = ArenaWorld.Player;
             rival = ArenaWorld.Rival;
-            if (player) player.Died += OnWizardDied;
-            if (rival) rival.Died += OnWizardDied;
+            IsBattle = ArenaWorld.Mode == ArenaMode.Battle;
+            Fighters.Clear();
+            foreach (var wizard in ArenaWorld.Wizards) if (wizard) Fighters.Add(wizard);
+            foreach (var wizard in Fighters) wizard.Died += OnWizardDied;
             BeginCountdown();
         }
 
         void OnDestroy()
         {
-            if (player) player.Died -= OnWizardDied;
-            if (rival) rival.Died -= OnWizardDied;
+            foreach (var wizard in Fighters) if (wizard) wizard.Died -= OnWizardDied;
+        }
+
+        /// <summary>Puesto del mago en la ronda (1 = ganador). Los que caen a la vez comparten puesto.</summary>
+        public int Place(Wizard wizard)
+        {
+            if (!wizard) return 0;
+            int place = 1;
+            bool down = fallTime.TryGetValue(wizard, out float mine);
+            foreach (var other in Fighters)
+            {
+                if (!other || other == wizard) continue;
+                if (!fallTime.TryGetValue(other, out float theirs)) { if (down) place++; }
+                else if (down && theirs > mine + .0001f) place++;
+            }
+            return place;
         }
 
         void Update()
@@ -59,11 +95,26 @@ namespace MagicWars
                     ArenaAudio.Play(Sfx.Go, .8f);
                 }
             }
+            else if (State == RoundState.Fight && deciding)
+            {
+                decideTimer += Time.deltaTime;
+                if (decideTimer >= DrawWindow || AliveCount == 0) FinishBattleRound();
+            }
         }
 
         void OnWizardDied(Wizard wizard)
         {
             if (State != RoundState.Fight) return;
+            if (IsBattle)
+            {
+                // Batalla: el eliminado espera; la ronda acaba cuando queda uno (o ninguno) en pie.
+                if (!fallTime.ContainsKey(wizard)) { fallTime[wizard] = Time.time; Eliminated.Add(wizard); }
+                if (AliveCount == 0) { FinishBattleRound(); return; }
+                if (AliveCount <= 1 && !deciding) { deciding = true; decideTimer = 0; }
+                if (!deciding && Application.isPlaying)
+                    Fx.Text(wizard.transform.position + Vector3.up * 2.8f, BattleRoster.Label(wizard.Slot) + " ELIMINADO", wizard.Look.Marker, 1.1f);
+                return;
+            }
             State = RoundState.Over;
             Timer = 0;
             PlayerWon = wizard != player;
@@ -71,6 +122,22 @@ namespace MagicWars
             // Fin de ronda: se apagan los hechizos en vuelo para que nada cambie el resultado.
             ClearCombat(true);
             ArenaAudio.Play(ArenaWorld.Mode == ArenaMode.LocalDuel || PlayerWon ? Sfx.Victory : Sfx.Loss, .9f);
+        }
+
+        void FinishBattleRound()
+        {
+            if (State != RoundState.Fight) return;
+            deciding = false;
+            Winner = null;
+            foreach (var wizard in Fighters) if (wizard && !wizard.IsDead) { Winner = wizard; break; }
+            Draw = Winner == null;
+            if (Draw) Draws++;
+            else if (Winner.Slot >= 0) SlotWins[Winner.Slot]++;
+            PlayerWon = Winner && Winner == ArenaWorld.Player;
+            State = RoundState.Over;
+            Timer = 0;
+            ClearCombat(true);
+            ArenaAudio.Play(Draw ? Sfx.Loss : Sfx.Victory, .9f);
         }
 
         /// <summary>Nueva ronda tras terminar la anterior (Enter o R).</summary>
@@ -90,8 +157,20 @@ namespace MagicWars
             ClearCombat(false);
             Fx.ClearTransient();
             ArenaAudio.StopAll();
-            if (player) player.ResetForRound(ArenaWorld.DuelPlayerSpawn, Vector3.forward);
-            if (rival) rival.ResetForRound(ArenaWorld.DuelRivalSpawn, Vector3.back);
+            if (IsBattle)
+            {
+                foreach (var wizard in Fighters) if (wizard) wizard.ResetForRound(wizard.HomePosition, wizard.HomeFacing);
+            }
+            else
+            {
+                if (player) player.ResetForRound(ArenaWorld.DuelPlayerSpawn, Vector3.forward);
+                if (rival) rival.ResetForRound(ArenaWorld.DuelRivalSpawn, Vector3.back);
+            }
+            Eliminated.Clear();
+            fallTime.Clear();
+            deciding = false;
+            Winner = null;
+            Draw = false;
             Resets++;
             BeginCountdown();
         }

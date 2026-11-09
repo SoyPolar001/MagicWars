@@ -13,8 +13,11 @@ namespace MagicWars
         public static Keyboard ForcedKeyboard;
         public static Mouse ForcedMouse;
         public int LocalSlot;
-        public bool UsesGamepad => LocalSlot > 0 ? LocalPlayers.UsesPad(LocalSlot) : LocalPlayers.SoloUsesPad;
-        public Gamepad AssignedPad => LocalSlot > 0 ? LocalPlayers.GetPad(LocalSlot) : LocalPlayers.SoloPad;
+        /// <summary>Lugar en la Batalla de magos (0 = J1 ... 5 = J6); -1 fuera de la batalla.</summary>
+        public int BattleSlot = -1;
+        public bool UsesGamepad => BattleSlot >= 0 ? BattleRoster.Slots[BattleSlot].Kind == SlotKind.Pad : LocalSlot > 0 ? LocalPlayers.UsesPad(LocalSlot) : LocalPlayers.SoloUsesPad;
+        /// <summary>Mando de este mago. En la batalla es el del lugar: si se desconecta y vuelve, sigue controlando al mismo mago.</summary>
+        public Gamepad AssignedPad => BattleSlot >= 0 ? BattleRoster.Slots[BattleSlot].Pad : LocalSlot > 0 ? LocalPlayers.GetPad(LocalSlot) : LocalPlayers.SoloPad;
         float sealDistance = -1;
         public override void ResetBrain() { sealDistance = -1; }
 

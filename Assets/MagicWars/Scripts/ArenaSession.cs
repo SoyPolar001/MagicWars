@@ -16,6 +16,8 @@ namespace MagicWars
         public bool Paused { get; private set; }
         public bool MenuOpen { get; private set; }
         public bool LobbyOpen { get; private set; }
+        /// <summary>Sala de la Batalla de magos (seis lugares para personas y bots).</summary>
+        public bool BattleLobbyOpen { get; private set; }
         public bool InputLost { get; private set; }
         public int MenuSelection { get; private set; }
         /// <summary>Pantalla de selección de elemento (antes del entrenamiento o del duelo contra la IA).</summary>
@@ -30,6 +32,7 @@ namespace MagicWars
         public int SettingsSelection { get; private set; }
         public bool IsDuel => Mode != ArenaMode.Training;
         public bool IsLocal => Mode == ArenaMode.LocalDuel;
+        public bool IsBattle => Mode == ArenaMode.Battle;
         /// <summary>Falso durante la prueba automática con teclado: los mandos reales no tocan el menú.</summary>
         public static bool PadsInMenu = true;
 
@@ -53,7 +56,14 @@ namespace MagicWars
         public enum SettingsRow { Volume, Shake, Difficulty, Restore, Back }
         public const int SettingsRowCount = 5;
         /// <summary>Opciones del menú de modos (la última, Salir, solo en el ejecutable).</summary>
-        public static int MenuCount => Application.isEditor ? 4 : 5;
+        public static int MenuCount => Application.isEditor ? 5 : 6;
+        /// <summary>Posición de «Ajustes» en el menú de modos.</summary>
+        public const int SettingsMenuIndex = 4;
+        /// <summary>
+        /// Teclados de prueba además de <see cref="PlayerWizardInput.ForcedKeyboard"/> (la prueba automática comprueba que
+        /// un segundo teclado no ocupa otro lugar). Sin teclado forzado se leen todos los teclados conectados.
+        /// </summary>
+        public static readonly List<Keyboard> TestKeyboards = new List<Keyboard>();
         /// <summary>Si no es nulo, solo este mando maneja los menús (pruebas con mandos virtuales).</summary>
         public static Gamepad MenuPadOnly;
 
@@ -202,7 +212,8 @@ namespace MagicWars
             if (index == 0) OpenClassSelect(ArenaMode.Training, pad);
             else if (index == 1) OpenClassSelect(ArenaMode.Duel, pad);
             else if (index == 2) OpenLocalLobby();
-            else if (index == 3) { MenuSelection = 3; OpenSettings(); }
+            else if (index == 3) OpenBattleLobby();
+            else if (index == SettingsMenuIndex) { MenuSelection = SettingsMenuIndex; OpenSettings(); }
             else if (!Application.isEditor) Quit();
         }
         public float CounterPop { get; private set; }
@@ -211,7 +222,7 @@ namespace MagicWars
         public DuelMatch Duel => duel ? duel : duel = GetComponent<DuelMatch>();
 
         /// <summary>Falso en el menú, durante la cuenta atrás y tras acabar una ronda del duelo.</summary>
-        public bool CombatLive => !MenuOpen && !LobbyOpen && !ClassSelectOpen && !SettingsOpen && !Paused && !InputLost && (!IsDuel || !Duel || Duel.State == RoundState.Fight);
+        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !ClassSelectOpen && !SettingsOpen && !Paused && !InputLost && (!IsDuel || !Duel || Duel.State == RoundState.Fight);
 
         public void RegisterHit(PracticeTarget target) { Defeated++; CounterPop = 1; }
         public void RegisterHit() => RegisterHit(null);
@@ -222,6 +233,7 @@ namespace MagicWars
             SetPaused(false);
             MenuOpen = true;
             LobbyOpen = false;
+            BattleLobbyOpen = false;
             ClassSelectOpen = false;
             SettingsOpen = false;
             InputLost = false;
@@ -270,6 +282,7 @@ namespace MagicWars
             var keys = PlayerWizardInput.ForcedKeyboard ?? Keyboard.current;
             if (SettingsOpen) HandleSettings(keys);
             else if (ClassSelectOpen) HandleClassSelect(keys);
+            else if (BattleLobbyOpen) HandleBattleLobby();
             else if (LobbyOpen)
             {
                 bool changeLayout = keys != null && keys.xKey.wasPressedThisFrame;
@@ -358,7 +371,8 @@ namespace MagicWars
                 else if (keys.digit2Key.wasPressedThisFrame || keys.numpad2Key.wasPressedThisFrame) SelectMenu(1);
                 else if (keys.digit3Key.wasPressedThisFrame || keys.numpad3Key.wasPressedThisFrame) SelectMenu(2);
                 else if (keys.digit4Key.wasPressedThisFrame || keys.numpad4Key.wasPressedThisFrame) SelectMenu(3);
-                else if (!Application.isEditor && (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame)) Quit();
+                else if (keys.digit5Key.wasPressedThisFrame || keys.numpad5Key.wasPressedThisFrame) SelectMenu(SettingsMenuIndex);
+                else if (!Application.isEditor && (keys.digit6Key.wasPressedThisFrame || keys.numpad6Key.wasPressedThisFrame)) Quit();
                 return;
             }
             bool over = IsDuel && Duel && Duel.State == RoundState.Over;
@@ -385,17 +399,20 @@ namespace MagicWars
                 }
                 return;
             }
-            bool missing = IsLocal ? LocalPlayers.Missing : LocalPlayers.SoloUsesPad && !LocalPlayers.Connected(LocalPlayers.SoloPad);
+            bool missing = IsBattle ? BattleRoster.Missing : IsLocal ? LocalPlayers.Missing : LocalPlayers.SoloUsesPad && !LocalPlayers.Connected(LocalPlayers.SoloPad);
             if (missing)
             {
                 InputLost = true;
                 SetPaused(true);
-                if (IsLocal) LocalPlayers.PollJoin();
+                // Batalla: el mismo mando al reconectarse vuelve solo a su lugar; un mando sin lugar puede sustituirlo con A.
+                if (IsBattle) { foreach (var pad in Gamepad.all) if (pad.buttonSouth.wasPressedThisFrame && BattleRoster.Reclaim(pad) >= 0) break; }
+                else if (IsLocal) LocalPlayers.PollJoin();
                 else foreach (var pad in Gamepad.all)
                     if (pad.buttonSouth.wasPressedThisFrame) { LocalPlayers.SoloPad = pad; break; }
             }
             else InputLost = false;
             if (InputLost) return;
+            if (IsBattle) { HandleBattlePads(); return; }
             bool start = IsLocal ? LocalPlayers.StartPressed() : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.startButton.wasPressedThisFrame;
             bool confirm = IsLocal ? LocalPlayers.RematchPressed() : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.buttonSouth.wasPressedThisFrame;
             if (start) SetPaused(!Paused);
@@ -410,6 +427,115 @@ namespace MagicWars
                     : LocalPlayers.Connected(LocalPlayers.SoloPad) && LocalPlayers.SoloPad.buttonNorth.wasPressedThisFrame;
                 if (settings) OpenSettings();
             }
+        }
+
+        // ---------- Batalla de magos ----------
+
+        /// <summary>Abre la sala de la batalla. Conserva a quienes ya estaban (y los bots) de la partida anterior.</summary>
+        public void OpenBattleLobby()
+        {
+            SetPaused(false);
+            MenuOpen = false;
+            LobbyOpen = false;
+            ClassSelectOpen = false;
+            BattleLobbyOpen = true;
+            BattleRoster.DropDisconnected();
+            ApplyCombatState();
+        }
+
+        /// <summary>Empieza la batalla con la sala actual (al menos una persona y un rival).</summary>
+        public bool StartBattle()
+        {
+            if (!BattleRoster.CanStart) { ArenaAudio.PlayUi(Sfx.Denied, .7f); return false; }
+            ChooseMode(ArenaMode.Battle);
+            return true;
+        }
+
+        IEnumerable<Keyboard> LobbyKeyboards()
+        {
+            if (PlayerWizardInput.ForcedKeyboard != null)
+            {
+                yield return PlayerWizardInput.ForcedKeyboard;
+                foreach (var extra in TestKeyboards) if (extra != null && extra.added) yield return extra;
+                yield break;
+            }
+            foreach (var device in InputSystem.devices) if (device is Keyboard keyboard) yield return keyboard;
+        }
+
+        /// <summary>Mandos de las personas que juegan la batalla (conectados).</summary>
+        public static IEnumerable<Gamepad> BattlePads()
+        {
+            foreach (var slot in BattleRoster.Slots)
+                if (slot.Kind == SlotKind.Pad && LocalPlayers.Connected(slot.Pad)) yield return slot.Pad;
+        }
+
+        /// <summary>
+        /// Sala de la batalla. Teclado: Espacio se une (solo un lugar de teclado y ratón), A / D o ← / → cambia tu elemento,
+        /// B añade un bot, ↑ / ↓ elige bot, Q / E cambia su elemento, Supr lo quita, Retroceso te quita, Enter empieza, Esc vuelve.
+        /// Mando: A se une, cruceta ◄ ► elemento, X añade bot, ▲ ▼ elige bot, LB / RB su elemento, Y lo quita, B te quita, Start empieza.
+        /// </summary>
+        void HandleBattleLobby()
+        {
+            BattleRoster.DropDisconnected();
+            foreach (var k in LobbyKeyboards())
+            {
+                if (k.escapeKey.wasPressedThisFrame) { OpenMenu(); return; }
+                bool enter = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
+                int own = BattleRoster.KeyboardSlot;
+                if (k.spaceKey.wasPressedThisFrame || enter && own < 0) { BattleRoster.JoinKeyboard(); continue; }
+                if (enter) { if (StartBattle()) return; continue; }
+                if (own >= 0)
+                {
+                    if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) BattleRoster.StepElement(own, -1);
+                    if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) BattleRoster.StepElement(own, 1);
+                    if (k.backspaceKey.wasPressedThisFrame) BattleRoster.Leave(own);
+                }
+                if (k.bKey.wasPressedThisFrame) BattleRoster.AddBot();
+                if (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) BattleRoster.MoveBotCursor(-1);
+                if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) BattleRoster.MoveBotCursor(1);
+                if (k.qKey.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, -1);
+                if (k.eKey.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, 1);
+                if (k.deleteKey.wasPressedThisFrame || k.xKey.wasPressedThisFrame) BattleRoster.RemoveBot(BattleRoster.BotCursor);
+            }
+            if (!PadsInMenu) return;
+            foreach (var pad in Gamepad.all)
+            {
+                int slot = BattleRoster.SlotOf(pad);
+                if (slot < 0)
+                {
+                    if (pad.buttonSouth.wasPressedThisFrame) BattleRoster.JoinPad(pad);
+                    else if (pad.buttonEast.wasPressedThisFrame && BattleRoster.Humans == 0) { OpenMenu(); return; }
+                    continue;
+                }
+                if (pad.dpad.left.wasPressedThisFrame || pad.leftStick.left.wasPressedThisFrame) BattleRoster.StepElement(slot, -1);
+                if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame) BattleRoster.StepElement(slot, 1);
+                if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) BattleRoster.MoveBotCursor(-1);
+                if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) BattleRoster.MoveBotCursor(1);
+                if (pad.buttonWest.wasPressedThisFrame) BattleRoster.AddBot();
+                if (pad.buttonNorth.wasPressedThisFrame) BattleRoster.RemoveBot(BattleRoster.BotCursor);
+                if (pad.leftShoulder.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, -1);
+                if (pad.rightShoulder.wasPressedThisFrame) BattleRoster.CycleElement(BattleRoster.BotCursor, 1);
+                if (pad.buttonEast.wasPressedThisFrame) BattleRoster.Leave(slot);
+                if (pad.startButton.wasPressedThisFrame && StartBattle()) return;
+            }
+        }
+
+        /// <summary>Mandos durante la batalla: Start pausa, A pide la revancha, Select en pausa vuelve al menú, Y abre ajustes.</summary>
+        void HandleBattlePads()
+        {
+            bool start = false, confirm = false, back = false, settings = false;
+            foreach (var pad in BattlePads())
+            {
+                start |= pad.startButton.wasPressedThisFrame;
+                confirm |= pad.buttonSouth.wasPressedThisFrame;
+                back |= pad.selectButton.wasPressedThisFrame;
+                settings |= pad.buttonNorth.wasPressedThisFrame;
+            }
+            if (start) SetPaused(!Paused);
+            if (!Paused && Duel && Duel.CanRematch && confirm) RequestRematch();
+            if (!Paused) return;
+            if (back) { OpenMenu(); return; }
+            if (settings) OpenSettings();
         }
 
         void ApplyCombatState()

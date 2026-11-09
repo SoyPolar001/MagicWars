@@ -7,10 +7,11 @@
 - **1 · Arena de entrenamiento**: muñecos y centinelas para practicar.
 - **2 · Duelo de práctica**: uno contra uno ante un mago de fuego controlado por la computadora.
 - **3 · Duelo local**: dos personas, teclado y ratón contra un mando o dos mandos.
-- **4 · Ajustes**: volumen general, temblor de cámara y dificultad del rival.
-- **5 · Salir** (solo en el ejecutable).
+- **4 · Batalla de magos**: de 2 a 6 participantes en la misma pantalla, personas y bots, todos contra todos.
+- **5 · Ajustes**: volumen general, temblor de cámara y dificultad del rival y de los bots.
+- **6 · Salir** (solo en el ejecutable).
 
-Puedes elegir con el ratón, con las teclas 1 a 5 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
+Puedes elegir con el ratón, con las teclas 1 a 6 o con la cruceta y **A / Cruz** de un mando. Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
 
 ## Elegir elemento: fuego, hielo o agua
 
@@ -46,13 +47,13 @@ Las pulsaciones de esquiva, disparo y hechizo se recuerdan 0,15 s: si pulsas un 
 
 ## Ajustes
 
-Se abren desde el **menú de modos** (**4 · Ajustes**) o desde la **pausa** (**O**, el botón «Ajustes» o **Y / Triángulo** en el mando). Abrirlos durante una partida no quita la pausa; al cerrarlos vuelves a la pausa.
+Se abren desde el **menú de modos** (**5 · Ajustes**) o desde la **pausa** (**O**, el botón «Ajustes» o **Y / Triángulo** en el mando). Abrirlos durante una partida no quita la pausa; al cerrarlos vuelves a la pausa.
 
 | Ajuste | Valores | Original |
 |---|---|---|
 | **Volumen general** | 0 % (silencio) a 100 %, en pasos del 10 %. Baja toda la mezcla a la vez. | 100 % |
 | **Temblor de cámara** | 0 % (la cámara no se mueve nunca) a 100 %, en pasos del 10 % | 100 % |
-| **Dificultad del rival** | Fácil · Normal · Difícil (solo el duelo de práctica) | Normal |
+| **Dificultad del rival** | Fácil · Normal · Difícil (duelo de práctica y bots de la batalla) | Normal |
 
 | Teclado | Mando | Ratón |
 |---|---|---|
@@ -218,6 +219,33 @@ En el duelo local **J1 es naranja y J2 violeta** (anillo a los pies, etiqueta «
 
 Si se desconecta un mando asignado, el juego se pausa. Reconecta el mismo o pulsa **A / Cruz** en otro mando para sustituirlo. Luego pulsa **Start / Options** o **Esc** para continuar. Volver al menú permite cambiar la combinación de controles.
 
+## Batalla de magos (2 a 6)
+
+**Cómo iniciar una batalla de seis:** en el menú pulsa **4** (o cruceta hasta «4 · Batalla de magos» y **A**). En la sala, quien juegue con teclado y ratón pulsa **Espacio**; cada persona con mando pulsa **A / Cruz** en el suyo. Completa hasta seis lugares con bots (**B** en el teclado, **X** en un mando o «+ Bot» en un lugar libre). Cada persona elige su elemento con su dispositivo y cualquiera puede cambiar el de los bots. Pulsa **Enter** o **Start**.
+
+Por ejemplo, tú solo contra cinco bots, con agua: **4**, **Espacio**, **D D** (agua), **B B B B B**, **Enter**.
+
+| En la sala | Teclado y ratón | Mando |
+|---|---|---|
+| Unirse | Espacio (o el botón «Unirse con teclado») | A / Cruz |
+| Tu elemento | A / D o ← / → (o clic en FUEGO · HIELO · AGUA de tu lugar) | Cruceta ◄ ► |
+| Añadir bot | B (o «+ Bot» en un lugar libre, o «Añadir bot») | X / Cuadrado |
+| Elegir un bot | ↑ / ↓ (o clic en su lugar) | Cruceta ▲ ▼ |
+| Elemento del bot elegido | Q / E (o clic en sus elementos) | LB / RB |
+| Quitar el bot elegido | Supr o X (o «✕ Quitar») | Y / Triángulo |
+| Dejar tu lugar | Retroceso (o «✕ Salir») | B / Círculo |
+| Comenzar | Enter (o «Comenzar») | Start / Options |
+| Volver al menú | Esc | B en un mando sin lugar, si no hay nadie unido |
+
+- **Lugares**: seis, contando personas y bots juntos. Solo una persona puede usar teclado y ratón; cada una de las demás, su propio mando (un mando nunca ocupa dos lugares). Se puede jugar solo con mandos: seis mandos, o teclado y ratón más cinco mandos. Un séptimo participante, un bot más o un segundo teclado no entran: la sala lo avisa.
+- **Para empezar** hace falta al menos una persona y un rival (otra persona o un bot). La sala dice qué falta.
+- **Combate**: todos contra todos, cada mago en su propio bando. Charcos, muros, sellos y disparos funcionan igual entre cualquier combinación de elementos y jugadores (el charco de J3 lo puede congelar J5 y aprovecharlo cualquiera). Los seis puntos de inicio están repartidos por la arena; con dos participantes empiezan enfrentados (sur y norte).
+- **Bots**: usan la misma IA del duelo, con la dificultad de **Ajustes**. Cada uno elige objetivo entre los rivales vivos (el que tiene más cerca y a la vista, con algo de preferencia por el que ya ataca), cambia cuando ese cae y lo revisa cada pocos segundos; también se atacan entre ellos. El de hielo pone el muro a medio camino, como cobertura. Mismas recargas, vida y daño que las personas.
+- **Identificar tu mago**: J1 **naranja**, J2 **violeta**, J3 **verde**, J4 **amarillo**, J5 **cian** y J6 **rosa**. El color está en el anillo a los pies, el cinturón, una **banda en el sombrero**, la etiqueta «▼ J3» (los bots, «▼ J3 · BOT») y la barra de vida sobre la cabeza; arriba de la pantalla hay un panel por participante con su vida en número, elemento, victorias y estado. Así se distinguen aunque los seis elijan el mismo elemento. La cámara muestra la arena entera.
+- **Rondas**: tras la cuenta atrás empieza el combate. Quien cae queda eliminado y espera; los demás siguen. Si caes con teclado y ratón, un aviso arriba te dice tu puesto y cuántos quedan, sin tapar la pelea. Gana el último mago en pie. Si los últimos caen a la vez (con menos de 0,15 s de diferencia, por ejemplo por la misma explosión), es **empate** y nadie suma victoria.
+- **Revancha** (Enter, R, A en un mando o el botón): mismos jugadores, bots, elementos, mandos y marcador. **R** durante el combate repite la ronda. **M** (o Select en pausa) vuelve al menú; al volver a la sala, siguen todos.
+- **Mando desconectado en plena ronda**: el juego se detiene y dice de quién es. Al reconectar el mismo mando, vuelve a controlar al mismo mago; también puedes pulsar **A** en un mando sin lugar para sustituirlo. Luego **Start** o **Esc** para continuar. En la sala, un mando desconectado deja su lugar libre.
+
 ## Código
 
 En `Assets/MagicWars/Scripts`:
@@ -229,12 +257,13 @@ En `Assets/MagicWars/Scripts`:
 - `IceWall.cs`: el muro de hielo (colocación, aviso, vida, duración, derretido).
 - `MagicProjectile.cs`: bola de fuego, esquirla, pulso de agua, disparo de centinela y sello de brasas (que el agua puede apagar). `Combat.cs`: bandos, aspecto de cada mago y regla de impacto (el fuego multiplica su daño contra el muro).
 - `PlayerWizardInput.cs` y `LocalPlayers.cs`: control humano (teclado, ratón y mandos asignados).
+- `BattleRoster.cs`: sala de la Batalla de magos (seis lugares, teclado único, mandos, bots, colores J1–J6, puntos de inicio).
 - `DuelAI.cs` y `DuelAISettings.cs`: control de la computadora y sus ajustes.
-- `DuelMatch.cs`: rondas (cuenta atrás, combate, resultado, revancha; limpia proyectiles, sellos y muros).
+- `DuelMatch.cs`: rondas del duelo y de la batalla (cuenta atrás, combate, eliminados, último en pie, empate, marcador, revancha; limpia proyectiles, sellos, muros y charcos).
 - `ArenaWorld.cs`: construcción de la arena y de cada mago según su elemento. `ArenaSession.cs`: menú, elección de elemento, sala local, ajustes, pausa y reinicio. `ArenaHud.cs`: interfaz.
 - `GameSettings.cs`: ajustes del jugador (volumen, temblor, dificultad), su guardado y «Restaurar».
 - `PracticeTarget.cs`, `ArenaCamera.cs`, `Fx.cs`, `ArenaAudio.cs`, `ArenaAssets.cs`: muñecos, cámara, efectos, sonidos provisionales y materiales guardados.
-- `Testing/AutoPilot.cs`, `Testing/LocalAutoPilot.cs` y `Testing/SettingsAutoPilot.cs`: pruebas automáticas que juegan solas (solo se activan al pedirlas).
+- `Testing/AutoPilot.cs`, `Testing/LocalAutoPilot.cs`, `Testing/BattleAutoPilot.cs` y `Testing/SettingsAutoPilot.cs`: pruebas automáticas que juegan solas (solo se activan al pedirlas).
 - `Herramientas/probar-ajustes-exe.ps1` (fuera de `Assets`): prueba de guardado de los ajustes en el ejecutable.
 
 ## Exportar el juego
@@ -246,7 +275,8 @@ En `Assets/MagicWars/Scripts`:
 - **Magic Wars → Validar y preparar prototipo**: genera los recursos, recrea la escena y comprueba 143 reglas: daño, coberturas, esquiva y sellos de ambos bandos, recargas iguales, combate desactivado, reinicios sin duplicados y, del hielo, daño y ralentización (sin acumularse y con recuperación), colocación del muro (columnas, braseros, muñecos, personajes, fuera de la arena, otros muros), bloqueo de movimiento, proyectiles y sello, derretido por fuego frente a hielo, duración, muro bloqueado si alguien entra en el aviso, combinaciones de elementos en el duelo local y, de los ajustes, límites, guardado, «Restaurar», valores de cada dificultad y mismo daño y recargas para los dos magos en Fácil y Difícil; y, del agua, daño y empuje del pulso (en campo abierto y detenido por columna, muro de hielo y borde de la arena), charco donde se apunta, congelado por esquirla, peor arranque, frenado y giro sobre el hielo y recuperación al salir, empuje más largo sobre hielo, deshielo por fuego y por sello, duración máxima, sello apagado (y no si solo toca el borde), limpieza al terminar o reiniciar la ronda y combinaciones con agua en el duelo local. Guarda capturas del encuadre en `PrototypeChecks` (también `arena-agua-terreno-1280x720.png`: agua, hielo y muro uno al lado del otro).
 - **Magic Wars → Prueba automática en Play**: juega sola en el editor con teclado y ratón simulados (entrenamiento y duelo con fuego, duelo y entrenamiento con hielo, pausa, menú, victoria, derrota, revanchas; ajustes desde el menú y la pausa, temblor al 0 % y al 50 %, cómo juega el rival en Fácil y en Difícil; y el agua: entrenamiento, vista previa con ratón, congelar, resbalar, deshielar, duración máxima, sello apagado a tiempo y tarde, duelo contra la IA con empujones, pausa y R sin charcos). Informe en `PrototypeChecks/editor/informe.txt`.
 - **Magic Wars → Prueba de duelo local en Play**: mandos virtuales; elección de elemento con cada dispositivo, combate fuego contra hielo, muro con LT, pausas, desconexión, reconexión, revancha, dos mandos con el mismo elemento, elección con mando en el modo de una persona, ajustes solo con mando (menú y pausa) y **la ronda de agua contra hielo**: J1 pone el charco entre dos columnas, J2 lo congela con RT, J1 empuja a J2 al hielo, J2 arranca despacio y recupera el control al salir, J1 también resbala en su propio charco, y reinicio y revancha sin charcos; además, la vista previa del charco con el stick derecho y LT. Informe en `PrototypeChecks/local/informe.txt`.
-- **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local. No toques el ratón ni el teclado mientras se ejecuta.
+- **Magic Wars → Prueba de la batalla de magos en Play**: un teclado, un segundo teclado, un ratón y siete mandos virtuales. (1) Teclado y ratón con agua + cinco bots: unirse, elegir agua, segundo teclado rechazado, séptimo participante rechazado, cambiar y quitar bots, puntos de inicio separados, indicadores en pantalla, J1 cae primero, la pelea entre bots sigue hasta el último en pie, y revancha con los mismos seis y el marcador. (2) Dos participantes (mando + bot): reglas para empezar, victoria y revancha con el mando. (3) Teclado y ratón + cinco mandos: cada dispositivo elige su elemento y mueve y dispara solo con su mago; eliminados que esperan y empate cuando los dos últimos caen por la misma explosión. (4) Seis mandos, todos de agua: se distinguen los seis, interacciones entre bandos (congelar, deshielar, apagar un sello, muro, empujón), desconectar y reconectar el mando de J4 en plena ronda (vuelve al mismo mago), sustituirlo con otro mando, y revancha. Informe en `PrototypeChecks/batalla/informe.txt`. En el editor por lotes la interfaz no se dibuja: allí la visibilidad se comprueba con la cámara y los paneles solo en el ejecutable.
+- **Ejecutable**: `MagicWars.exe -magicwars-autotest -magicwars-out <carpeta>` juega solo, guarda capturas con la interfaz, mide la salida de audio y escribe `build-…-informe.txt`. Añade `-magicwars-quick` para una prueba corta. `MagicWars.exe -magicwars-localtest -magicwars-local-out <carpeta>` hace la prueba local y `MagicWars.exe -magicwars-battletest -magicwars-battle-out <carpeta>` la de la batalla. No toques el ratón ni el teclado mientras se ejecuta.
 - **Ajustes guardados en el ejecutable**: en PowerShell, desde la carpeta del proyecto, `.\Herramientas\probar-ajustes-exe.ps1`. Abre el juego tres veces: cambia los ajustes (teclado, mando virtual y un clic de ratón real enviado a la ventana) y sale por el menú; al reabrir comprueba que siguen igual y que se aplican (volumen, rival en Difícil, cámara quieta) y restaura con un clic; al abrir por tercera vez comprueba los originales y borra su perfil de prueba. Informes y capturas en `PrototypeChecks/ejecutable/ajustes/`; `registro.txt` muestra lo que quedó en el registro de Windows tras cada arranque.
 
 Desde la línea de comandos (con el proyecto cerrado en el editor):
@@ -255,6 +285,7 @@ Desde la línea de comandos (con el proyecto cerrado en el editor):
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.PrototypeSetup.ValidateAndPrepare
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.PlayModeSmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.LocalPlaySmokeTest.Run
+Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BattlePlaySmokeTest.Run
 Unity.exe -batchmode -projectPath <ruta> -executeMethod MagicWars.Editor.BuildTools.BuildWindows
 ```
 
@@ -268,13 +299,14 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 |---|---|
 | `etapa3-fuego-hielo` | Fuego y hielo listos, antes de los ajustes |
 | `etapa3b-ajustes` | Fuego, hielo y ajustes |
-| `etapa4-agua` | Esta versión: fuego, hielo, agua y ajustes |
+| `etapa4-agua` | Fuego, hielo, agua y ajustes |
+| `etapa5-batalla` | Esta versión: Batalla de magos de 2 a 6 con personas y bots |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 
 ## Prueba personal de cinco minutos
 
-Abre `MagicWars.exe`. En **4 · Ajustes** deja el volumen al 100 % y la dificultad en Normal (el temblor, como prefieras). Usa auriculares o altavoces a un volumen cómodo.
+Abre `MagicWars.exe`. En **5 · Ajustes** deja el volumen al 100 % y la dificultad en Normal (el temblor, como prefieras). Usa auriculares o altavoces a un volumen cómodo.
 
 1. **¿Oyes a tiempo el aviso de un ataque? (2 min)** **2 · Duelo de práctica**, elige fuego. Durante un minuto **mira solo a tu mago, no al rival**, y esquiva (Espacio o A) en cuanto oigas la carga. Cuenta las bolas que te alcanzan. Luego **Esc → O → Dificultad: Difícil** (el aviso baja de 0,4 a 0,3 s), vuelve y repite otro minuto. Anota si la carga se distingue entre los demás sonidos y si te da tiempo a esquivar al oírla en cada dificultad.
 2. **¿Apuntas el muro cómodamente con mando? (1,5 min)** Con el mando: cruceta hasta **1 · Arena de entrenamiento**, **A**, cruceta ► (hielo), **A**. Coloca seis muros con **LT**: dos lejos (stick derecho a fondo), dos cerca (stick derecho a medias) y dos pegados a una columna (la silueta debe ponerse roja: «No cabe»). La recarga es de 7 s. Anota si el muro sale donde querías a la primera, si la silueta azul o roja se lee bien y si la distancia con el stick a medias es cómoda.
@@ -282,4 +314,4 @@ Abre `MagicWars.exe`. En **4 · Ajustes** deja el volumen al 100 % y la dificult
 
 Los valores de los hechizos no cambian hasta tener estas impresiones.
 
-La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local con magos de fuego, hielo y agua y ajustes guardados, con formas, materiales y sonidos provisionales. El rival de la computadora solo juega con fuego y no aprovecha el terreno a propósito. Nuevos mapas y la conexión por internet quedan para etapas siguientes.
+La sensación de los sticks, la compatibilidad de mandos físicos y el sonido necesitan una prueba personal (ver arriba). Esta versión incluye entrenamiento, duelo contra la computadora con tres dificultades, duelo local y Batalla de magos de 2 a 6 (personas y bots) con magos de fuego, hielo y agua, y ajustes guardados, con formas, materiales y sonidos provisionales. El rival del duelo de práctica solo juega con fuego; los bots de la batalla usan el elemento que les elijas. Ninguno aprovecha el terreno a propósito. Nuevos mapas y la conexión por internet quedan para etapas siguientes.

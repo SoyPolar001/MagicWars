@@ -62,6 +62,10 @@ namespace MagicWars
         public bool MovementLocked;
 
         public int Team { get => team; set => team = value; }
+        /// <summary>Lugar en la Batalla de magos (0 = J1 ... 5 = J6); -1 en los demás modos.</summary>
+        public int Slot => Look != null ? Look.Slot : -1;
+        /// <summary>Dónde y hacia dónde empieza cada ronda.</summary>
+        [System.NonSerialized] public Vector3 HomePosition, HomeFacing = Vector3.forward;
         public Element Element => Kit ? Kit.Element : Element.Fire;
         public int Health { get; private set; } = MaxHealth;
         public float PrimaryWait { get; private set; }
@@ -527,6 +531,10 @@ namespace MagicWars
         void Die()
         {
             if (Body) Body.gameObject.SetActive(false);
+            // El caído no estorba a los que siguen peleando (en la batalla la ronda continúa).
+            Motor.enabled = false;
+            velocity = knockback = Vector3.zero;
+            pushing = OnIce = false;
             if (dashTrail) dashTrail.emitting = false;
             telegraph = 0;
             SlowAmount = SlowRemaining = 0;
@@ -563,6 +571,7 @@ namespace MagicWars
             primaryPressed = secondaryPressed = dashPressed = -10;
             lastSecondaryWait = 0;
             LastHurtTime = -10;
+            Motor.enabled = true;
             Teleport(position);
             facing.y = 0;
             AimDirection = facing.sqrMagnitude > .001f ? facing.normalized : Vector3.forward;

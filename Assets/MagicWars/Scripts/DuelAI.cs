@@ -11,6 +11,8 @@ namespace MagicWars
     ///    durante <c>AvisoDeDisparo</c> segundos y dispara en esa dirección (aunque te hayas movido);
     /// 4) si ve venir una bola de fuego hacia él, a veces esquiva hacia un lado;
     /// 5) de vez en cuando lanza el sello donde te vio.
+    /// En la Batalla de magos elige objetivo entre los rivales vivos (personas o bots): el más cercano que ve,
+    /// con algo de preferencia por el actual; cambia cuando su objetivo cae y lo revisa cada pocos segundos.
     /// Usa exactamente las mismas acciones y recargas que el jugador, a través de <see cref="Wizard"/>.
     /// La dificultad (<see cref="GameSettings.Difficulty"/>) solo cambia estos valores de decisión.
     /// </summary>
@@ -26,6 +28,9 @@ namespace MagicWars
         public int AttacksStarted { get; private set; }
         public int DodgesTried { get; private set; }
         public int SealsCast { get; private set; }
+        /// <summary>Veces que ha cambiado de objetivo y si alguna vez ha atacado a otro bot (para las pruebas).</summary>
+        public int TargetSwitches { get; private set; }
+        public bool EverTargetedBot { get; private set; }
         /// <summary>Valores con los que está decidiendo ahora (según la dificultad elegida).</summary>
         public DuelAITuning Tuning { get; private set; }
 
@@ -34,7 +39,7 @@ namespace MagicWars
         readonly Dictionary<MagicProjectile, float> spotted = new Dictionary<MagicProjectile, float>();
         readonly HashSet<MagicProjectile> judged = new HashSet<MagicProjectile>();
         bool winding;
-        float windup, nextAttack, nextSealTry, strafeSign = 1, nextStrafeFlip, stuck;
+        float windup, nextAttack, nextSealTry, strafeSign = 1, nextStrafeFlip, stuck, nextRetarget;
         Vector3 lockedDirection;
         const float LimitX = 8.6f, LimitZ = 6.6f;
 
@@ -53,6 +58,7 @@ namespace MagicWars
             nextSealTry = now + 2;
             strafeSign = Random.value < .5f ? -1 : 1;
             nextStrafeFlip = now + Random.Range(1.2f, 2.5f);
+            nextRetarget = 0;
             State = "Esperando";
         }
 
@@ -63,8 +69,12 @@ namespace MagicWars
             var s = Settings.For(GameSettings.Difficulty);
             Tuning = s;
             var command = new WizardCommand();
-            if (!Opponent || Opponent == self) Opponent = FindOpponent(self);
             float now = Time.time;
+            if (ArenaWorld.Mode == ArenaMode.Battle)
+            {
+                if (!Opponent || Opponent.IsDead || now >= nextRetarget) Retarget(self, now);
+            }
+            else if (!Opponent || Opponent == self) Opponent = FindOpponent(self);
             if (!Opponent || Opponent.IsDead || !self.CombatActive)
             {
                 winding = false;
@@ -141,7 +151,7 @@ namespace MagicWars
                     nextAttack = now + s.IntervaloDeAtaque * Random.Range(.75f, 1.25f);
                 }
             }
-            // 5) Sello: donde te vio, con algo de imprecisión.
+            // 5) Secundario: sello o charco donde te vio, con algo de imprecisión; el muro de hielo, a medio camino (cobertura).
             else if (s.UsarSello && self.SecondaryWait <= 0 && now >= nextSealTry && sight && distance <= self.SecondaryRange)
             {
                 nextSealTry = now + 1.5f;
@@ -151,11 +161,46 @@ namespace MagicWars
                     command.SecondaryPressed = true;
                     command.HasTargetPoint = true;
                     command.TargetPoint = new Vector3(seen.x + jitter.x, 0, seen.z + jitter.y);
+                    if (self.Element == Element.Ice)
+                    {
+                        Vector3 cover = me + toward * Mathf.Clamp(distance * .5f, self.Kit ? self.Kit.SecondaryMinRange : 1, self.SecondaryRange);
+                        command.TargetPoint = new Vector3(cover.x, 0, cover.z);
+                    }
                     SealsCast++;
                     State = "Lanzando sello";
                 }
             }
             return command;
+        }
+
+        /// <summary>
+        /// Batalla: elige entre los rivales vivos. Puntúa la distancia, si lo ve y una pequeña preferencia por el objetivo actual,
+        /// para no cambiar a cada momento. Cualquiera puede ser elegido: personas y otros bots.
+        /// </summary>
+        void Retarget(Wizard self, float now)
+        {
+            nextRetarget = now + Random.Range(2.5f, 4f);
+            Wizard best = null;
+            float bestScore = float.MaxValue;
+            Vector3 me = self.transform.position;
+            foreach (var wizard in ArenaWorld.Wizards)
+            {
+                if (!wizard || wizard == self || wizard.IsDead || wizard.Team == self.Team) continue;
+                Vector3 to = wizard.transform.position - me;
+                to.y = 0;
+                float score = to.magnitude;
+                if (!HasLineOfSight(self, me, wizard.transform.position)) score += 4;
+                if (wizard == Opponent && !Opponent.IsDead) score -= 2.5f;
+                score += Random.Range(0, 1.5f);
+                if (score < bestScore) { bestScore = score; best = wizard; }
+            }
+            if (best == Opponent) return;
+            Opponent = best;
+            memory.Clear();
+            winding = false;
+            if (!best) return;
+            TargetSwitches++;
+            if (!best.IsLocalPlayer) EverTargetedBot = true;
         }
 
         static Wizard FindOpponent(Wizard self)

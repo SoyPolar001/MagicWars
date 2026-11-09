@@ -57,6 +57,10 @@ namespace MagicWars
         public Color Robe, Flame, Trail, Hud, Light, Marker;
         public float Pitch = 1;
         public Material RobeMaterial, FlameMaterial, BeltMaterial;
+        /// <summary>Banda del sombrero con el color del jugador (solo en la Batalla de magos, de J1 a J6).</summary>
+        public Material BandMaterial;
+        /// <summary>Lugar de la batalla (0 = J1 ... 5 = J6); -1 fuera de la batalla.</summary>
+        public int Slot = -1;
 
         public static readonly Color FirstMarker = new Color(1, .45f, .18f);
         public static readonly Color SecondMarker = new Color(.74f, .45f, 1);
@@ -153,6 +157,21 @@ namespace MagicWars
             Marker = new Color(1, .2f, .26f),
             Pitch = 1.1f,
         };
+
+        /// <summary>
+        /// Aspecto de un lugar de la Batalla de magos: el del elemento (alternando las dos túnicas) con el color del jugador
+        /// en el marcador, el cinturón y una banda del sombrero. Así seis magos del mismo elemento se distinguen.
+        /// </summary>
+        public static WizardLook ForSlot(Element element, int slot, Material band)
+        {
+            var look = (WizardLook)For(element, slot % 2 == 1).MemberwiseClone();
+            look.Name = BattleRoster.Label(slot);
+            look.Marker = BattleRoster.ColorOf(slot);
+            look.BandMaterial = band;
+            look.BeltMaterial = band;
+            look.Slot = slot;
+            return look;
+        }
 
         /// <summary>Aspecto según el elemento y el puesto (primero = tú o J1; segundo = rival o J2).</summary>
         public static WizardLook For(Element element, bool second)
