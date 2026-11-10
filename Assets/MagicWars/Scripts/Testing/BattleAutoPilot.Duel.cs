@@ -525,7 +525,7 @@ namespace MagicWars.Testing
                 DuelAI.Log.Clear();
                 DuelAI.DecisionCounts.Clear();
                 yield return StartPreparedDuel(Element.Water, null, Element.Fire, null, ArenaMapId.Patio);
-                foreach (var c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
+                foreach (var c in UnityEngine.Object.FindObjectsByType<Collider>())
                     if (c.name == "Muro sur (barrera de disparos)") c.enabled = barrier;
                 var me = ArenaWorld.Player;
                 var rival = ArenaWorld.Rival;
