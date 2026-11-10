@@ -1,6 +1,6 @@
 # Magic Wars — Patio de las brasas
 
-**Jugar sin Unity:** abre `Builds\Windows\MagicWars.exe` (ruta completa: `C:\Users\Manuel_Rosado\MagicWars\Builds\Windows\MagicWars.exe`). Se abre en una ventana de 1280×720 que puedes cambiar de tamaño.
+**Jugar sin Unity:** abre `Builds\Windows\MagicWars.exe` (ruta completa: `C:\Users\Manuel_Rosado\MagicWars\Builds\Windows\MagicWars.exe`). Se abre en una ventana de 1280×720 que puedes cambiar de tamaño. Para compartirlo: `Builds\MagicWars-Windows.zip` (la carpeta del juego completa; se descomprime y se abre `MagicWars.exe`).
 
 **En Unity:** abre el proyecto y pulsa **Play** en `MagicArena` (o en `SampleScene`). La arena se construye al iniciar y aparece el **menú de modos**:
 
