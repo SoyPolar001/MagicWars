@@ -201,6 +201,10 @@ namespace MagicWars
         {
             ArenaWorld.Shape("Muro norte", PrimitiveType.Cube, new Vector3(0, .45f, 9), new Vector3(23, .9f, .65f), material, root);
             ArenaWorld.Shape("Muro sur", PrimitiveType.Cube, new Vector3(0, .25f, -9), new Vector3(23, .5f, .65f), material, root);
+            // El muro sur es más bajo solo para que la cámara deje ver la arena, pero es claro con remate azul como los otros tres:
+            // bloquea los disparos igual que ellos. Una barrera invisible de su misma altura (0,9 m) frena y hace rebotar los proyectiles.
+            var shotBarrier = ArenaWorld.Shape("Muro sur (barrera de disparos)", PrimitiveType.Cube, new Vector3(0, .45f, -9), new Vector3(23, .9f, .65f), material, root);
+            shotBarrier.GetComponent<Renderer>().enabled = false;
             ArenaWorld.Shape("Muro oeste", PrimitiveType.Cube, new Vector3(-11, .45f, 0), new Vector3(.65f, .9f, 18), material, root);
             ArenaWorld.Shape("Muro este", PrimitiveType.Cube, new Vector3(11, .45f, 0), new Vector3(.65f, .9f, 18), material, root);
             if (!cap) return;

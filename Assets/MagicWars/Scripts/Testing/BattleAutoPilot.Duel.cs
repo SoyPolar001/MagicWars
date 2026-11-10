@@ -16,9 +16,12 @@ namespace MagicWars.Testing
     /// </summary>
     public sealed partial class BattleAutoPilot
     {
-        Func<IEnumerator>[] DuelSteps() => new Func<IEnumerator>[]
+        Func<IEnumerator>[] DuelSteps() => Environment.GetCommandLineArgs().Contains("-magicwars-duel-review")
+            ? new Func<IEnumerator>[] { DuelDiscWalls, DuelZoneReactions } // solo la revisión del muro sur y de las zonas (más rápido)
+            : new Func<IEnumerator>[]
         {
             DuelPrepareRoster, DuelPlayNow, DuelEarthVsIce, DuelPadFlow, DuelEightRivals, DuelAttribution, DuelAiPlays,
+            DuelDiscWalls, DuelZoneReactions,
             () => FullDuel(Element.Earth, new[] { 0, 1, 3 }, Element.Ice, new[] { 0, 3, 4 }, ArenaMapId.Patio, "tierra-hielo", "alcance y rebotes"),
             () => FullDuel(Element.Wind, new[] { 0, 2, 1 }, Element.Nature, new[] { 0, 3, 1 }, ArenaMapId.Claustro, "viento-naturaleza", "tornado y vaina"),
             () => FullDuel(Element.Shadow, null, Element.Fire, null, ArenaMapId.Patio, "sombra-fuego", "ataques anunciados y disparos rápidos"),
@@ -521,6 +524,127 @@ namespace MagicWars.Testing
             lines.Add("== Jugadas observadas ==");
             foreach (var p in plays) Note("JUGADA | " + p);
             DuelSetup.SetClassic();
+        }
+
+        // ===================================================================== Revisión: muro sur bajo y zonas
+
+        /// <summary>Lo que hizo un proyectil al llegar a un muro exterior.</summary>
+        sealed class WallShot { public bool Bounced, Ended, Found; public Vector3 BouncePoint, Last; public float Farthest = -99; }
+
+        /// <summary>Lanza desde <paramref name="from"/> hacia <paramref name="toward"/> con el botón indicado y sigue al disco (o a la esquirla) hasta que termina.</summary>
+        IEnumerator ShootAtWall(Wizard me, Vector3 from, Vector3 toward, int slot, bool disc, Func<Vector3, float> beyond, string shot, WallShot result)
+        {
+            yield return HealAll();
+            Place(me, from, (toward - from).normalized);
+            AimAt(toward + Vector3.up * ArenaWorld.ShotHeight);
+            yield return null; yield return null;
+            var bolts = new HashSet<SpellBolt>(SpellBolt.Active);
+            var shards = new HashSet<MagicProjectile>(MagicProjectile.Active);
+            yield return PressSlot(slot);
+            SpellBolt bolt = null;
+            MagicProjectile shard = null;
+            float end = Time.realtimeSinceStartup + 4;
+            bool shotTaken = shot == null;
+            while (Time.realtimeSinceStartup < end)
+            {
+                if (disc && !result.Found) { bolt = SpellBolt.Active.FirstOrDefault(b => b && !bolts.Contains(b) && b.Spell == SpellId.IceDisc && b.Caster == me); result.Found = bolt; }
+                if (!disc && !result.Found) { shard = MagicProjectile.Active.FirstOrDefault(q => q && !shards.Contains(q) && q.Team == me.Team); result.Found = shard; }
+                if (result.Found)
+                {
+                    bool alive = disc ? bolt && !bolt.Finished : shard && !shard.Spent;
+                    if (!alive) { result.Ended = true; break; }
+                    Vector3 p = disc ? bolt.transform.position : shard.transform.position;
+                    result.Last = p;
+                    result.Farthest = Mathf.Max(result.Farthest, beyond(p));
+                    if (disc && bolt.Bounced > 0 && !result.Bounced) { result.Bounced = true; result.BouncePoint = p; }
+                    if (!shotTaken && beyond(p) > -.6f) { shotTaken = true; yield return Shot(shot); continue; }
+                }
+                yield return null;
+            }
+        }
+
+        static string WallText(WallShot r, string wall) =>
+            !r.Found ? "no se encontró el proyectil"
+            : r.Bounced ? $"rebota en el muro {wall} (en x {r.BouncePoint.x:0.0}, z {r.BouncePoint.z:0.0})"
+            : r.Farthest > .3f ? $"pasa por encima del muro {wall} y sigue fuera de la arena (llega {r.Farthest:0.0} m más allá de su cara interior; último punto x {r.Last.x:0.0}, z {r.Last.z:0.0})"
+            : $"se detiene al llegar al muro {wall} (último punto x {r.Last.x:0.0}, z {r.Last.z:0.0})";
+
+        WallShot discSouth, discNorth, shardSouth, shardNorth;
+
+        IEnumerator DuelDiscWalls()
+        {
+            lines.Add("== 7. Disco de hielo contra el muro sur (bajo, 0,5 m) y el muro norte (alto, 0,9 m); la Esquirla para comparar ==");
+            yield return StartPreparedDuel(Element.Ice, new[] { 3, 0, 1 }, Element.Fire, null, ArenaMapId.Patio);
+            var me = ArenaWorld.Player;
+            var rival = ArenaWorld.Rival;
+            Lock(rival);
+            Place(rival, new Vector3(-9, 0, 1), Vector3.right);
+            // Cara interior: muro norte en z = 9 − 0,325; muro sur en z = −9 + 0,325. «beyond» mide cuánto ha pasado de esa cara.
+            Func<Vector3, float> pastSouth = p => -8.675f - p.z, pastNorth = p => p.z - 8.675f;
+            discSouth = new WallShot(); discNorth = new WallShot(); shardSouth = new WallShot(); shardNorth = new WallShot();
+            // Desde el centro, en diagonal hacia cada muro (unos 7 m de recorrido): se ve llegar el proyectil antes del choque.
+            yield return ShootAtWall(me, new Vector3(0, 0, -2), new Vector3(1.2f, 0, -8), 0, true, pastSouth, "11-disco-muro-sur", discSouth);
+            yield return ShootAtWall(me, new Vector3(0, 0, 1), new Vector3(1.2f, 0, 8), 0, true, pastNorth, "12-disco-muro-norte", discNorth);
+            yield return ShootAtWall(me, new Vector3(0, 0, -2), new Vector3(1.2f, 0, -8), 1, false, pastSouth, null, shardSouth);
+            yield return ShootAtWall(me, new Vector3(0, 0, 1), new Vector3(1.2f, 0, 8), 1, false, pastNorth, null, shardNorth);
+            Note("  Disco hacia el sur (desde (0, −2) en diagonal): " + WallText(discSouth, "sur"));
+            Note("  Disco hacia el norte (desde (0, 1) en diagonal): " + WallText(discNorth, "norte"));
+            Note("  Esquirla hacia el sur: " + WallText(shardSouth, "sur"));
+            Note("  Esquirla hacia el norte: " + WallText(shardNorth, "norte"));
+            Check(discNorth.Bounced, "Disco contra el muro norte (alto): rebota");
+            Check(discSouth.Bounced && discSouth.Farthest < .3f, "Disco contra el muro sur (bajo, con barrera de disparos): rebota igual que en el norte y no sale de la arena");
+            Check(shardSouth.Found && shardNorth.Found && shardSouth.Farthest < .3f && shardNorth.Farthest < .3f, "La Esquirla se detiene en el muro sur igual que en el norte (no vuela fuera de la arena)");
+        }
+
+        readonly List<(string name, int seen, int early, int hits, int trials, float reaction)> zoneSummary = new List<(string, int, int, int, int, float)>();
+
+        IEnumerator DuelZoneReactions()
+        {
+            lines.Add("== 8. La IA ante la Falla sísmica, el Tornado errante y la Fisura umbría (seis lanzamientos de cada uno a unos 5 m) ==");
+            var cases = new (Element cls, int[] trio, SpellId id)[]
+            {
+                (Element.Earth, new[] { 0, 2, 3 }, SpellId.SeismicFault),
+                (Element.Wind, new[] { 0, 2, 1 }, SpellId.WanderingTornado),
+                (Element.Shadow, new[] { 0, 4, 1 }, SpellId.UmbralFissure),
+            };
+            var rng = new System.Random(7);
+            zoneSummary.Clear();
+            foreach (var c in cases)
+            {
+                yield return StartPreparedDuel(c.cls, c.trio, Element.Fire, null, ArenaMapId.Patio);
+                var me = ArenaWorld.Player;
+                var rival = ArenaWorld.Rival;
+                var ai = (DuelAI)rival.Brain;
+                float reaction = ai.Tuning.TiempoDeReaccion;
+                var ages = new List<string>();
+                int hits = 0, early = 0, seen = 0, trials = 6;
+                for (int i = 0; i < trials; i++)
+                {
+                    yield return HealAll();
+                    Place(me, new Vector3(0, 0, -4), Vector3.forward);
+                    Place(rival, new Vector3((float)(rng.NextDouble() * 2 - 1), 0, 1), Vector3.back);
+                    Release(rival);
+                    yield return Wait(.6f);
+                    Vector3 dir = Ground(rival.transform.position - me.transform.position).normalized;
+                    // La Fisura deja un hueco seguro en el centro: se apunta para que su rama izquierda pase por el rival.
+                    if (c.id == SpellId.UmbralFissure) dir = Quaternion.Euler(0, ElementSettings.Shadow.AnguloFisura, 0) * dir;
+                    AimAt(me.transform.position + dir * 5 + Vector3.up * ArenaWorld.ShotHeight);
+                    yield return null; yield return null;
+                    int before = DuelAI.ZoneReactions.Count, hitsBefore = CastLedger.Stats(me, c.id).hits;
+                    yield return PressSlot(1);
+                    yield return Wait(c.id == SpellId.WanderingTornado ? 2.6f : 1.4f);
+                    bool hit = CastLedger.Stats(me, c.id).hits > hitsBefore;
+                    if (hit) hits++;
+                    float r = DuelAI.ZoneReactions.Skip(before).Where(z => z.spell == c.id).Select(z => z.age).DefaultIfEmpty(-1).First();
+                    if (r >= 0) { seen++; if (r < reaction - .03f) early++; }
+                    ages.Add(r < 0 ? "no se apartó" + (hit ? " (le alcanzó)" : "") : $"{r:0.00} s" + (hit ? " (le alcanzó)" : ""));
+                    Lock(rival);
+                }
+                string name = SpellBook.Get(c.id).Name;
+                Note($"  {name}: se apartó en {seen} de {trials}; empezó a apartarse a los {string.Join(" · ", ages)} de aparecer la zona; su tiempo de reacción (Normal) es {reaction:0.00} s; antes de ese tiempo: {early} de {seen}; le alcanzó {hits} de {trials}");
+                zoneSummary.Add((name, seen, early, hits, trials, reaction));
+                Check(early == 0, $"{name}: la IA no se aparta antes de su tiempo de reacción ({reaction:0.00} s)");
+            }
         }
     }
 }

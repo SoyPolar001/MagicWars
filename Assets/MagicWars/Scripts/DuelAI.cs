@@ -37,6 +37,11 @@ namespace MagicWars
         public bool Hold;
         /// <summary>Solo para pruebas: decide y ataca con normalidad, pero no se mueve de su sitio.</summary>
         public bool Anchor;
+        /// <summary>Pruebas: la primera vez que se aparta de cada zona, de qué hechizo era y cuántos segundos llevaba en el suelo.</summary>
+        public static readonly List<(SpellId spell, float age)> ZoneReactions = new List<(SpellId, float)>();
+        /// <summary>Cuándo vio por primera vez cada zona peligrosa: como con los proyectiles, solo se aparta tras su tiempo de reacción.</summary>
+        readonly Dictionary<TimedEffect, float> zonesSpotted = new Dictionary<TimedEffect, float>();
+        readonly HashSet<TimedEffect> zonesSeen = new HashSet<TimedEffect>();
         /// <summary>Veces que ha seguido un camino de la rejilla porque el directo estaba bloqueado (para las pruebas).</summary>
         public int PathFollows { get; private set; }
         readonly List<Vector3> path = new List<Vector3>();
@@ -163,6 +168,13 @@ namespace MagicWars
             {
                 if (!effect || effect.Finished || effect.Team == self.Team) continue;
                 if (!effect.Dangerous(self, out Vector3 away)) continue;
+                // La ve con el mismo retraso que a ti y a tus proyectiles: hasta pasado su tiempo de reacción no se aparta.
+                if (zonesSpotted.Count > 32)
+                    { var stale = new List<TimedEffect>(); foreach (var z in zonesSpotted.Keys) if (!z || z.Finished) stale.Add(z); foreach (var z in stale) zonesSpotted.Remove(z); }
+                if (!zonesSpotted.TryGetValue(effect, out float spottedAt)) { zonesSpotted[effect] = now; continue; }
+                if (now - spottedAt < s.TiempoDeReaccion) continue;
+                if (zonesSeen.Count > 32) zonesSeen.RemoveWhere(z => !z || z.Finished);
+                if (zonesSeen.Add(effect)) ZoneReactions.Add((effect.Spell, effect.Life));
                 move += away * 1.8f;
                 Decide(self, "se aparta de " + Lower(SpellBook.Get(effect.Spell).Name));
             }
@@ -335,11 +347,11 @@ namespace MagicWars
             int slot = SlotWith(kit, SpellId.IceDisc);
             if (slot < 0 || !SlotReady(self, slot)) return false;
             // Donde rebota de verdad el centro del disco: la cara interior de los muros exteriores (centro a 11 y 9 m, grosor 0,65 m)
-            // menos el radio con el que el disco toca la cobertura. El muro sur es bajo (0,5 m) y el disco vuela por encima: no se usa.
+            // menos el radio con el que el disco toca la cobertura. El muro sur también cuenta: su barrera de disparos mide lo que los otros.
             const float wallX = 11 - .325f - .17f, wallZ = 9 - .325f - .17f;
             float hx = wallX, hz = wallZ, range = ElementSettings.Ice.AlcanceDisco;
             Vector3 a = Flat(me), b = Flat(seen);
-            var mirrors = new[] { new Vector3(2 * hx - b.x, 0, b.z), new Vector3(-2 * hx - b.x, 0, b.z), new Vector3(b.x, 0, 2 * hz - b.z) };
+            var mirrors = new[] { new Vector3(2 * hx - b.x, 0, b.z), new Vector3(-2 * hx - b.x, 0, b.z), new Vector3(b.x, 0, 2 * hz - b.z), new Vector3(b.x, 0, -2 * hz - b.z) };
             for (int k = 0; k < mirrors.Length; k++)
             {
                 Vector3 m = mirrors[k], d = m - a;
