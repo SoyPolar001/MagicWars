@@ -5,9 +5,10 @@
   - Pesa 48,5 MB y lleva 196 archivos.
   - Contiene la carpeta del juego sin `MagicWars_BackUpThisFolder_ButDontShipItWithYourGame`, que son símbolos de depuración que Unity indica no distribuir.
   - Se descomprime y se abre `MagicWars.exe`. Comprobé que, descomprimido en otra carpeta, arranca y pasa la prueba rápida.
-- **Commit probado:** `7ecf7da`.
-  - Es la compilación del 10-11-2026, 00:57.
-  - Hash SHA-256 de `Assembly-CSharp.dll`: `4851250D…3D6D8C`. Es igual en `MWPruebas`, en el proyecto principal y dentro del ZIP.
+- **Commit probado (actual):** `aa890f9`, de la revisión del 10-11-2026 (ver «Revisión: muro sur y zonas» al final).
+  - Es la compilación del 10-11-2026, 10:43.
+  - Hash SHA-256 de `Assembly-CSharp.dll`: `67D9C5F9…DC79375D`. Es igual en `MWPruebas`, en el proyecto principal y dentro del ZIP, regenerado a las 10:57.
+  - La primera entrega fue `7ecf7da` (00:57, `4851250D…3D6D8C`).
 
 ![Resultado de Tierra contra Hielo a 1280×720](PrototypeChecks/ejecutable/duelo-1280x720/03-resultado-tierra-contra-hielo.png)
 
@@ -101,7 +102,7 @@ Mantiene las mismas recargas, alcances, obstáculos y esquiva que el jugador, y 
 - **Tornado errante:** si cruzas de lado, lo apunta **hacia donde vas**, con un adelanto de hasta 4 m según lo que ve con retraso.
 - **Disco de hielo:** sin línea directa, **anuncia un tiro de esquina**: la línea violeta apunta a la pared durante el aviso.
   - La batería encontró que calculaba el rebote en un borde imaginario a 8,05 m. El disco rebota de verdad hacia 8,5 m, en la cara interior del muro.
-  - Además ya no cuenta con el **muro sur**: mide 0,5 m de alto y el disco vuela a 0,85 m. Por la geometría el disco pasaría por encima, pero **no lo he comprobado lanzándolo en el juego**.
+  - En la primera entrega no contaba con el **muro sur**. Ahora sí: ver la revisión del final.
 
 ## Jugadas observadas en el ejecutable (1280×720)
 
@@ -130,7 +131,7 @@ Situaciones exactas para reproducirlas. Los valores de los 40 ataques no se han 
    - Falla sísmica: 0 de 4 en Tierra contra Hielo.
    - Tornado errante: 0 de 3 en Viento contra Naturaleza.
    - Fisura umbría: 0 de 9 en Sombra contra Fuego.
-   - La IA sale de las zonas de aviso en cuanto las ve; por eso funcionan mejor para empujarla que para dañarla. Para reproducirlo: lanza la Falla a 5–6 m del rival de Hielo y mira cómo se aparta antes de que salga.
+   - Esto era en la primera entrega, cuando la IA veía las zonas al instante. Ver la revisión del final para las cifras con su tiempo de reacción.
 
 ## Otros arreglos de esta etapa
 
@@ -140,7 +141,7 @@ Situaciones exactas para reproducirlas. Los valores de los 40 ataques no se han 
 ## Qué queda pendiente
 
 - **Probarlo con personas y mandos físicos:** si 1 de 3 en el tiro de esquina y el adelanto del tornado se sienten justos, y si la pantalla del rival se maneja cómoda con un mando de verdad.
-- **El muro sur bajo:** comprobar en el juego si el disco pasa por encima; solo está razonado por la geometría.
+- **Muro sur:** resuelto en la revisión (comprobado en el juego y con prueba de regresión).
 - **El piloto de pruebas siempre gana**, porque esquiva con un reflejo perfecto. Los duelos completos sirven para ver qué hace la IA, no para medir su dificultad.
 - **Revisar la licencia de Unity:** durante esta etapa se perdió («No valid Unity Editor license found»). Volvió a funcionar con Unity Hub abierto. Si las pruebas por lotes fallan con el código 198, abre Hub.
 
@@ -151,4 +152,99 @@ Situaciones exactas para reproducirlas. Los valores de los 40 ataques no se han 
 | `c81ff86` | Duelo personalizado (pantalla del rival, resultados por ataque, IA) y la batería de pruebas, aún sin probar |
 | `7856fb1` | La IA planta los pies con el martillo y calcula bien el rebote del disco; batería completa; guía |
 | `7ecf7da` | Icono del resultado y nombres de clase largos (versión probada en el ejecutable) |
-| (este informe) | Informe, guía y etiqueta `duelo-personalizado` |
+| `ac114ef` | Informe, guía y etiqueta `duelo-personalizado` (primera entrega) |
+| `e0e40f8` | Revisión: barrera de disparos del muro sur, zonas con el tiempo de reacción de la IA, pruebas de regresión, guía de prueba personal |
+| `0ae027c` | Martillo de la IA medido golpe a golpe; diagnóstico si un rival casi no ataca; revisión A/B con y sin barrera |
+| `aa890f9` | Sin avisos nuevos en la compilación (versión probada en el ejecutable y en el ZIP) |
+| (este informe) | Informe y guía de la revisión; etiqueta `duelo-revision` |
+
+## Revisión: muro sur y zonas (10-11-2026)
+
+### 1. El Disco de hielo y el muro sur
+
+**Qué pasaba** (comprobado en el juego, editor, con el código de `ac114ef`). Desde el centro, en diagonal hacia cada muro:
+
+| Lanzamiento | Muro norte (alto, 0,9 m) | Muro sur (bajo, 0,5 m) |
+|---|---|---|
+| Disco | Rebota en z 8,6 | **Pasaba por encima** y seguía fuera de la arena: llegaba 11 m más allá del muro |
+| Esquirla | — | **Pasaba por encima**: llegaba 32 m más allá |
+
+**Por qué es un fallo:** la guía dice que «lo claro con remate azul es alto y bloquea paso y disparos», y que el Disco «rebota en paredes y columnas». El muro sur es claro y con remate azul, igual que los otros tres; solo es más bajo para que la cámara deje ver la arena. Los disparos vuelan a 0,85 m y lo sobrevolaban.
+
+**Corrección** (`ArenaMaps.cs`): una **barrera invisible** de la altura de los otros muros (0,9 m) sobre el muro sur, en las dos arenas.
+- El aspecto no cambia y el paso ya estaba bloqueado.
+- Ahora el Disco rebota en el muro sur y todos los proyectiles se detienen en él, como en los otros tres.
+- La IA vuelve a contar con el muro sur para sus tiros de esquina.
+- No cambia ningún valor de los 40 ataques.
+
+**Ahora** (ejecutable `aa890f9`, a 1280×720 y 800×600):
+
+| Lanzamiento | Muro norte | Muro sur |
+|---|---|---|
+| Disco | Rebota en z 8,5–8,6 | Rebota en z −8,5 |
+| Esquirla | Se detiene en z 8,5 | Se detiene en z −8,5 |
+
+- **Evidencia:** las capturas `PrototypeChecks\ejecutable\duelo-1280x720\11-disco-muro-sur.png` y `12-disco-muro-norte.png`, y las líneas «Disco hacia el sur…» del informe de la batería.
+- **Regresión:** la batería del duelo comprueba que el Disco rebota en el sur igual que en el norte, y que la Esquirla se detiene en los dos.
+- **Comprobación A/B en el editor:** con la barrera activada y desactivada, el rival de Fuego juega igual; en seis rondas quitó 88, 135, 88, 70, 148 y 200 de vida. La barrera no afecta a cómo juega.
+- **Detalle visual sin cambiar:** la línea de apuntado del Disco atraviesa el muro y no dibuja el rebote. Ya era así en los cuatro muros y no contradice ninguna regla.
+
+### 2. La IA ante la Falla sísmica, el Tornado errante y la Fisura umbría
+
+**Qué observé antes de corregir** (`ac114ef`): seis lanzamientos de cada uno a unos 5 m, con la IA moviéndose libremente, en dificultad Normal.
+
+| Ataque | Cuándo empezó a apartarse | Le alcanzó |
+|---|---|---|
+| Falla sísmica | **0,00 s** las 6 veces | 0 de 6 |
+| Tornado errante | 0,14–0,43 s; 2 de 6 antes de su tiempo de reacción | 0 de 6 |
+| Fisura umbría | **0,00 s** las 6 veces | 4 de 6 |
+
+- Su tiempo de reacción en Normal es **0,25 s**. Con tu posición y con tus proyectiles lo respetaba («solo reacciona a proyectiles que ya ha visto venir durante TiempoDeReaccion»), pero las zonas las conocía **en el mismo fotograma en que aparecían**.
+- El Tornado parecía más lento solo porque cuenta como peligroso cuando ya se le acerca.
+- Esto contradice la regla de la IA: no ve el presente, lo ve con retraso.
+
+**Corrección** (`DuelAI.cs`): una zona se trata como un proyectil. La IA anota cuándo empieza a amenazarla y no se aparta hasta que pasa su tiempo de reacción (0,25 s en Normal; Fácil y Difícil lo escalan como siempre). Afecta a todas las zonas de la lista general: falla, tornado, fisura, ascuas, raíces, derrumbe, arco… El sello de brasas y la baliza de tormenta tienen su propia regla, más antigua, y siguen como estaban.
+
+**Ahora** (ejecutable `aa890f9`, seis lanzamientos de cada uno a ~5 m):
+
+| Ataque | Cuándo empieza a apartarse | Le alcanza (1280×720 · 800×600 · editor) |
+|---|---|---|
+| Falla sísmica | 0,25 s (una vez 1,01 s) | 0 · 0 · 2 de 6 |
+| Tornado errante | 0,40–0,69 s | 0 · 0 · 0 de 6 |
+| Fisura umbría | 0,25 s | 4 · 1 · 1 de 6 |
+
+**Lectura**, sin usar al piloto de esquiva instantánea como medida:
+- **Falla a 5 m:** el tramo que llega a esa distancia sale hacia los 0,6 s, así que con 0,25 s de reacción la IA casi siempre sale a tiempo. Es lo que haría una persona atenta. Funciona mejor más cerca o cuando el rival no puede moverse de lado.
+- **Tornado:** es lento (2,8 m/s) y se ve venir; la IA se aparta en cuanto le amenaza más su tiempo de reacción. Sirve para cerrar caminos más que para dañar directamente.
+- **Fisura:** se abre en 0,35 s, así que depende de apuntar bien la rama. Varía mucho porque en la prueba la IA se mueve mientras apuntas.
+
+**Regresión:** la batería del duelo comprueba en cada uno de los tres ataques que la IA **nunca** se aparta antes de su tiempo de reacción.
+
+### 3. El martillo de la IA, medido golpe a golpe
+
+Durante la revisión, la situación del martillo falló una vez en la batería: 2 golpes, ninguno acertado.
+
+- **Causa:** la prueba te colocaba una vez y no te mantenía en tu sitio; los Guijarros y la Falla de la IA te desplazaban.
+- **Con un blanco que se mantiene quieto:** 8 de 8 golpes con el extremo. Los lanza a 2,25–2,82 m, quedas a 0,13–0,28 m de la línea del golpe, y el ancho es de 0,77 m a cada lado.
+- La batería ahora mide 4 golpes así; en el ejecutable acertó **4 de 4** a las dos resoluciones.
+- **Otro fallo puntual:** en una ejecución, el rival de Fuego de la prueba de las ocho clases solo usó 1 botón. No se repitió ni en la batería siguiente ni en las seis rondas A/B. Queda un diagnóstico en el informe por si vuelve: estado de la ronda, pausa, estado de la IA y posiciones.
+
+### 4. Pruebas de la revisión
+
+| Dónde | Prueba | Resultado |
+|---|---|---|
+| Editor (`MWPruebas`) | Validación | PASS |
+| Editor | Play, local, batalla, copa, arenas, hechizos, catálogo, grimorio y ataque | PASS, todas, con la barrera y las zonas con retraso |
+| Editor | Duelo | PASS, 74 comprobaciones |
+| Ejecutable `aa890f9` | Duelo personalizado a 1280×720 | PASS, 76 |
+| Ejecutable `aa890f9` | Duelo personalizado a 800×600 | PASS, 76 |
+| Ejecutable `aa890f9` | Arranque a las dos resoluciones | PASS |
+| ZIP | 196 archivos iguales por hash; arranque desde el ZIP descomprimido | PASS, 0 errores |
+
+`-magicwars-duel-review` hace solo la parte de revisión: prueba A/B del Fuego, martillo, muros y zonas.
+
+### 5. Qué tienes que probar tú
+
+La guía es `PRUEBA-PERSONAL-DUELO.md`: 10–15 minutos, con una plantilla para contarme los resultados.
+
+- **Mando físico: pendiente.** No hay ninguno conectado, y todas mis pruebas con mando usan mandos virtuales.

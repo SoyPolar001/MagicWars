@@ -505,7 +505,8 @@ El proyecto es un repositorio Git local (rama `main`). Guarda `Assets` con sus `
 | `40-hechizos` | Ocho clases, cuarenta hechizos, tres hechizos equipados y esquiva independiente |
 | `grimorio-academia` | Grimorio, Pruebas de la Academia, iconos propios y sala de la batalla compacta |
 | `ataque-40` | Los 40 hechizos atacan (14 sustituidos, 2 cambiados), bots, Grimorio y Academia actualizados |
-| `duelo-personalizado` | Esta versión: duelo de práctica con rival, trío y arena a elegir, cambiar de lado y resultados por ataque |
+| `duelo-personalizado` | Duelo de práctica con rival, trío y arena a elegir, cambiar de lado y resultados por ataque |
+| `duelo-revision` | Esta versión: el muro sur frena los disparos y hace rebotar el disco; la IA ve las zonas con su tiempo de reacción; guía de prueba personal |
 
 Con Unity cerrado, para ver el historial: `git log --oneline --decorate`. Para recuperar una versión en otra carpeta sin tocar la actual: `git clone --branch etapa3-fuego-hielo C:\Users\Manuel_Rosado\MagicWars C:\Users\Manuel_Rosado\MagicWars-etapa3` y ábrela con Unity Hub (la primera vez tarda unos minutos en importar).
 
