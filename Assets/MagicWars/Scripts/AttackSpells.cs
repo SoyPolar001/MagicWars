@@ -740,6 +740,9 @@ namespace MagicWars
         bool struck;
         /// <summary>¿Ya cayó el golpe? (Mientras no, el golpe acompaña al mago.)</summary>
         public bool Struck => struck;
+        /// <summary>Dirección del golpe y punto desde el que se mide (pruebas).</summary>
+        public Vector3 Facing => facing;
+        public Vector3 Origin => origin;
 
         public static QuarryHammer Cast(Wizard caster, Vector3 direction)
         {

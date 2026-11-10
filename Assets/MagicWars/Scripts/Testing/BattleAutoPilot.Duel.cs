@@ -17,7 +17,7 @@ namespace MagicWars.Testing
     public sealed partial class BattleAutoPilot
     {
         Func<IEnumerator>[] DuelSteps() => Environment.GetCommandLineArgs().Contains("-magicwars-duel-review")
-            ? new Func<IEnumerator>[] { DuelDiscWalls, DuelZoneReactions } // solo la revisión del muro sur y de las zonas (más rápido)
+            ? new Func<IEnumerator>[] { DuelFireAB, DuelHammerReview, DuelDiscWalls, DuelZoneReactions } // solo la revisión (más rápido)
             : new Func<IEnumerator>[]
         {
             DuelPrepareRoster, DuelPlayNow, DuelEarthVsIce, DuelPadFlow, DuelEightRivals, DuelAttribution, DuelAiPlays,
@@ -266,6 +266,7 @@ namespace MagicWars.Testing
                 var rs = Enumerable.Range(0, 3).Select(s => (name: SpellBook.Get(rival.Kit.SlotSpell(s)).Name, st: CastLedger.Stats(rival, rival.Kit.SlotSpell(s)))).ToList();
                 summary.Add($"{ElementSettings.Name(e)}: " + string.Join(" · ", rs.Select(r => $"{r.name} {r.st.hits}/{r.st.casts} (−{r.st.damage})")));
                 if (me.Health < Wizard.MaxHealth) hurt++;
+                if (used < 2) Note($"  (diagnóstico) ronda {Match.State}, pausa {Session.Paused}, menú {Session.MenuOpen}, IA «{((DuelAI)rival.Brain).State}» quieta {((DuelAI)rival.Brain).Hold}, tú en ({me.transform.position.x:0.0}, {me.transform.position.z:0.0}) vida {me.Health}, rival en ({rival.transform.position.x:0.0}, {rival.transform.position.z:0.0}), lanzamientos {rival.PrimaryCasts}/{rival.SecondaryCasts}/{rival.TertiaryCasts}");
                 Check(used >= 2, $"  el rival de {ElementSettings.Name(e)} usa {used} de sus 3 botones en 18 s de juego y te quita {Wizard.MaxHealth - Mathf.Max(0, me.Health)} de vida");
             }
             foreach (var s in summary) Note("  " + s);
@@ -343,24 +344,13 @@ namespace MagicWars.Testing
             lines.Add("== 6. La IA con martillo, tornado y disco (con su retraso de reacción y su error) ==");
             DuelAI.Log.Clear();
             DuelAI.DecisionCounts.Clear();
-            // Martillo: tú quieto a 6 m; el rival se acerca a la distancia de la cabeza y golpea con el extremo.
-            yield return StartPreparedDuel(Element.Fire, null, Element.Earth, new[] { 3, 0, 2 }, ArenaMapId.Patio);
-            var me = ArenaWorld.Player;
-            var rival = ArenaWorld.Rival;
-            Place(me, new Vector3(0, 0, -2), Vector3.forward);
-            Release(rival);
-            int tips = QuarryHammer.TipHits, shafts = QuarryHammer.ShaftHits;
-            var distances = new List<float>();
-            float end = Time.realtimeSinceStartup + 12;
-            while (Time.realtimeSinceStartup < end && QuarryHammer.TipHits == tips && !me.IsDead)
-            {
-                if (rival.SlotWait(0) <= 0) distances.Add(Ground(rival.transform.position - me.transform.position).magnitude);
-                yield return null;
-            }
-            var hammer = CastLedger.Stats(rival, SpellId.QuarryHammer);
-            Note($"  Martillo: {hammer.casts} golpes, {hammer.hits} acertados, −{hammer.damage}; extremo {QuarryHammer.TipHits - tips}, mango {QuarryHammer.ShaftHits - shafts}");
-            Check(QuarryHammer.TipHits > tips, "El rival de Tierra busca la distancia de la cabeza del martillo y golpea con el extremo (" + ElementSettings.Earth.DanoMartilloPunta + ")");
-            plays.Add($"Martillo (IA): te quedas quieto a 6 m; el rival se acerca hasta unos {(distances.Count > 0 ? distances.Last() : 0):0.0} m y golpea con el extremo ({hammer.damage} de daño en {hammer.casts} golpes).");
+            // Martillo: tú quieto (la prueba te mantiene en tu sitio aunque te empujen sus guijarros); el rival se acerca a la distancia de
+            // la cabeza y golpea con el extremo. Cuatro golpes, con la geometría de cada uno.
+            yield return HammerSwings(4);
+            Check(hammerTips >= 3, $"El rival de Tierra busca la distancia de la cabeza del martillo y golpea con el extremo ({hammerTips} de {hammerSwings}, {ElementSettings.Earth.DanoMartilloPunta} cada uno)");
+            plays.Add($"Martillo (IA): te quedas quieto; el rival se acerca hasta unos {hammerCastDistance:0.0} m, se planta y golpea con el extremo ({hammerTips} de {hammerSwings} golpes).");
+            DuelAI ai;
+            Wizard me, rival;
             // Tornado: tú cruzas de lado; el rival apunta hacia donde vas.
             yield return StartPreparedDuel(Element.Fire, null, Element.Wind, new[] { 2, 0, 1 }, ArenaMapId.Patio);
             me = ArenaWorld.Player;
@@ -368,10 +358,10 @@ namespace MagicWars.Testing
             Place(me, new Vector3(-3, 0, -3), Vector3.forward);
             Place(rival, new Vector3(0, 0, 3.5f), Vector3.back);
             Release(rival);
-            var ai = (DuelAI)rival.Brain;
+            ai = (DuelAI)rival.Brain;
             float maxLead = 0;
             int tornados = WanderingTornado.Casts;
-            end = Time.realtimeSinceStartup + 14;
+            float end = Time.realtimeSinceStartup + 14;
             bool goingLeft = false;
             while (Time.realtimeSinceStartup < end && !me.IsDead && maxLead < .8f)
             {
@@ -524,6 +514,83 @@ namespace MagicWars.Testing
             lines.Add("== Jugadas observadas ==");
             foreach (var p in plays) Note("JUGADA | " + p);
             DuelSetup.SetClassic();
+        }
+
+        /// <summary>Revisión: el rival de Fuego contra quien se mueve y se para, con la barrera del muro sur activada y desactivada.</summary>
+        IEnumerator DuelFireAB()
+        {
+            lines.Add("== Revisión: rival de Fuego, barrera del muro sur sí / no (3 rondas de 18 s de juego cada una) ==");
+            foreach (bool barrier in new[] { true, false, true, false, true, false })
+            {
+                DuelAI.Log.Clear();
+                DuelAI.DecisionCounts.Clear();
+                yield return StartPreparedDuel(Element.Water, null, Element.Fire, null, ArenaMapId.Patio);
+                foreach (var c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None))
+                    if (c.name == "Muro sur (barrera de disparos)") c.enabled = barrier;
+                var me = ArenaWorld.Player;
+                var rival = ArenaWorld.Rival;
+                var states = new Dictionary<string, int>();
+                Time.timeScale = 3;
+                float end = Time.realtimeSinceStartup + 6, t0 = Time.time;
+                while (Time.realtimeSinceStartup < end && !me.IsDead && Match.State == RoundState.Fight)
+                {
+                    float phase = (Time.time - t0) % 4.8f;
+                    keyState = phase < 1.2f ? new KeyboardState(Key.A) : phase >= 2.4f && phase < 3.6f ? new KeyboardState(Key.D) : default;
+                    string st = ((DuelAI)rival.Brain).State ?? "";
+                    states[st] = states.TryGetValue(st, out int n) ? n + 1 : 1;
+                    yield return null;
+                }
+                keyState = default;
+                Time.timeScale = 1;
+                var rs = Enumerable.Range(0, 3).Select(i => SpellBook.Get(rival.Kit.SlotSpell(i)).Name + " " + CastLedger.Stats(rival, rival.Kit.SlotSpell(i)).casts).ToList();
+                Note($"  barrera {(barrier ? "SÍ" : "NO")}: tú en ({me.transform.position.x:0.0}, {me.transform.position.z:0.0}), rival en ({rival.transform.position.x:0.0}, {rival.transform.position.z:0.0}); lanzó {string.Join(", ", rs)}; te quitó {Wizard.MaxHealth - Mathf.Max(0, me.Health)}; estados {string.Join(", ", states.OrderByDescending(p => p.Value).Take(4).Select(p => p.Key + " ×" + p.Value))}; decide {string.Join(", ", DuelAI.DecisionCounts.OrderByDescending(p => p.Value).Take(4).Select(p => p.Key + " ×" + p.Value))}");
+            }
+        }
+
+        /// <summary>Revisión: ocho golpes del martillo de la IA contra un blanco quieto, con la geometría de cada uno.</summary>
+        IEnumerator DuelHammerReview()
+        {
+            lines.Add("== Revisión: el martillo de la IA contra un blanco quieto (8 golpes) ==");
+            yield return HammerSwings(8);
+        }
+
+        int hammerTips, hammerSwings;
+        float hammerCastDistance;
+
+        IEnumerator HammerSwings(int count)
+        {
+            yield return StartPreparedDuel(Element.Fire, null, Element.Earth, new[] { 3, 0, 2 }, ArenaMapId.Patio);
+            var me = ArenaWorld.Player;
+            var rival = ArenaWorld.Rival;
+            var v = ElementSettings.Earth;
+            int tipHits = 0, swings = 0;
+            float end = Time.realtimeSinceStartup + 15 * count;
+            while (swings < count && Time.realtimeSinceStartup < end)
+            {
+                if (me.Health < 120) { yield return HealAll(); Release(rival); }
+                me.Teleport(new Vector3(0, 0, -2));
+                var h = TimedEffect.Find<QuarryHammer>(x => x.Caster == rival && !x.Struck);
+                if (!h) { yield return null; continue; }
+                swings++;
+                Vector3 castPos = Ground(rival.transform.position);
+                float castDist = Ground(me.transform.position - castPos).magnitude;
+                float castSpeed = rival.Motor.velocity.magnitude;
+                int tipsBefore = QuarryHammer.TipHits;
+                Vector3 facing = h.Facing;
+                float angle = Vector3.Angle(facing, Ground(me.transform.position - castPos));
+                while (h && !h.Struck) { me.Teleport(new Vector3(0, 0, -2)); yield return null; }
+                Vector3 strikePos = Ground(rival.transform.position);
+                Vector3 d = Ground(me.transform.position) - strikePos;
+                float along = Vector3.Dot(d, facing), lateral = (d - facing * along).magnitude;
+                bool tip = QuarryHammer.TipHits > tipsBefore;
+                if (tip) tipHits++;
+                hammerCastDistance = castDist;
+                Note($"  Golpe {swings}: lanzado a {castDist:0.00} m (velocidad {castSpeed:0.0} m/s, desviado {angle:0} grados); al caer: delante {along:0.00} m, de lado {lateral:0.00} m, se movió {(strikePos - castPos).magnitude:0.00} m · {(tip ? "EXTREMO" : "falla")} (extremo de {v.InicioPunta:0.0} a {v.AlcanceMartillo:0.0} m, ancho {v.AnchoMartillo * .5f + Wizard.BodyRadius * .5f:0.00} m a cada lado)");
+                yield return Wait(.3f);
+            }
+            Note($"  Martillo de la IA contra un blanco quieto: {tipHits} de {swings} con el extremo");
+            hammerTips = tipHits;
+            hammerSwings = swings;
         }
 
         // ===================================================================== Revisión: muro sur bajo y zonas
