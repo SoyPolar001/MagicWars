@@ -107,8 +107,14 @@ namespace MagicWars
             Color color = won ? new Color(1, .8f, .35f) : new Color(1, .38f, .38f);
             float pw = Mathf.Min(780, w - 30), x = (w - pw) / 2;
             float y = Mathf.Max(8, h / 2 - (small ? 270 : 290));
-            MarkIcon(new Rect(w / 2 - 170, y + 8, 40, 40), won ? GameIcons.Mark.Check : GameIcons.Mark.Cross, A(color, fade));
-            Text(new Rect(0, y, w, 56), won ? "¡VICTORIA!" : "DERROTA", small ? 44 : 50, A(color, fade), TextAnchor.MiddleCenter, true);
+            // El icono va a la izquierda del título, midiendo su ancho real (con 50 puntos «¡VICTORIA!» mide más de 300 px).
+            string title = won ? "¡VICTORIA!" : "DERROTA";
+            int titleSize = small ? 44 : 50;
+            label.fontSize = titleSize;
+            label.fontStyle = FontStyle.Bold;
+            float titleWidth = label.CalcSize(new GUIContent(title)).x;
+            MarkIcon(new Rect(w / 2 - titleWidth / 2 - 50, y + 8, 40, 40), won ? GameIcons.Mark.Check : GameIcons.Mark.Cross, A(color, fade));
+            Text(new Rect(0, y, w, 56), title, titleSize, A(color, fade), TextAnchor.MiddleCenter, true);
             y += 56;
             string versus = (me ? ElementTitle(me.Element) : "") + " contra " + (rival ? ElementTitle(rival.Element) : "") + " · " + ArenaMaps.Name(ArenaMaps.Current);
             Text(new Rect(0, y, w, 22), versus + " · Tú " + duel.PlayerWins + " – " + duel.RivalWins + " Rival", 16, A(Color.white, fade), TextAnchor.MiddleCenter, true);

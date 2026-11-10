@@ -302,8 +302,12 @@ namespace MagicWars
             int titleSize = low ? 15 : rect.width < 150 ? (title.Length > 7 ? 14 : 17) : 21;
             // Icono propio de la clase delante del nombre: se reconoce por la forma, no solo por el color.
             float iconSize = low ? 18 : 22;
+            // Si el nombre no cabe antes del número (NATURALEZA en tarjetas estrechas), se reduce la letra hasta que quepa.
+            float titleRoom = rect.width - iconSize - 36;
+            label.fontStyle = FontStyle.Bold;
+            for (label.fontSize = titleSize; titleSize > 10 && label.CalcSize(new GUIContent(title)).x > titleRoom; label.fontSize = --titleSize) { }
             ClassIcon(new Rect(rect.x + 7, rect.y + (low ? 5 : 8), iconSize, iconSize), element, selected ? color : A(color, .8f));
-            Text(new Rect(rect.x + iconSize + 11, rect.y + (low ? 5 : 8), rect.width - iconSize - 36, 24), title, titleSize, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
+            Text(new Rect(rect.x + iconSize + 11, rect.y + (low ? 5 : 8), titleRoom, 24), title, titleSize, selected ? color : Color.Lerp(color, Color.white, .3f), TextAnchor.UpperLeft, true);
             Text(new Rect(rect.x + 8, rect.y + 6, rect.width - 14, 20), caption, 12, Muted, TextAnchor.UpperRight, true);
             // Los iconos de sus hechizos en fila: se reconoce la clase sin leer.
             var spells = SpellBook.ForElement(element);
