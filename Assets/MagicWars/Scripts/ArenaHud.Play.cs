@@ -105,7 +105,7 @@ namespace MagicWars
             DrawMage(mage, all[idx], fade);
             Text(new Rect(cx - 150, mage.yMax - size * .02f, 300, 26), ElementSettings.Name(all[idx]).ToUpperInvariant(), small ? 15 : 18, A(ElementColor(all[idx]), fade), TextAnchor.UpperCenter, true);
             // Botones.
-            var entries = new (string key, string title)[] { ("jugar", "▶  JUGAR"), ("magos", "Magos y hechizos"), ("ajustes", "Ajustes"), ("salir", "Salir") };
+            var entries = new (string key, string title)[] { ("jugar", "▶  JUGAR"), ("magos", "Guardianes y hechizos"), ("ajustes", "Ajustes"), ("salir", "Salir") };
             float bw = small ? 300 : 380, bx = w - margin - bw, by = h * (small ? .3f : .34f);
             for (int i = 0; i < count; i++)
             {
@@ -262,10 +262,10 @@ namespace MagicWars
         {
             var humans = new List<int>();
             for (int i = 0; i < BattleRoster.Slots.Length; i++) if (BattleRoster.Slots[i].Human) humans.Add(i);
-            if (humans.Count == 1) { DrawMagePickSolo(humans[0]); return; }
+            if (humans.Count == 1) { DrawGuardianPick(humans[0]); return; }
             Box(new Rect(0, 0, w, h), new Color(Night.r, Night.g, Night.b, .95f));
             bool small = w < 1000;
-            Text(new Rect(0, small ? 10 : 18, w, 40), "ELIGE TU MAGO", small ? 26 : 32, Gold, TextAnchor.UpperCenter, true);
+            Text(new Rect(0, small ? 10 : 18, w, 40), "ELIGE TU GUARDIÁN", small ? 26 : 32, Gold, TextAnchor.UpperCenter, true);
             int n = humans.Count;
             float margin = small ? 10 : 24, gap = small ? 8 : 14, top = small ? 54 : 70;
             float cw = (w - margin * 2 - gap * (n - 1)) / n, ch = h - top - (small ? 40 : 50);
@@ -517,7 +517,7 @@ namespace MagicWars
             GUI.color = ready ? Color.white : new Color(1, 1, 1, .45f);
             var iconRect = new Rect(inner.center.x - ic / 2, inner.center.y - ic / 2, ic, ic);
             if (dodge) Text(inner, "»", Mathf.RoundToInt(r.width * .5f), ready ? Color.white : new Color(1, 1, 1, .5f), TextAnchor.MiddleCenter, true);
-            else GUI.DrawTexture(iconRect, GameIcons.Spell(wz.Kit.SlotSpell(s)), ScaleMode.ScaleToFit);
+            else if (!SpellArt(iconRect, wz.Kit.SlotSpell(s), ready ? 1 : .45f)) GUI.DrawTexture(iconRect, GameIcons.Spell(wz.Kit.SlotSpell(s)), ScaleMode.ScaleToFit);
             GUI.color = Color.white;
             if (!ready) Text(inner, wait < 1 ? wait.ToString("0.0") : Mathf.CeilToInt(wait).ToString(), Mathf.RoundToInt(r.width * .32f), Color.white, TextAnchor.MiddleCenter, true);
             Text(new Rect(r.x - 20, r.y - 20, r.width + 40, 18), key, 12, ready ? Color.white : Muted, TextAnchor.UpperCenter, true);
@@ -663,7 +663,7 @@ namespace MagicWars
             float margin = small ? 14 : 34;
             var e = Drill.GrimoireClass;
             Color c = ElementColor(e);
-            Text(new Rect(margin, small ? 10 : 22, 600, 40), "MAGOS Y HECHIZOS", small ? 24 : 32, Gold, TextAnchor.UpperLeft, true);
+            Text(new Rect(margin, small ? 10 : 22, 600, 40), "GUARDIANES Y HECHIZOS", small ? 24 : 32, Gold, TextAnchor.UpperLeft, true);
             // Las ocho clases como medallones.
             var all = ArenaSession.Selectable;
             float ms = small ? 34 : 44, mg = small ? 8 : 12, mx = w - margin - all.Length * (ms + mg) + mg, my = small ? 10 : 20;

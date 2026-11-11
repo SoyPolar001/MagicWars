@@ -271,6 +271,15 @@ namespace MagicWars
         /// </summary>
         void SpellIcon(Rect r, SpellInfo info, Color accent, float cooldown = 0, bool dim = false)
         {
+            // Estilo 04: si el hechizo ya tiene su dibujo de pocas formas, va en una teja azul pizarra.
+            if (GameIcons.SpellArt(info.Id) != null)
+            {
+                Tile04(r, dim ? new Color(.1f, .12f, .19f, .85f) : SlateTile);
+                float pad = r.width * .1f;
+                SpellArt(new Rect(r.x + pad, r.y + pad, r.width - pad * 2, r.height - pad * 2), info.Id, dim ? .5f : 1);
+                if (cooldown > 0) Box(new Rect(r.x, r.y, r.width, r.height * Mathf.Clamp01(cooldown)), new Color(0, 0, 0, .55f));
+                return;
+            }
             Color fill = dim ? new Color(.16f, .18f, .22f) : A(accent, .9f);
             switch (info.Shape)
             {

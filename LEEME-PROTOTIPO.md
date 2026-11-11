@@ -402,6 +402,17 @@ Por ejemplo, tú solo contra cinco bots, con agua: **4**, **Espacio**, **D D** (
 - **Combate por equipos**: los hechizos directos no afectan a los aliados (bola de fuego, esquirla, pulso de agua con su empuje y sello: los disparos atraviesan a los aliados y el sello no los daña). El terreno es de todos: cualquiera resbala en el hielo, se cubre tras un muro (que frena los disparos de todos, también los de su equipo) o aprovecha un charco. Los bots solo eligen enemigos vivos. Si caes, la ronda sigue mientras tu equipo tenga alguien en pie; el aviso te dice cuántos aliados quedan. Si los dos últimos equipos caen con menos de 0,15 s de diferencia, es empate.
 - **Reconocer a cada uno**: se conservan J1–J6 y sus colores. Además cada mago tiene bajo los pies el **emblema de su equipo con forma** (contorno de triángulo o de cuadrado, que no depende del color), «▲ J3» o «■ J3» en la etiqueta sobre la cabeza y en su panel; los paneles de arriba se agrupan por equipos (▲ a la izquierda, ■ a la derecha) y tu panel dice «TÚ».
 
+## Editar el mapa en Unity (sin pulsar Play)
+
+- **Dónde está.** La escena `Assets/Scenes/MagicArena.unity` contiene el **Patio de las Brasas** (instancia del prefab) y la **cámara del juego**. Se ve y se edita en la vista de escena sin pulsar Play.
+- **Los prefabs.** Las dos arenas están en `Assets/MagicWars/Resources/Arenas`: `Patio de las Brasas.prefab` y `Claustro de las Fuentes.prefab`. Cada una lleva suelo, muros (con la barrera de disparos del muro sur), coberturas, decoración y su **luz**; el componente `ArenaMapView` guarda la luz ambiente.
+- **Los materiales.** Están en `Assets/MagicWars/Arenas/Materiales`, uno por arena. Editarlos no cambia a los magos ni a la otra arena, y la validación no los toca.
+- **Al pulsar Play.** El juego **reutiliza el Patio de la escena**, con tus cambios y sin duplicarlo. El Claustro se crea desde su prefab cuando la sala lo elige, y el Patio de la escena solo se oculta. Durante la partida solo se generan magos, hechizos y efectos.
+- **Qué guarda Unity.** Los cambios de la escena se guardan con la escena (Ctrl+S). Los del Claustro, abriendo su prefab (o con «Overrides → Apply» si lo pones en la escena). Al salir de Play, Unity deja la escena como estaba antes de jugar.
+- **Las reglas no se mueven con el modelo.** Siguen en `ArenaMaps.cs`: tamaño de la arena, obstáculos, puntos de inicio y la navegación de los bots. Puedes cambiar el aspecto libremente (colores, decoración, luz). Si mueves una cobertura, su colisión se mueve, pero los bots seguirán creyendo que está donde dice `ArenaMaps.cs`.
+- **La preparación no sobrescribe.** «Magic Wars → Validar y preparar prototipo», «Crear escena de práctica» y «Arenas: crear las que falten» solo crean lo que falte; nunca sobrescriben un mapa, un prefab ni un material. Para recuperar una arena original, borra su prefab y usa «Arenas: crear las que falten».
+- **Su prueba.** «Magic Wars → Prueba del mapa editable» comprueba todo esto: edita la escena y el prefab, prepara, entra en Play (sin duplicados, el Claustro desde su prefab y vuelta al Patio), sale y deja todo como estaba. Informe en `PrototypeChecks/mapa/informe.txt`.
+
 ## Arenas: Patio de las Brasas y Claustro de las Fuentes
 
 Las dos arenas miden lo mismo (23 × 19 m) y se ven enteras con la misma cámara. En los modos de una persona y en el duelo local se juega en el Patio; en la Batalla de magos se elige en la sala.

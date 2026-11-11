@@ -420,6 +420,9 @@ namespace MagicWars
             wizard.IsLocalPlayer = human;
             wizard.Body = new GameObject("Modelo del mago").transform;
             wizard.Body.SetParent(obj.transform, false);
+            // Guardián (dirección artística 04) si la clase ya lo tiene; si no, el mago de siempre.
+            if (!Guardians.Build(element, wizard.Body, look.BandMaterial, look.FlameMaterial))
+            {
             Cone("Túnica", .51f, .22f, .95f, new Vector3(0, .18f, 0), look.RobeMaterial, wizard.Body);
             Shape("Cabeza", PrimitiveType.Sphere, new Vector3(0, 1.27f, 0), Vector3.one * .46f, Skin, wizard.Body, false);
             // Viento: ala muy ancha. Rayo: ala normal, pero con puntas en zigzag arriba.
@@ -542,6 +545,7 @@ namespace MagicWars
                     Shape("Fragmento", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * .2f, 0, Mathf.Sin(a) * .2f), Vector3.one * .06f, look.FlameMaterial, halo, false);
                 }
                 halo.gameObject.AddComponent<Spinner>().Speed = -200;
+            }
             }
             wizard.Kit = ice ? obj.AddComponent<IceSpells>() : water ? obj.AddComponent<WaterSpells>() : wind ? obj.AddComponent<WindSpells>()
                 : bolt ? obj.AddComponent<LightningSpells>() : earth ? obj.AddComponent<EarthSpells>() : nature ? obj.AddComponent<NatureSpells>()

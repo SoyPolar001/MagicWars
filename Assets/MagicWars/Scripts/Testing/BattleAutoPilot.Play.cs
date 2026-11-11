@@ -16,7 +16,51 @@ namespace MagicWars.Testing
     /// </summary>
     public sealed partial class BattleAutoPilot
     {
-        Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse };
+        Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse, PlayGuardian };
+
+        /// <summary>Estilo 04: el Zorro ígneo en la selección, en el combate y de cerca con la cámara del juego.</summary>
+        IEnumerator PlayGuardian()
+        {
+            lines.Add("== 7. Estilo 04: el Zorro ígneo (guardián de Fuego) ==");
+            ClearStates();
+            BattleRoster.Reset();
+            Session.OpenMenu();
+            yield return Wait(.2f);
+            Session.SelectMenu(ArenaSession.PlayIndex);
+            int me = BattleRoster.KeyboardSlot;
+            BattleRoster.SetElement(me, Element.Fire);
+            BattleRoster.RecommendTrio(me);
+            Session.OpenMagePick();
+            yield return Wait(.6f); // el estudio renderiza los retratos
+            Check(Session.MagePickOpen && Guardians.Has(Element.Fire), "Elige tu guardián con Fuego");
+            if (HudDrawn) Check(ArenaHud.ScreenRects.ContainsKey("elegir.hueco.2") && ArenaHud.ScreenRects.ContainsKey("elegir.opcion.4") && ArenaHud.ScreenRects.ContainsKey("elegir.listo") && ArenaHud.ScreenRects.ContainsKey("elegir.clase." + Element.Shadow),
+                "Tu trío (3), los cinco hechizos, una ficha, los ocho retratos y LISTO");
+            yield return Shot("15-elige-tu-guardian-zorro");
+            yield return KeyTap(Key.Enter);
+            yield return Wait(.3f);
+            var fox = ArenaWorld.Player;
+            Check(fox && fox.Element == Element.Fire && fox.Body.Find("Cabeza") && fox.Body.Find("Cola 3") && !fox.Body.Find("Sombrero"), "En la arena, el mago de Fuego es el Zorro ígneo (cabeza, cola; sin sombrero de mago)");
+            var match = Match;
+            yield return Until(() => match.State == RoundState.Fight, 6);
+            yield return Wait(.8f);
+            yield return Shot("16-combate-zorro");
+            // De cerca: la misma cámara del juego, acercada un momento al zorro.
+            var cam = Camera.main;
+            float size = cam.orthographicSize;
+            var pos = cam.transform.position;
+            Lock(ArenaWorld.Wizards.First(w => w && w != fox && w.Slot >= 0));
+            var framing = cam.GetComponent<ArenaCamera>();
+            if (framing) framing.enabled = false;
+            cam.orthographicSize = 2.2f;
+            cam.transform.position = fox.transform.position + Vector3.up * 1f - cam.transform.forward * 30;
+            yield return Wait(.2f);
+            yield return Shot("17-zorro-de-cerca");
+            cam.orthographicSize = size;
+            cam.transform.position = pos;
+            if (framing) framing.enabled = true;
+            Session.OpenMenu();
+            yield return Wait(.2f);
+        }
 
         static bool MouseRun => Environment.GetCommandLineArgs().Contains("-magicwars-mouse");
 

@@ -1,4 +1,4 @@
-# Prueba del rediseño «Torneo de magos» en el ejecutable, a 1280x720 y a 800x600: teclado y mandos virtuales (dentro del juego)
+﻿# Prueba del rediseño «Torneo de magos» en el ejecutable, a 1280x720 y a 800x600: teclado y mandos virtuales (dentro del juego)
 # y ratón con clics reales. Los clics se envían como mensajes de Windows a la ventana del juego: el cursor real no se mueve.
 # Uso (PowerShell):  .\Herramientas\probar-rediseno-exe.ps1
 param(
@@ -25,8 +25,8 @@ foreach ($res in @(@(1280, 720), @(800, 600))) {
     $pedido = Join-Path $carpeta "clic-pedido.txt"
     $limite = (Get-Date).AddSeconds(420)
     while (-not $proceso.HasExited -and (Get-Date) -lt $limite) {
-        if (Test-Path $pedido) {
-            $partes = (Get-Content $pedido -Raw).Trim().Split(" ")
+        if (Test-Path $pedido -ErrorAction SilentlyContinue) {
+            try { $partes = (Get-Content $pedido -Raw -ErrorAction Stop).Trim().Split(" ") } catch { Start-Sleep -Milliseconds 50; continue }
             $x = [int]$partes[0]; $y = [int]$partes[1]
             $proceso.Refresh()
             $ventana = $proceso.MainWindowHandle
@@ -37,7 +37,7 @@ foreach ($res in @(@(1280, 720), @(800, 600))) {
             Start-Sleep -Milliseconds 120
             [void][MagicWarsRediseno.Win]::PostMessage($ventana, 0x0202, [IntPtr]::Zero, $pos)   # WM_LBUTTONUP
             "clic en $($partes[2]) ($x, $y)" | Add-Content (Join-Path $carpeta "clics.txt")
-            while ((Test-Path $pedido) -and -not $proceso.HasExited) { Start-Sleep -Milliseconds 100 }
+            while ((Test-Path $pedido -ErrorAction SilentlyContinue) -and -not $proceso.HasExited) { Start-Sleep -Milliseconds 100 }
         }
         Start-Sleep -Milliseconds 100
     }
