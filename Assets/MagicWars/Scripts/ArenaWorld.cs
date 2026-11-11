@@ -144,6 +144,9 @@ namespace MagicWars
             if (Application.isPlaying) Object.Destroy(obj); else Object.DestroyImmediate(obj);
         }
 
+        /// <summary>Carga (o crea) los materiales compartidos; el editor lo usa antes de construir los prefabs de las arenas.</summary>
+        public static void EnsureMaterials() => Materials();
+
         static void Materials()
         {
             var assets = ArenaAssets.Load();
@@ -233,21 +236,12 @@ namespace MagicWars
             Session = arena;
             root.AddComponent<ArenaHud>();
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(.53f, .58f, .68f);
             RenderSettings.fog = false;
-            foreach (var light in Object.FindObjectsByType<Light>())
-                if (light.type == LightType.Directional) light.gameObject.SetActive(false);
-            var sun = new GameObject("Luz de la academia").AddComponent<Light>();
-            sun.transform.SetParent(root.transform);
-            sun.type = LightType.Directional;
-            sun.intensity = 1.7f;
-            sun.color = new Color(1, .87f, .71f);
-            sun.shadows = LightShadows.Soft;
-            sun.transform.rotation = Quaternion.Euler(48, -35, 0);
 
-            // Arena: en la batalla, la elegida en la sala; en los demás modos, el Patio de las Brasas.
-            // Arena: la de la sala en la batalla, la elegida para el duelo de práctica y el Patio en los demás modos.
-            ArenaMaps.Build(mode == ArenaMode.Battle ? BattleRoster.Map : mode == ArenaMode.Duel ? DuelSetup.Map : ArenaMapId.Patio, root.transform);
+            // Arena: la de la sala en la batalla, la elegida para el duelo de práctica y el Patio en los demás modos. Se reutiliza la
+            // de la escena (editable sin Play) o se crea desde su prefab; su luz y su luz ambiente son las de la arena.
+            var map = ArenaMaps.Build(mode == ArenaMode.Battle ? BattleRoster.Map : mode == ArenaMode.Duel ? DuelSetup.Map : ArenaMapId.Patio, root.transform);
+            ApplyMapLighting(map, root.transform);
 
             Element first = ChosenElements[0], second = mode == ArenaMode.LocalDuel ? ChosenElements[1] : mode == ArenaMode.Duel ? DuelSetup.RivalElement : Element.Fire;
             string firstName = "Aprendiz de " + ElementSettings.Name(first).ToLowerInvariant();
@@ -365,10 +359,10 @@ namespace MagicWars
         /// </summary>
         public static void SwapMap(ArenaMapId id)
         {
-            if (!Root || ArenaMaps.Current == id && ArenaMaps.Root) return;
+            if (!Root || ArenaMaps.Current == id && ArenaMaps.Root && ArenaMaps.Root.activeSelf) return;
             DuelMatch.ClearCombat(false);
             Fx.ClearTransient();
-            ArenaMaps.Build(id, Root.transform);
+            ApplyMapLighting(ArenaMaps.Build(id, Root.transform), Root.transform);
             var homes = BattleHomes();
             foreach (var wizard in Wizards)
             {
@@ -376,6 +370,30 @@ namespace MagicWars
                 wizard.HomePosition = homes[wizard.Slot].position;
                 wizard.HomeFacing = homes[wizard.Slot].facing;
             }
+        }
+
+        /// <summary>
+        /// Luz de la arena: la luz direccional que trae el mapa (editable en su prefab o en la escena) y su luz ambiente. Solo si el mapa
+        /// no trae luz se crea la de siempre. Las demás luces direccionales de la escena que no son de una arena se apagan.
+        /// </summary>
+        static void ApplyMapLighting(GameObject map, Transform root)
+        {
+            var view = map ? map.GetComponent<ArenaMapView>() : null;
+            RenderSettings.ambientLight = view ? view.Ambient : new Color(.53f, .58f, .68f);
+            Light own = null;
+            if (map) foreach (var l in map.GetComponentsInChildren<Light>(true)) if (l.type == LightType.Directional) { own = l; break; }
+            foreach (var light in Object.FindObjectsByType<Light>())
+                if (light.type == LightType.Directional && light != own && !light.GetComponentInParent<ArenaMapView>() && light.name != "Luz de la academia") light.gameObject.SetActive(false);
+            var made = root.Find("Luz de la academia");
+            if (own) { if (made) Dispose(made.gameObject); return; }
+            if (made) return;
+            var sun = new GameObject("Luz de la academia").AddComponent<Light>();
+            sun.transform.SetParent(root);
+            sun.type = LightType.Directional;
+            sun.intensity = 1.7f;
+            sun.color = new Color(1, .87f, .71f);
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(48, -35, 0);
         }
 
         /// <summary>Crea un mago. Las reglas son las mismas para todos; cambian el aspecto, el bando y quién lo controla.</summary>
@@ -627,16 +645,4 @@ namespace MagicWars
         }
     }
 
-    /// <summary>Hace "respirar" una llama o ascua para que se lea como fuego.</summary>
-    public sealed class Flicker : MonoBehaviour
-    {
-        Vector3 baseScale;
-        float seed;
-        void Start() { baseScale = transform.localScale; seed = Random.value * 10; }
-        void Update()
-        {
-            float n = Mathf.PerlinNoise(seed, Time.time * 6) - .5f;
-            transform.localScale = new Vector3(baseScale.x * (1 - n * .15f), baseScale.y * (1 + n * .3f), baseScale.z * (1 - n * .15f));
-        }
-    }
 }

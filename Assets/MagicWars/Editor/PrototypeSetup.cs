@@ -10,17 +10,11 @@ namespace MagicWars.Editor
 {
     public static class PrototypeSetup
     {
-        [MenuItem("Magic Wars/Crear escena de práctica")]
-        public static void CreateScene()
-        {
-            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            // The runtime initializer builds the arena on Play. Keep source and setup in one place.
-            new GameObject("Arena - pulsa Play para comenzar");
-            EditorSceneManager.SaveScene(scene, "Assets/Scenes/MagicArena.unity");
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/MagicArena.unity", true) };
-            AssetDatabase.SaveAssets();
-        }
+        /// <summary>
+        /// Prepara la escena del juego sin borrar el mapa: crea los prefabs de las arenas y la escena solo si faltan y añade lo que falte
+        /// (ver <see cref="ArenaPrefabs.EnsureScene"/>). Antes se creaba una escena vacía en cada validación.
+        /// </summary>
+        public static void CreateScene() => ArenaPrefabs.EnsureScene();
 
         [MenuItem("Magic Wars/Validar y preparar prototipo")]
         public static void ValidateAndPrepare()

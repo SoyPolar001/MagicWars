@@ -158,21 +158,63 @@ namespace MagicWars
 
         // ---------- Construcción ----------
 
-        /// <summary>Construye la arena indicada bajo <paramref name="parent"/> (y destruye la anterior si la hay).</summary>
+        /// <summary>
+        /// Pone en juego la arena indicada. Por orden: la instancia guardada en la escena (editable sin Play; se reutiliza y nunca se
+        /// destruye, solo se oculta si toca otra arena), el prefab de <c>Resources/Arenas</c> (se crea bajo <paramref name="parent"/> y se
+        /// destruye con la partida) o, si no hubiera prefab, la construcción por código de siempre.
+        /// </summary>
         public static GameObject Build(ArenaMapId id, Transform parent)
         {
             if (Root)
             {
+                var old = Root.GetComponent<ArenaMapView>();
                 Root.SetActive(false);
-                ArenaWorld.Dispose(Root);
+                if (!old || old.Spawned) ArenaWorld.Dispose(Root);
             }
             Current = id;
-            Root = new GameObject("Mapa · " + Get(id).Name);
-            Root.transform.SetParent(parent, false);
-            if (id == ArenaMapId.Claustro) BuildClaustro(Root.transform); else BuildPatio(Root.transform);
+            ArenaMapView scene = null;
+            foreach (var view in Object.FindObjectsByType<ArenaMapView>(FindObjectsInactive.Include))
+            {
+                if (!view || view.Spawned || !view.gameObject.scene.IsValid()) continue;
+                if (view.Id == id && !scene) scene = view;
+                else view.gameObject.SetActive(false);
+            }
+            if (scene)
+            {
+                scene.gameObject.SetActive(true);
+                Root = scene.gameObject;
+            }
+            else
+            {
+                var prefab = Resources.Load<GameObject>("Arenas/" + ArenaMapView.PrefabName(id));
+                if (prefab)
+                {
+                    Root = Object.Instantiate(prefab, parent, false);
+                    Root.name = "Mapa · " + Get(id).Name;
+                    var view = Root.GetComponent<ArenaMapView>();
+                    if (!view) view = Root.AddComponent<ArenaMapView>();
+                    view.Id = id;
+                    view.Spawned = true;
+                }
+                else
+                {
+                    Root = new GameObject("Mapa · " + Get(id).Name);
+                    Root.transform.SetParent(parent, false);
+                    BuildGeometry(id, Root.transform);
+                    var view = Root.AddComponent<ArenaMapView>();
+                    view.Id = id;
+                    view.Spawned = true;
+                }
+            }
             Physics.SyncTransforms();
             ArenaNav.Rebuild();
             return Root;
+        }
+
+        /// <summary>Geometría de una arena hecha por código (la usa el editor para crear los prefabs, y el juego si faltaran).</summary>
+        public static void BuildGeometry(ArenaMapId id, Transform root)
+        {
+            if (id == ArenaMapId.Claustro) BuildClaustro(root); else BuildPatio(root);
         }
 
         static void BuildPatio(Transform root)
@@ -214,10 +256,10 @@ namespace MagicWars
             ArenaWorld.Shape("Remate azul", PrimitiveType.Cube, new Vector3(0, .52f, -9), new Vector3(23, .06f, .7f), cap, root, false);
         }
 
-        static Material Tinted(ref Material cache, Material source, Color color, bool glow)
+        static Material Tinted(ref Material cache, string name, Material source, Color color, bool glow)
         {
             if (cache) return cache;
-            cache = new Material(source ? source : ArenaWorld.Stone) { name = "Claustro " + color };
+            cache = new Material(source ? source : ArenaWorld.Stone) { name = name };
             cache.color = color;
             if (glow) cache.SetColor("_EmissionColor", color * 1.1f);
             return cache;
@@ -225,12 +267,12 @@ namespace MagicWars
 
         static void BuildClaustro(Transform root)
         {
-            var light = Tinted(ref lightStone, ArenaWorld.Stone, new Color(.80f, .81f, .84f), false);
-            var tile = Tinted(ref paleTile, ArenaWorld.Stone, new Color(.55f, .64f, .79f), false);
-            var blue = Tinted(ref blueStone, ArenaWorld.Stone, new Color(.27f, .44f, .74f), false);
-            var cap = Tinted(ref blueCap, ArenaWorld.Fire, new Color(.25f, .45f, .9f), true);
-            var water = Tinted(ref fountainWater, ArenaWorld.Fire, new Color(.06f, .38f, .42f), true);
-            var rim = Tinted(ref fountainRim, ArenaWorld.Stone, new Color(.62f, .7f, .82f), false);
+            var light = Tinted(ref lightStone, "Piedra clara", ArenaWorld.Stone, new Color(.80f, .81f, .84f), false);
+            var tile = Tinted(ref paleTile, "Losa azulada", ArenaWorld.Stone, new Color(.55f, .64f, .79f), false);
+            var blue = Tinted(ref blueStone, "Piedra azul", ArenaWorld.Stone, new Color(.27f, .44f, .74f), false);
+            var cap = Tinted(ref blueCap, "Remate azul", ArenaWorld.Fire, new Color(.25f, .45f, .9f), true);
+            var water = Tinted(ref fountainWater, "Agua de la fuente", ArenaWorld.Fire, new Color(.06f, .38f, .42f), true);
+            var rim = Tinted(ref fountainRim, "Borde de la fuente", ArenaWorld.Stone, new Color(.62f, .7f, .82f), false);
             ArenaWorld.Shape("Isla del claustro", PrimitiveType.Cube, new Vector3(0, -.48f, 0), new Vector3(23, .8f, 19), blue, root);
             for (int x = -5; x <= 5; x++)
                 for (int z = -4; z <= 4; z++)
@@ -253,7 +295,7 @@ namespace MagicWars
                         break;
                     case "Jardinera":
                         ArenaWorld.Shape("Jardinera", PrimitiveType.Cube, p + Vector3.up * .25f, new Vector3(b.Size.x, .5f, b.Size.y), blue, root);
-                        ArenaWorld.Shape("Setos", PrimitiveType.Cube, p + Vector3.up * .53f, new Vector3(b.Size.x - .2f, .08f, b.Size.y - .2f), Tinted(ref hedge, ArenaWorld.Stone, new Color(.3f, .55f, .45f), false), root, false);
+                        ArenaWorld.Shape("Setos", PrimitiveType.Cube, p + Vector3.up * .53f, new Vector3(b.Size.x - .2f, .08f, b.Size.y - .2f), Tinted(ref hedge, "Setos", ArenaWorld.Stone, new Color(.3f, .55f, .45f), false), root, false);
                         break;
                     default:
                         // Coberturas altas: piedra clara con remate azul (bloquean paso y disparos).
@@ -267,25 +309,4 @@ namespace MagicWars
         static Material hedge;
     }
 
-    /// <summary>Agua de la fuente: ondas concéntricas lentas y el chorro del surtidor (el charco jugable es azul vivo y sin borde de piedra).</summary>
-    public sealed class FountainWater : MonoBehaviour
-    {
-        public float Radius = 2f;
-        float nextRing, nextSpray;
-        void Update()
-        {
-            if (!Application.isPlaying || !Fx.Active) return;
-            Vector3 c = transform.position;
-            if (Time.time >= nextRing)
-            {
-                nextRing = Time.time + 1.1f;
-                Fx.Pulse(c + Vector3.up * .03f, Fx.Ring, .45f, Radius * .95f, new Color(.55f, .9f, .9f, .45f), new Color(.55f, .9f, .9f, 0), 2.6f);
-            }
-            if (Time.time >= nextSpray)
-            {
-                nextSpray = Time.time + .12f;
-                Fx.Sparks(c + Vector3.up * 1.1f, new Color(.8f, .97f, 1), 2, 1.6f, .08f, .5f, Vector3.up);
-            }
-        }
-    }
 }
