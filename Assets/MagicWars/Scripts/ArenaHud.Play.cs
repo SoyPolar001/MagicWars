@@ -36,7 +36,8 @@ namespace MagicWars
             float g = r.width * .26f * (animate ? .9f + .1f * pulse : 1);
             GUI.color = A(c, .28f * pulse * alpha);
             GUI.DrawTexture(new Rect(r.x + r.width * .795f - g / 2, r.y + r.height * .23f - g / 2, g, g), disc);
-            void Layer(GameIcons.MagePart part, Color col) { GUI.color = A(col, alpha); GUI.DrawTexture(r, GameIcons.Mage(e, part), ScaleMode.ScaleToFit); }
+            // Las texturas de los iconos tienen la Y hacia abajo: el retrato se dibuja volteado para que el sombrero quede arriba.
+            void Layer(GameIcons.MagePart part, Color col) { GUI.color = A(col, alpha); GUI.DrawTextureWithTexCoords(r, GameIcons.Mage(e, part), new Rect(0, 1, 1, -1)); }
             Layer(GameIcons.MagePart.Staff, new Color(.5f, .36f, .22f));
             Layer(GameIcons.MagePart.Body, Color.Lerp(c, new Color(.1f, .08f, .16f), .42f));
             Layer(GameIcons.MagePart.Face, new Color(.94f, .85f, .74f));
@@ -88,7 +89,7 @@ namespace MagicWars
             int idx = (int)(Time.unscaledTime / 3) % all.Length;
             float phase = (Time.unscaledTime / 3) % 1;
             float fade = phase < .08f ? phase / .08f : phase > .92f ? (1 - phase) / .08f : 1;
-            float size = Mathf.Min(h * .62f, w * .44f);
+            float size = Mathf.Min(h * .56f, w * .4f);
             float cx = small ? w * .3f : w * .33f, cy = h * .57f;
             var mage = new Rect(cx - size / 2, cy - size / 2, size, size);
             Mark("menu.mago", mage);
@@ -118,7 +119,7 @@ namespace MagicWars
                 if (sel && !primary) Text(new Rect(r.x - 26, r.y, 22, r.height), "›", 26, Gold, TextAnchor.MiddleCenter, true);
                 by += bh + (small ? 10 : 14);
             }
-            Text(new Rect(0, h - 34, w - margin, 22), "↑ ↓ o cruceta: elegir  ·  Enter o A: entrar", 14, new Color(.55f, .52f, .7f), TextAnchor.UpperRight);
+            Text(new Rect(0, h - 34, w - margin, 22), "↑ ↓ o cruceta: elegir  ·  Enter o A: entrar", 14, new Color(.76f, .73f, .9f), TextAnchor.UpperRight);
         }
 
         // ===================================================================== Sala de partida
@@ -148,7 +149,7 @@ namespace MagicWars
                     if (Pill(new Rect(ox + g * (th + 6), top + 2, th, th), goal.ToString(), BattleRoster.CupGoal == goal, "sala.meta." + goal)) BattleRoster.SetFormat(BattleFormat.Cup, goal);
                 }
             if (BattleRoster.IsCup) ox += BattleRoster.Goals.Length * (th + 6) + 10;
-            if (Pill(new Rect(ox, top + 2, small ? 120 : 150, th), BattleRoster.TeamMode ? "EQUIPOS ▲ ■" : "TODOS CONTRA TODOS", BattleRoster.TeamMode, "sala.equipos", small ? 12 : 14)) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
+            if (Pill(new Rect(ox, top + 2, small ? 150 : 200, th), BattleRoster.TeamMode ? "EQUIPOS ▲ ■" : "TODOS CONTRA TODOS", BattleRoster.TeamMode, "sala.equipos", small ? 11 : 14)) BattleRoster.SetTeamMode(!BattleRoster.TeamMode);
             string rule = BattleRoster.IsCup ? "Gana la copa quien llegue antes a " + BattleRoster.CupGoal + " victorias" : BattleRoster.TeamMode ? "Gana el último equipo con magos en pie" : "Gana el último mago en pie";
             Text(new Rect(margin, top + th + 10, w - margin * 2, 22), rule, small ? 14 : 16, new Color(.7f, .66f, .86f));
 
@@ -202,7 +203,7 @@ namespace MagicWars
             string hint = small
                 ? "Enter / Start: empezar · B: bot · ↑↓: elegir · Q/E: su clase · Supr: quitar · F: formato · T: equipos · M: arena · Esc: menú"
                 : "Enter / Start: empezar · B / X: añadir bot · ↑ ↓: elegir participante · Q / E: clase del bot · Supr: quitarlo · F: formato · T: equipos · M: arena · Esc: menú";
-            Text(new Rect(0, h - (small ? 26 : 32), w, 20), hint, small ? 11 : 13, new Color(.55f, .52f, .7f), TextAnchor.UpperCenter);
+            Text(new Rect(0, h - (small ? 26 : 32), w, 20), hint, small ? 11 : 13, new Color(.76f, .73f, .9f), TextAnchor.UpperCenter);
         }
 
         bool Pill(Rect r, string text, bool on, string key, int size = 16)
@@ -269,7 +270,7 @@ namespace MagicWars
             float margin = small ? 10 : 24, gap = small ? 8 : 14, top = small ? 54 : 70;
             float cw = (w - margin * 2 - gap * (n - 1)) / n, ch = h - top - (small ? 40 : 50);
             for (int k = 0; k < n; k++) PickColumn(humans[k], new Rect(margin + k * (cw + gap), top, cw, ch), small, n);
-            Text(new Rect(0, h - (small ? 30 : 38), w, 22), "Cada uno con su teclado o mando: ← → clase · ↑ ↓ botón · Z C / stick derecho: hechizo · Enter / A: listo · Esc / B: volver a la sala", small ? 11 : 13, new Color(.55f, .52f, .7f), TextAnchor.UpperCenter);
+            Text(new Rect(0, h - (small ? 30 : 38), w, 22), "Cada uno con su teclado o mando: ← → clase · ↑ ↓ botón · Z C / stick derecho: hechizo · Enter / A: listo · Esc / B: volver a la sala", small ? 11 : 13, new Color(.76f, .73f, .9f), TextAnchor.UpperCenter);
         }
 
         void DrawMagePickSolo(int i)
@@ -345,7 +346,7 @@ namespace MagicWars
             if (BigButton(ready, session.PickReady[i] ? "✓  LISTO" : "✓  LUCHAR", true, session.PickReady[i], small ? 22 : 28)) session.TogglePickReady(i);
             string hint = pad ? "Cruceta ◄ ►: clase · ▲ ▼: botón · stick derecho / LB RB: hechizo · Y: recomendado · A: luchar · B: sala"
                 : "← →: clase · ↑ ↓ / Tab: botón · Z C: hechizo · H: recomendado · Enter: luchar · Esc: sala";
-            Text(new Rect(0, h - (small ? 30 : 36), w, 20), hint, small ? 11 : 13, new Color(.55f, .52f, .7f), TextAnchor.UpperCenter);
+            Text(new Rect(0, h - (small ? 30 : 36), w, 20), hint, small ? 11 : 13, new Color(.76f, .73f, .9f), TextAnchor.UpperCenter);
         }
 
         void PickColumn(int i, Rect r, bool small, int n)
@@ -595,14 +596,14 @@ namespace MagicWars
             var lobby = new Rect(w / 2 + gap / 2, y, small ? 160 : 200, bh);
             Mark("batalla.revancha", next);
             Mark("batalla.sala", lobby);
-            string nextTitle = duel.CupOver ? "↻  OTRA COPA" : duel.Cup ? (duel.Draw ? "↻  REPETIR" : "▶  SIGUIENTE") : "↻  REVANCHA";
+            string nextTitle = duel.CupOver ? "OTRA COPA" : duel.Cup ? (duel.Draw ? "REPETIR" : "▶  SIGUIENTE") : "REVANCHA";
             if (BigButton(next, nextTitle, true, false, small ? 22 : 26, duel.CanRematch || duel.CanStartNewCup)) session.RequestRematch();
             if (BigButton(lobby, "Sala", false, false, small ? 20 : 22, duel.Timer >= DuelMatch.RematchDelay)) session.ReturnToBattleLobby();
             y += bh + 14;
             var details = new Rect(w / 2 - 120, y, 240, 30);
             Mark("resultado.detalles", details);
             if (BigButton(details, "Ver detalles  (D · Y)", false, false, 14)) session.ToggleResultDetails();
-            Text(new Rect(0, h - 30, w, 20), "Enter / A: " + (duel.CupOver ? "otra copa" : duel.Cup ? "siguiente ronda" : "revancha") + " · Retroceso / B: sala · M en pausa: menú", 12, new Color(.55f, .52f, .7f, fade), TextAnchor.UpperCenter);
+            Text(new Rect(0, h - 30, w, 20), "Enter / A: " + (duel.CupOver ? "otra copa" : duel.Cup ? "siguiente ronda" : "revancha") + " · Retroceso / B: sala · M en pausa: menú", 12, new Color(.76f, .73f, .9f, fade), TextAnchor.UpperCenter);
         }
 
         static string ScoreLine(DuelMatch duel)
@@ -717,7 +718,7 @@ namespace MagicWars
             var back = new Rect(margin, h - (small ? 64 : 78), small ? 160 : 200, small ? 44 : 52);
             Mark("magos.volver", back);
             if (BigButton(back, "◄  Menú", false, false, small ? 16 : 19)) session.OpenMenu();
-            Text(new Rect(back.xMax + 20, h - (small ? 52 : 62), w - back.xMax - 20 - margin, 20), "← → o LB RB: clase · ↑ ↓: hechizo · Esc / B: menú · también con el ratón", small ? 11 : 13, new Color(.55f, .52f, .7f), TextAnchor.UpperLeft);
+            Text(new Rect(back.xMax + 20, h - (small ? 52 : 62), w - back.xMax - 20 - margin, 20), "← → o LB RB: clase · ↑ ↓: hechizo · Esc / B: menú · también con el ratón", small ? 11 : 13, new Color(.76f, .73f, .9f), TextAnchor.UpperLeft);
         }
     }
 }
