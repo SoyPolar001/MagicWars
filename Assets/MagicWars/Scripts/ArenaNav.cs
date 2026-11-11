@@ -4,21 +4,26 @@ using UnityEngine;
 namespace MagicWars
 {
     /// <summary>
-    /// Navegación de los bots: rejilla de 0,5 m sobre la arena con las casillas que ocupan los obstáculos fijos (se rehace al
+    /// Navegación de los bots: rejilla de 0,5 m sobre la arena (del tamaño de cada mapa) con las casillas que ocupan los obstáculos fijos (se rehace al
     /// construir cada mapa) y búsqueda A* con 8 direcciones (sin cortar esquinas). Los muros de hielo alzados bloquean en el
     /// momento de buscar, así que un muro nuevo obliga a buscar otro camino.
     /// </summary>
     public static class ArenaNav
     {
         public const float Cell = .5f;
-        const float MinX = -10.5f, MinZ = -8.5f;
-        public const int W = 43, H = 35;
-        static bool[] blocked = new bool[W * H];
+        static float MinX = -10.5f, MinZ = -8.5f;
+        /// <summary>Casillas de ancho y de fondo de la rejilla del mapa actual (43 × 35 en el Patio y el Claustro).</summary>
+        public static int W { get; private set; } = 43;
+        public static int H { get; private set; } = 35;
+        static bool[] blocked = new bool[43 * 35];
         /// <summary>Búsquedas hechas (para las pruebas).</summary>
         public static int Searches { get; private set; }
 
         public static void Rebuild()
         {
+            int nx = Mathf.FloorToInt(ArenaMaps.HalfX / Cell), nz = Mathf.FloorToInt(ArenaMaps.HalfZ / Cell);
+            MinX = -nx * Cell; MinZ = -nz * Cell;
+            W = nx * 2 + 1; H = nz * 2 + 1;
             blocked = new bool[W * H];
             float r = Wizard.BodyRadius + .06f;
             for (int z = 0; z < H; z++)
@@ -48,7 +53,7 @@ namespace MagicWars
             return false;
         }
 
-        static bool Free(int x, int z) => x >= 0 && z >= 0 && x < W && z < H && !blocked[z * W + x] && !WallAt(CellCenter(x, z));
+        static bool Free(int x, int z) => x >= 0 && z >= 0 && x < W && z < H && z * W + x < blocked.Length && !blocked[z * W + x] && !WallAt(CellCenter(x, z));
 
         /// <summary>¿Se puede estar en ese punto (sin obstáculos fijos ni muros de hielo)?</summary>
         public static bool Walkable(Vector3 p) => Free(CellX(p.x), CellZ(p.z));

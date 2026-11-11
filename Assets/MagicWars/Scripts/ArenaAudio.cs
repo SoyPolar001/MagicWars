@@ -36,7 +36,9 @@ namespace MagicWars
             voice.clip = Clip(sound);
             voice.volume = Mathf.Clamp01(volume * Volume);
             voice.pitch = pitch * (1 + UnityEngine.Random.Range(-pitchJitter, pitchJitter));
-            voice.panStereo = Mathf.Clamp(position.x / 12f, -1, 1) * .55f;
+            // Respecto a la cámara (en los mapas grandes se mueve con las personas).
+            float cameraX = Camera.main ? Camera.main.transform.position.x : 0;
+            voice.panStereo = Mathf.Clamp((position.x - cameraX) / 12f, -1, 1) * .55f;
             voice.ignoreListenerPause = false;
             voice.Play();
             PlayCounts[(int)sound]++;

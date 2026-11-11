@@ -68,6 +68,7 @@ namespace MagicWars
         }
 
         public static void ToggleMap() => SetMap(ArenaMaps.Next(Map));
+        public static void PreviousMap() => SetMap(ArenaMaps.Previous(Map));
 
         public static void SetRotateMaps(bool on)
         {

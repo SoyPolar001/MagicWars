@@ -16,7 +16,7 @@ namespace MagicWars.Testing
     /// </summary>
     public sealed partial class BattleAutoPilot
     {
-        Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse, PlayGuardian };
+        Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse, PlayGuardian, PlayBigMaps };
 
         /// <summary>Estilo 04: el Zorro ígneo en la selección, en el combate y de cerca con la cámara del juego; después, los otros siete.</summary>
         IEnumerator PlayGuardian()
@@ -81,6 +81,84 @@ namespace MagicWars.Testing
             }
             yield return Lineup("19-combate-guardianes-a", new[] { Element.Fire, Element.Ice, Element.Water, Element.Wind, Element.Lightning, Element.Earth }, big, null);
             yield return Lineup("19-combate-guardianes-b", new[] { Element.Nature, Element.Shadow, Element.Fire, Element.Ice, Element.Water, Element.Wind }, big, new[] { Element.Nature, Element.Shadow });
+        }
+
+        /// <summary>Mapas grandes: la Aldea y el Mercado en la sala, sus puntos de inicio y caminos, la cámara que sigue y los indicadores de borde.</summary>
+        IEnumerator PlayBigMaps()
+        {
+            lines.Add("== 9. Mapas grandes: Aldea de la Encrucijada y Barrio del Mercado ==");
+            Check(ArenaMaps.All.Length == 4 && ArenaMaps.Get(ArenaMapId.Aldea).Big && ArenaMaps.Get(ArenaMapId.Mercado).Big && !ArenaMaps.Get(ArenaMapId.Patio).Big,
+                "Cuatro arenas para elegir: Patio y Claustro (pequeñas), Aldea y Mercado (grandes)");
+            foreach (var id in new[] { ArenaMapId.Aldea, ArenaMapId.Mercado })
+            {
+                var def = ArenaMaps.Get(id);
+                Check(def.HalfX * def.HalfZ > ArenaMaps.ClassicHalfX * ArenaMaps.ClassicHalfZ * 1.9f && def.Spawns.Length == 6 && def.TeamSpawns[0].Length == 5 && def.TeamSpawns[1].Length == 5,
+                    def.Name + ": " + (def.HalfX * 2).ToString("0.#") + " × " + (def.HalfZ * 2).ToString("0.#") + " m jugables (casi el doble), seis puntos de inicio y cinco por equipo");
+            }
+            yield return BigMapBattle(ArenaMapId.Aldea, 2, "aldea", new Vector3(12.5f, 0, -2.5f));
+            yield return BigMapBattle(ArenaMapId.Mercado, 3, "mercado", new Vector3(-12, 0, -5));
+        }
+
+        IEnumerator BigMapBattle(ArenaMapId id, int keyPresses, string tag, Vector3 jump)
+        {
+            ClearStates();
+            BattleRoster.Reset();
+            Session.OpenMenu();
+            yield return Wait(.2f);
+            Session.SelectMenu(ArenaSession.PlayIndex);
+            for (int i = 0; i < keyPresses; i++) yield return KeyTap(Key.M);
+            Check(Session.BattleLobbyOpen && BattleRoster.Map == id, "Sala, M ×" + keyPresses + ": " + ArenaMaps.Name(id));
+            BattleRoster.AddBot(Element.Water);
+            BattleRoster.AddBot(Element.Earth);
+            yield return Wait(.15f);
+            if (Screen.width >= 1000 || id == ArenaMapId.Aldea) yield return Shot("21-sala-" + tag);
+            Session.OpenMagePick();
+            yield return Wait(.3f);
+            yield return KeyTap(Key.Enter);
+            yield return Wait(.3f);
+            var match = Match;
+            yield return Until(() => match && match.State == RoundState.Fight, 6);
+            var me = ArenaWorld.Player;
+            var all = ArenaWorld.Wizards.Where(w => w && w.Slot >= 0).ToList();
+            var def = ArenaMaps.Def;
+            Check(ArenaMaps.Current == id && def.Big && ArenaNav.W == Mathf.FloorToInt(def.HalfX / ArenaNav.Cell) * 2 + 1 && ArenaNav.H == Mathf.FloorToInt(def.HalfZ / ArenaNav.Cell) * 2 + 1,
+                "Combate en " + def.Name + "; la rejilla de los bots cubre el mapa (" + ArenaNav.W + " × " + ArenaNav.H + " casillas)");
+            var points = def.Spawns.Concat(def.TeamSpawns[0]).Concat(def.TeamSpawns[1]).ToList();
+            Check(points.All(q => ArenaNav.Walkable(q) && !ArenaMaps.GroundBlocked(q, Wizard.BodyRadius)), "Los " + points.Count + " puntos de inicio están libres");
+            Check(points.All(q => ArenaNav.FindPath(points[0], q).Count > 0 || (q - points[0]).magnitude < .1f), "Hay camino entre todos los puntos de inicio (no hay zonas cerradas)");
+            Check(all.Count == BattleRoster.Count && all.Count >= 3 && all.All(w => ArenaNav.Walkable(w.transform.position)), all.Count + " guardianes en puntos libres");
+            var cam = Camera.main;
+            yield return Wait(.5f);
+            var vp = cam.WorldToViewportPoint(me.transform.position);
+            float hx = def.HalfX, hz = def.HalfZ;
+            bool cornersHidden = new[] { new Vector3(-hx, 0, -hz), new Vector3(hx, 0, -hz), new Vector3(-hx, 0, hz), new Vector3(hx, 0, hz) }.Count(c =>
+            {
+                var v = cam.WorldToViewportPoint(c);
+                return v.x < 0 || v.x > 1 || v.y < 0 || v.y > 1;
+            }) >= 2;
+            Check(vp.x > .03f && vp.x < .97f && vp.y > .15f && vp.y < .88f && cornersHidden,
+                $"La cámara sigue a tu guardián (en pantalla en {vp.x:0.00}, {vp.y:0.00}; junto a un muro se queda en el borde del mapa) y no muestra el mapa entero");
+            var off = all.Where(w => w != me).Where(w => { var v = cam.WorldToViewportPoint(w.transform.position); return v.x < 0 || v.x > 1 || v.y < .13f || v.y > .9f; }).ToList();
+            if (HudDrawn) Check(off.All(w => ArenaHud.ScreenRects.ContainsKey("combate.fuera." + w.Slot)) && !ArenaHud.ScreenRects.ContainsKey("combate.fuera." + me.Slot),
+                off.Count + " rivales fuera de la vista con su indicador en el borde (tú no)");
+            yield return Shot("22-combate-" + tag);
+            // Los bots buscan pelea: se acercan aunque empiecen lejos y detrás de casas.
+            float Spread() { float m = float.MaxValue; foreach (var a in all) foreach (var b in all) if (a != b && !a.IsDead && !b.IsDead) m = Mathf.Min(m, (a.transform.position - b.transform.position).magnitude); return m; }
+            float before = Spread();
+            foreach (var w in all.Where(w => w != me)) if (w.Brain is DuelAI ai) ai.GoTo = null;
+            yield return Wait(5f);
+            float after = Spread();
+            Check(after < before - 1.5f, $"Los bots se acercan a pelear: distancia mínima {before:0.0} m → {after:0.0} m en 5 s");
+            // La cámara sigue a tu guardián si cambia de sitio.
+            me.Motor.enabled = false;
+            me.transform.position = jump;
+            me.Motor.enabled = true;
+            yield return Wait(1.6f);
+            vp = cam.WorldToViewportPoint(me.transform.position);
+            Check(vp.x > .03f && vp.x < .97f && vp.y > .15f && vp.y < .88f, $"Tu guardián se va a otra zona y la cámara lo acompaña ({vp.x:0.00}, {vp.y:0.00})");
+            yield return Shot("23-camara-sigue-" + tag);
+            Session.OpenMenu();
+            yield return Wait(.2f);
         }
 
         static string Tag(Element e) => Guardians.Name(e).ToLowerInvariant().Replace(' ', '-').Replace('í', 'i').Replace('ó', 'o');

@@ -1073,11 +1073,13 @@ namespace MagicWars
         /// <summary>Vista desde arriba de una arena (norte arriba): suelo, muros, obstáculos altos y bajos, y puntos de inicio.</summary>
         void DrawMapPreview(Rect r, ArenaMapDef map, bool teams)
         {
-            float s = r.width / 23f;
-            Vector2 P(float x, float z) => new Vector2(r.x + (x + 11.5f) * s, r.y + (9.5f - z) * s);
-            Box(r, A(map.TallColor, .55f));
-            var floorMin = P(-ArenaMaps.HalfX, ArenaMaps.HalfZ);
-            Box(new Rect(floorMin.x, floorMin.y, ArenaMaps.HalfX * 2 * s, ArenaMaps.HalfZ * 2 * s), A(map.Floor, .9f));
+            // Escala según el mapa (23 × 19 m con los muros en las arenas pequeñas); norte arriba.
+            float ex = map.HalfX + .83f, ez = map.HalfZ + .83f;
+            float s = Mathf.Min(r.width / (2 * ex), r.height / (2 * ez));
+            Vector2 P(float x, float z) => new Vector2(r.x + (x + ex) * s, r.y + (ez - z) * s);
+            Box(new Rect(r.x, r.y, 2 * ex * s, 2 * ez * s), A(map.TallColor, .55f));
+            var floorMin = P(-map.HalfX, map.HalfZ);
+            Box(new Rect(floorMin.x, floorMin.y, map.HalfX * 2 * s, map.HalfZ * 2 * s), A(map.Floor, .9f));
             foreach (var b in map.Blocks)
             {
                 Color c = b.Kind == BlockKind.Tall ? map.TallColor : map.LowColor;
@@ -1288,11 +1290,12 @@ namespace MagicWars
             float minX = float.MaxValue, maxX = float.MinValue, minY = float.MaxValue, maxY = float.MinValue;
             for (int i = 0; i < 8; i++)
             {
-                var corner = new Vector3((i & 1) == 0 ? -11.4f : 11.4f, (i & 2) == 0 ? 0 : 1.9f, (i & 4) == 0 ? -9.4f : 9.4f);
+                float ex = ArenaMaps.HalfX + .73f, ez = ArenaMaps.HalfZ + .73f;
+                var corner = new Vector3((i & 1) == 0 ? -ex : ex, (i & 2) == 0 ? 0 : 1.9f, (i & 4) == 0 ? -ez : ez);
                 if (!ToGui(corner, out var p)) continue;
                 minX = Mathf.Min(minX, p.x); maxX = Mathf.Max(maxX, p.x); minY = Mathf.Min(minY, p.y); maxY = Mathf.Max(maxY, p.y);
             }
-            return minX > maxX ? new Rect(0, 0, w, h) : Rect.MinMaxRect(minX, minY, maxX, maxY);
+            return minX > maxX ? new Rect(0, 0, w, h) : Rect.MinMaxRect(Mathf.Max(0, minX), Mathf.Max(0, minY), Mathf.Min(w, maxX), Mathf.Min(h, maxY));
         }
 
         /// <summary>

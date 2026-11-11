@@ -19,6 +19,6 @@ namespace MagicWars
         [System.NonSerialized] public bool Spawned;
 
         /// <summary>Nombre del prefab de cada arena dentro de Resources/Arenas.</summary>
-        public static string PrefabName(ArenaMapId id) => id == ArenaMapId.Claustro ? "Claustro de las Fuentes" : "Patio de las Brasas";
+        public static string PrefabName(ArenaMapId id) => ArenaMaps.Get(id).Name;
     }
 }

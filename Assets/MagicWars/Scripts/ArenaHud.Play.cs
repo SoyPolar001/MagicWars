@@ -200,10 +200,11 @@ namespace MagicWars
             var arena = new Rect(px, areaY, panelW, small ? 210 : 270);
             Mark("sala.arena", arena);
             Box(arena, Panel);
-            float pw = panelW - 20, ph = pw * 19f / 23f;
+            float pw = panelW - 20, ph = pw * (map.HalfZ + .83f) / (map.HalfX + .83f);
             DrawMapPreview(new Rect(px + 10, areaY + 10, pw, ph), map, BattleRoster.TeamMode);
             float ny = areaY + 16 + ph;
-            if (SmallArrow(new Rect(px + 8, ny, 30, 30), "◄", "sala.arena.anterior")) BattleRoster.ToggleMap();
+            if (map.Big) Text(new Rect(px + 14, areaY + 14, pw - 8, 18), "GRANDE · la cámara te sigue", small ? 10 : 12, OffWhite, TextAnchor.UpperLeft, true);
+            if (SmallArrow(new Rect(px + 8, ny, 30, 30), "◄", "sala.arena.anterior")) BattleRoster.PreviousMap();
             if (SmallArrow(new Rect(px + panelW - 38, ny, 30, 30), "►", "sala.arena.siguiente")) BattleRoster.ToggleMap();
             Text(new Rect(px + 40, ny + 4, panelW - 80, 24), map.Name, small ? 14 : 16, Color.white, TextAnchor.UpperCenter, true);
             if (BattleRoster.IsCup && Pill(new Rect(px, arena.yMax + 8, panelW, 30), BattleRoster.RotateMaps ? "ALTERNAR ARENAS: SÍ" : "ALTERNAR ARENAS: NO", BattleRoster.RotateMaps, "sala.alternar", 13))
@@ -433,10 +434,46 @@ namespace MagicWars
             return string.Join("  ", parts);
         }
 
+        /// <summary>
+        /// Mapas grandes: un triángulo del color de cada guardián que queda fuera de la vista, en el borde de la pantalla y apuntando
+        /// hacia él, con su etiqueta (J1…J6).
+        /// </summary>
+        void OffscreenMarkers()
+        {
+            var cam = Camera.main;
+            if (!cam || !ArenaMaps.Def.Big) return;
+            float top = h * .1f + 14, bottom = h * .87f - 14, left = 16, right = w - 16;
+            var middle = new Vector2(w * .5f, (top + bottom) * .5f);
+            foreach (var wz in ArenaWorld.Wizards)
+            {
+                if (!wz || wz.IsDead || wz.Slot < 0) continue;
+                var vp = cam.WorldToViewportPoint(wz.transform.position + Vector3.up * .9f);
+                var p = new Vector2(vp.x * w, (1 - vp.y) * h);
+                if (vp.z > 0 && p.x >= left && p.x <= right && p.y >= top && p.y <= bottom) continue;
+                var d = p - middle;
+                if (d.sqrMagnitude < 1) continue;
+                float tx = Mathf.Abs(d.x) > .01f ? ((d.x > 0 ? right : left) - middle.x) / d.x : float.MaxValue;
+                float ty = Mathf.Abs(d.y) > .01f ? ((d.y > 0 ? bottom : top) - middle.y) / d.y : float.MaxValue;
+                var q = middle + d * Mathf.Min(tx, ty);
+                var mark = new Rect(q.x - 12, q.y - 12, 24, 24);
+                Mark("combate.fuera." + wz.Slot, mark);
+                var m = GUI.matrix;
+                GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg - 90, mark.center);
+                GUI.color = wz.Look.Marker;
+                GUI.DrawTexture(mark, GameIcons.Pointer());
+                GUI.matrix = m;
+                GUI.color = Color.white;
+                var n = d.normalized;
+                string label = wz.IsLocalPlayer && BattleRoster.Humans == 1 ? "TÚ" : BattleRoster.Label(wz.Slot);
+                Text(new Rect(q.x - 30 - n.x * 24, q.y - 9 - n.y * 22, 60, 18), label, 12, wz.Look.Marker, TextAnchor.MiddleCenter, true);
+            }
+        }
+
         void DrawPlayCombat(Wizard player)
         {
             var duel = session.Duel;
             ObjectivePill(duel);
+            OffscreenMarkers();
             var humans = new List<Wizard>();
             foreach (var wz in ArenaWorld.Wizards) if (wz && wz.Slot >= 0 && BattleRoster.Slots[wz.Slot].Human) humans.Add(wz);
             humans.Sort((a, b) => a.Slot.CompareTo(b.Slot));

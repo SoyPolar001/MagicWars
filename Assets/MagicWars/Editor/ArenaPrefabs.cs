@@ -7,7 +7,7 @@ using UnityEngine;
 namespace MagicWars.Editor
 {
     /// <summary>
-    /// Arenas editables sin Play: crea (solo si faltan) los prefabs del Patio de las Brasas y del Claustro de las Fuentes en
+    /// Arenas editables sin Play: crea (solo si faltan) los prefabs de las cuatro arenas (Patio, Claustro, Aldea y Mercado) en
     /// <c>Assets/MagicWars/Resources/Arenas</c>, con materiales propios en <c>Assets/MagicWars/Arenas/Materiales</c>, y prepara la
     /// escena <c>MagicArena</c> con una instancia del Patio y la cámara del juego. Nunca sobrescribe un prefab, un material ni un mapa
     /// que ya existan: para volver al original hay que borrar el prefab y usar «Magic Wars → Arenas: crear las que falten».
@@ -24,7 +24,7 @@ namespace MagicWars.Editor
         public static void EnsurePrefabsMenu()
         {
             int made = EnsurePrefabs();
-            Debug.Log(made == 0 ? "Las dos arenas ya existían; no se ha cambiado nada." : "Arenas creadas: " + made + " (en " + PrefabFolder + ")");
+            Debug.Log(made == 0 ? "Todas las arenas ya existían; no se ha cambiado nada." : "Arenas creadas: " + made + " (en " + PrefabFolder + ")");
         }
 
         /// <summary>Crea los prefabs que falten. Devuelve cuántos ha creado.</summary>
@@ -35,7 +35,7 @@ namespace MagicWars.Editor
             AssetDatabase.Refresh();
             ArenaWorld.EnsureMaterials();
             int made = 0;
-            foreach (var id in ArenaMaps.All)
+            foreach (var id in ArenaMaps.Every)
             {
                 string path = PrefabPath(id);
                 if (AssetDatabase.LoadAssetAtPath<GameObject>(path)) continue;

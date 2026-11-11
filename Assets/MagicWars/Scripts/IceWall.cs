@@ -21,7 +21,9 @@ namespace MagicWars
         public static int PillarPushes;
 
         /// <summary>Límite interior de la arena (los muros perimetrales están en x = ±11 y z = ±9).</summary>
-        public const float ArenaHalfX = 10.35f, ArenaHalfZ = 8.35f;
+        // Límite para colocar hechizos en el suelo: 0,32 m dentro de los muros del mapa actual (10,35 × 8,35 m en las arenas pequeñas).
+        public static float ArenaHalfX => ArenaMaps.HalfX - .32f;
+        public static float ArenaHalfZ => ArenaMaps.HalfZ - .32f;
         /// <summary>Distancia mínima entre el muro y el borde de cualquier mago.</summary>
         public const float CharacterClearance = .25f;
         public static readonly List<IceWall> Active = new List<IceWall>();

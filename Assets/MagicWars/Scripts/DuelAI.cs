@@ -57,7 +57,9 @@ namespace MagicWars
         bool winding;
         float windup, nextAttack, nextSealTry, strafeSign = 1, nextStrafeFlip, stuck, nextRetarget;
         Vector3 lockedDirection;
-        const float LimitX = 8.6f, LimitZ = 6.6f;
+        // A 2 m de los muros del mapa actual (8,6 × 6,6 m en el Patio y el Claustro).
+        static float LimitX => ArenaMaps.HalfX - 2.07f;
+        static float LimitZ => ArenaMaps.HalfZ - 2.07f;
 
         void Awake() { ResetBrain(); }
 

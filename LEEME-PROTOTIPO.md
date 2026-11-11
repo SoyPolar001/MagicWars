@@ -427,17 +427,57 @@ Por ejemplo, tú solo contra cinco bots, con agua: **4**, **Espacio**, **D D** (
 ## Editar el mapa en Unity (sin pulsar Play)
 
 - **Dónde está.** La escena `Assets/Scenes/MagicArena.unity` contiene el **Patio de las Brasas** (instancia del prefab) y la **cámara del juego**. Se ve y se edita en la vista de escena sin pulsar Play.
-- **Los prefabs.** Las dos arenas están en `Assets/MagicWars/Resources/Arenas`: `Patio de las Brasas.prefab` y `Claustro de las Fuentes.prefab`. Cada una lleva suelo, muros (con la barrera de disparos del muro sur), coberturas, decoración y su **luz**; el componente `ArenaMapView` guarda la luz ambiente.
+- **Los prefabs.** Las cuatro arenas están en `Assets/MagicWars/Resources/Arenas`: `Patio de las Brasas.prefab`, `Claustro de las Fuentes.prefab`, `Aldea de la Encrucijada.prefab` y `Barrio del Mercado.prefab`. Cada una lleva suelo, muros (con la barrera de disparos del muro sur), coberturas, decoración y su **luz**; el componente `ArenaMapView` guarda la luz ambiente.
 - **Los materiales.** Están en `Assets/MagicWars/Arenas/Materiales`, uno por arena. Editarlos no cambia a los magos ni a la otra arena, y la validación no los toca.
-- **Al pulsar Play.** El juego **reutiliza el Patio de la escena**, con tus cambios y sin duplicarlo. El Claustro se crea desde su prefab cuando la sala lo elige, y el Patio de la escena solo se oculta. Durante la partida solo se generan magos, hechizos y efectos.
-- **Qué guarda Unity.** Los cambios de la escena se guardan con la escena (Ctrl+S). Los del Claustro, abriendo su prefab (o con «Overrides → Apply» si lo pones en la escena). Al salir de Play, Unity deja la escena como estaba antes de jugar.
+- **Al pulsar Play.** El juego **reutiliza el Patio de la escena**, con tus cambios y sin duplicarlo. Las otras arenas se crean desde su prefab cuando la sala las elige, y el Patio de la escena solo se oculta. Durante la partida solo se generan magos, hechizos y efectos.
+- **Qué guarda Unity.** Los cambios de la escena se guardan con la escena (Ctrl+S). Los de las otras arenas, abriendo su prefab (o con «Overrides → Apply» si lo pones en la escena). Al salir de Play, Unity deja la escena como estaba antes de jugar.
 - **Las reglas no se mueven con el modelo.** Siguen en `ArenaMaps.cs`: tamaño de la arena, obstáculos, puntos de inicio y la navegación de los bots. Puedes cambiar el aspecto libremente (colores, decoración, luz). Si mueves una cobertura, su colisión se mueve, pero los bots seguirán creyendo que está donde dice `ArenaMaps.cs`.
 - **La preparación no sobrescribe.** «Magic Wars → Validar y preparar prototipo», «Crear escena de práctica» y «Arenas: crear las que falten» solo crean lo que falte; nunca sobrescriben un mapa, un prefab ni un material. Para recuperar una arena original, borra su prefab y usa «Arenas: crear las que falten».
 - **Su prueba.** «Magic Wars → Prueba del mapa editable» comprueba todo esto: edita la escena y el prefab, prepara, entra en Play (sin duplicados, el Claustro desde su prefab y vuelta al Patio), sale y deja todo como estaba. Informe en `PrototypeChecks/mapa/informe.txt`.
 
-## Arenas: Patio de las Brasas y Claustro de las Fuentes
+## Arenas
 
-Las dos arenas miden lo mismo (23 × 19 m) y se ven enteras con la misma cámara. En los modos de una persona y en el duelo local se juega en el Patio; en la Batalla de magos se elige en la sala.
+Hay **cuatro arenas**, que se eligen en la sala (**◄ ►**, clic o **M**):
+
+- **Arenas pequeñas:** el Patio de las Brasas y el Claustro de las Fuentes, de 23 × 19 m con los muros. La cámara las ve enteras.
+- **Mapas grandes:** la Aldea de la Encrucijada y el Barrio del Mercado, de 35 × 29 m con los muros (unas dos veces y media de superficie jugable).
+  - **Cámara:** sigue a tu guardián con el mismo encuadre que una arena pequeña, así que los guardianes se ven al mismo tamaño. Con varias personas encuadra a todas y solo se aleja lo justo para que quepan. Junto a un muro se queda en el borde del mapa; nunca enseña lo que hay fuera, y en pantallas panorámicas se acerca un poco para no dejar franjas vacías a los lados. Si ya no queda ninguna persona en pie, sigue a quienes siguen luchando.
+  - **Rivales fuera de la vista:** un triángulo de su color en el borde de la pantalla apunta hacia cada uno, con su etiqueta (J2, J3…).
+  - **En la sala**, la vista previa lleva el aviso «GRANDE · la cámara te sigue».
+
+Las pruebas de los modos antiguos solo ven el Patio y el Claustro.
+
+### Mapas grandes
+
+- **Edificios:**
+  - **Qué hacen:** bloquean el paso y los disparos, como una columna.
+  - **Las casas:** paredes de 1,8 m de colisión y un tejado a dos aguas que no colisiona; la puerta y las ventanas dan al sur, hacia la cámara.
+  - **Otras coberturas altas:** las farolas, los árboles (solo el tronco colisiona) y la torre del reloj.
+- **Obstáculos pequeños:**
+  - **Qué hacen:** bloquean el paso, pero los disparos pasan por encima.
+  - **Altura:** colisiones de 0,5–0,55 m, por debajo de la altura de los disparos (0,85 m).
+  - **Cuáles son:** cajas, barriles, vallas, carros, los mostradores de los puestos y el pozo.
+  - **Lo que solo se ve:** los postes de las vallas, los toldos de los puestos y el travesaño del pozo no tienen colisión.
+- **Aldea de la Encrucijada** (tierra y tejados de teja):
+  - **Distribución:** cuatro casas (una es un granero) y un cobertizo rodean una **plaza con un pozo** en el centro, con dos farolas.
+  - **Calles:** cuatro, con cajas, barriles, vallas y dos carros, y un árbol en cada esquina.
+  - **Equipos:** empiezan en el sur y en el norte.
+- **Barrio del Mercado** (adoquín y tejados de pizarra):
+  - **La calle del mercado:** ancha, de oeste a este, con ocho **puestos** de toldo rojo o claro y una **torre del reloj**.
+  - **Los lados:** dos hileras de casas, talleres y un almacén, separadas por **callejones de 2,5 m** que llevan a los pasillos junto a los muros del norte y del sur.
+  - **Equipos:** empiezan en el oeste y en el este.
+- **Bots:**
+  - Usan la misma rejilla de 0,5 m, del tamaño de cada mapa (67 × 55 casillas en los grandes).
+  - Saben dónde están los rivales aunque haya casas en medio, y van a buscarlos por las calles.
+  - Se apartan de los muros a 2 m, como en las arenas pequeñas.
+- **Hechizos:**
+  - Valores sin cambios.
+  - Los que se colocan en el suelo usan el borde del mapa en el que estás.
+  - Los ataques no llegan más lejos: en un mapa grande hay que acercarse más.
+
+### Patio de las Brasas y Claustro de las Fuentes
+
+En los modos antiguos de una persona y en el duelo local se juega en el Patio.
 
 - **Patio de las Brasas** (la de siempre): cuatro columnas con base dorada en el centro y braseros en las esquinas.
 - **Claustro de las Fuentes**: piedra clara y azul.
