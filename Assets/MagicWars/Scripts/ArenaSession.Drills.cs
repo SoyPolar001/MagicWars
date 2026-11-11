@@ -134,7 +134,8 @@ namespace MagicWars
                 if (keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame) StepGrimoireClass(1);
                 if (keys.upArrowKey.wasPressedThisFrame || keys.wKey.wasPressedThisFrame) StepGrimoireSpell(-1);
                 if (keys.downArrowKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame) StepGrimoireSpell(1);
-                if (Enter(keys)) { TryGrimoireSpell(); return; }
+                // «Probar» solo en el Grimorio antiguo (pruebas automáticas); en Magos y hechizos la ficha se consulta.
+                if (Legacy && Enter(keys)) { TryGrimoireSpell(); return; }
             }
             foreach (var pad in MenuPads())
             {
@@ -143,7 +144,7 @@ namespace MagicWars
                 if (pad.dpad.right.wasPressedThisFrame || pad.leftStick.right.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame) StepGrimoireClass(1);
                 if (pad.dpad.up.wasPressedThisFrame || pad.leftStick.up.wasPressedThisFrame) StepGrimoireSpell(-1);
                 if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) StepGrimoireSpell(1);
-                if (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame) { TryGrimoireSpell(pad); return; }
+                if (Legacy && (pad.buttonSouth.wasPressedThisFrame || pad.startButton.wasPressedThisFrame)) { TryGrimoireSpell(pad); return; }
             }
         }
 

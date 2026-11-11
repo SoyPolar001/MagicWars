@@ -65,7 +65,8 @@ namespace MagicWars.Testing
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
 
-        void Awake() { DontDestroyOnLoad(gameObject); }
+        // Las pruebas antiguas recorren el menú de ocho modos y las salas sin la pantalla «Elige tu mago».
+        void Awake() { DontDestroyOnLoad(gameObject); ArenaSession.Legacy = true; }
 
         IEnumerator Start()
         {

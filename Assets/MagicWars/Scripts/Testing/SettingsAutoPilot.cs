@@ -54,6 +54,7 @@ namespace MagicWars.Testing
 
         IEnumerator Start()
         {
+            ArenaSession.Legacy = true; // recorre el menú antiguo, como siempre
             Application.runInBackground = true;
             Application.logMessageReceived += OnLog;
             InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;

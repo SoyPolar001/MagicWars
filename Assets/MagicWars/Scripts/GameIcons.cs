@@ -9,7 +9,7 @@ namespace MagicWars
     /// avisos de resultado (superada, fallo, objetivo, pendiente). Se dibujan en código con formas simples (círculos, anillos,
     /// trazos y polígonos) como máscaras blancas con transparencia; la interfaz las tiñe. Se crean la primera vez que hacen falta.
     /// </summary>
-    public static class GameIcons
+    public static partial class GameIcons
     {
         public const int Size = 64;
         public enum Mark { Check, Cross, Target, Pending }
@@ -23,10 +23,10 @@ namespace MagicWars
         public static Texture2D Class(Element element) => Get("clase." + element, p => DrawClass(p, element));
         public static Texture2D Result(Mark mark) => Get("aviso." + mark, p => DrawMark(p, mark));
 
-        static Texture2D Get(string key, Action<Painter> draw)
+        static Texture2D Get(string key, Action<Painter> draw, int res = Size)
         {
             if (cache.TryGetValue(key, out var tex) && tex) return tex;
-            var painter = new Painter();
+            var painter = new Painter { Res = res };
             draw(painter);
             tex = painter.Bake("Icono " + key);
             cache[key] = tex;
@@ -51,25 +51,27 @@ namespace MagicWars
         {
             enum Op { Draw, Erase }
             readonly List<(Sdf f, Op op)> ops = new List<(Sdf, Op)>();
+            public int Res = Size;
 
             public void Draw(Sdf f) => ops.Add((f, Op.Draw));
             public void Erase(Sdf f) => ops.Add((f, Op.Erase));
 
             public Texture2D Bake(string name)
             {
-                var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = name };
-                var pixels = new Color32[Size * Size];
-                for (int ty = 0; ty < Size; ty++)
-                    for (int tx = 0; tx < Size; tx++)
+                int n = Res;
+                var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = name };
+                var pixels = new Color32[n * n];
+                for (int ty = 0; ty < n; ty++)
+                    for (int tx = 0; tx < n; tx++)
                     {
-                        float x = (tx + .5f) / Size, y = 1 - (ty + .5f) / Size;
+                        float x = (tx + .5f) / n, y = 1 - (ty + .5f) / n;
                         float cov = 0;
                         foreach (var (f, op) in ops)
                         {
-                            float c = Mathf.Clamp01(.5f - f(x, y) * Size);
+                            float c = Mathf.Clamp01(.5f - f(x, y) * n);
                             cov = op == Op.Draw ? Mathf.Max(cov, c) : Mathf.Min(cov, 1 - c);
                         }
-                        pixels[ty * Size + tx] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(cov * 255));
+                        pixels[ty * n + tx] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(cov * 255));
                     }
                 tex.SetPixels32(pixels);
                 tex.Apply(false, false);

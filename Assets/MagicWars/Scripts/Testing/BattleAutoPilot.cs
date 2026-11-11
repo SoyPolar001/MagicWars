@@ -34,7 +34,7 @@ namespace MagicWars.Testing
         {
             var args = Environment.GetCommandLineArgs();
             // -magicwars-battletest, -magicwars-cuptest, -magicwars-maptest o -magicwars-spelltest (con su -…-out <carpeta>).
-            var suites = new[] { ("battle", TestSuite.Battle, "batalla"), ("cup", TestSuite.Cup, "copa"), ("map", TestSuite.Maps, "arenas"), ("spell", TestSuite.Spells, "hechizos"), ("catalog", TestSuite.Catalog, "catalogo"), ("drill", TestSuite.Drills, "grimorio"), ("attack", TestSuite.Attack, "ataque"), ("duel", TestSuite.Duel, "duelo") };
+            var suites = new[] { ("battle", TestSuite.Battle, "batalla"), ("cup", TestSuite.Cup, "copa"), ("map", TestSuite.Maps, "arenas"), ("spell", TestSuite.Spells, "hechizos"), ("catalog", TestSuite.Catalog, "catalogo"), ("drill", TestSuite.Drills, "grimorio"), ("attack", TestSuite.Attack, "ataque"), ("duel", TestSuite.Duel, "duelo"), ("play", TestSuite.Play, "rediseno") };
             foreach (var (key, suite, folder) in suites)
             {
                 if (!args.Contains("-magicwars-" + key + "test")) continue;
@@ -47,7 +47,8 @@ namespace MagicWars.Testing
             }
         }
 
-        void Awake() { DontDestroyOnLoad(gameObject); }
+        // Las series antiguas usan el menú de ocho modos; la del rediseño (TestSuite.Play) usa el recorrido nuevo.
+        void Awake() { DontDestroyOnLoad(gameObject); ArenaSession.Legacy = Suite != TestSuite.Play; }
 
         void OnLog(string message, string stack, LogType type)
         {
@@ -247,6 +248,7 @@ namespace MagicWars.Testing
                 : Suite == TestSuite.Drills ? DrillSteps()
                 : Suite == TestSuite.Attack ? AttackSteps()
                 : Suite == TestSuite.Duel ? DuelSteps()
+                : Suite == TestSuite.Play ? PlaySteps()
                 : new Func<IEnumerator>[] { FirstTest, TwoParticipants, KeyboardAndFivePads, SixPadsSameElement };
             foreach (var step in steps)
                 for (var e = step(); e.MoveNext();) yield return e.Current;

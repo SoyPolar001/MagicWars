@@ -142,21 +142,34 @@ namespace MagicWars
 
             // Ventanas pequeñas (por ejemplo 800×600): la elección de clase, la sala local y la pausa se dibujan a tamaño real (texto más grande,
             // menos detalle en cada tarjeta y la descripción completa solo del hechizo que se edita); la sala de la batalla, algo más grande.
-            if (scale < .8f && (session.ClassSelectOpen || session.RivalSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen || session.MenuOpen && !session.SettingsOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
+            if (scale < .8f && (session.ClassSelectOpen || session.RivalSelectOpen || session.LobbyOpen || session.GrimoireOpen || session.AcademyOpen || session.MagePickOpen || session.MenuOpen && !session.SettingsOpen)) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             // Sala de la batalla en ventanas pequeñas: a tamaño real con su versión compacta (quién, clase, equipo y si está listo).
             else if (scale < .8f && session.BattleLobbyOpen) Rescale(Mathf.Min(Screen.width / 800f, Screen.height / 600f));
             if (session.SettingsOpen) { DrawSettings(); return; }
-            if (session.MenuOpen) { DrawMenu(); return; }
+            bool redesign = !ArenaSession.Legacy;
+            if (session.MenuOpen) { if (redesign) DrawPlayMenu(); else DrawMenu(); return; }
+            if (session.MagePickOpen) { DrawMagePick(); return; }
             if (session.ClassSelectOpen) { DrawClassSelect(); return; }
             if (session.RivalSelectOpen) { DrawRivalSelect(); return; }
-            if (session.GrimoireOpen) { DrawGrimoire(); return; }
+            if (session.GrimoireOpen) { if (redesign) DrawCodex(); else DrawGrimoire(); return; }
             if (session.AcademyOpen) { DrawAcademy(); return; }
             if (session.LobbyOpen) { DrawLocalLobby(); return; }
-            if (session.BattleLobbyOpen) { DrawBattleLobby(); return; }
+            if (session.BattleLobbyOpen) { if (redesign) DrawPlayLobby(); else DrawBattleLobby(); return; }
             var player = session.Player;
             if (!session.IsLocal && !session.IsBattle) DrawVignette(player);
             DrawWorldMarkers();
             DrawFloatingTexts();
+            if (session.IsBattle && redesign)
+            {
+                // Combate del rediseño: la arena despejada; abajo tu vida y tus hechizos, arriba el objetivo.
+                float keepScale = scale;
+                if (scale < .8f) Rescale(Mathf.Min(Screen.width / 1000f, Screen.height / 750f));
+                if (session.Duel && session.Duel.State != RoundState.Over) DrawPlayCombat(player);
+                if (session.Duel) DrawPlayRound(session.Duel);
+                if (scale != keepScale) Rescale(keepScale);
+                if (session.Paused) DrawPause();
+                return;
+            }
             if (session.IsBattle)
             {
                 DrawBattlePanels();
@@ -727,13 +740,19 @@ namespace MagicWars
                 if (battle && session.Duel && session.Duel.State == RoundState.Over) continue;
                 float barW = battle ? 62 : wizard.IsLocalPlayer ? 54 : 64, barH = battle ? 6 : 5;
                 Box(new Rect(head.x - barW / 2 - 1, head.y - 1, barW + 2, barH + 2), new Color(.02f, .03f, .05f, .9f));
-                Box(new Rect(head.x - barW / 2, head.y, barW * wizard.Health / Wizard.MaxHealth, barH), look.Marker);
+                // Rediseño: aliados en verde y rivales en rojo (con equipos, o con una sola persona); tú con tu color.
+                Color headColor = look.Marker;
+                var me = session.Player;
+                if (battle && !ArenaSession.Legacy && wizard != me && me && (BattleRoster.TeamMode || BattleRoster.Humans == 1))
+                    headColor = BattleRoster.TeamMode && wizard.Look.TeamIndex == me.Look.TeamIndex ? Ally : Foe;
+                Box(new Rect(head.x - barW / 2, head.y, barW * wizard.Health / Wizard.MaxHealth, barH), headColor);
                 float dash = 1 - wizard.DashWait / Wizard.DashCooldown;
                 Box(new Rect(head.x - barW / 2, head.y + barH + 2, barW * dash, 2), wizard.DashWait <= 0 ? look.Light : new Color(.6f, .6f, .65f));
                 string tag = battle ? (wizard.Look.TeamIndex >= 0 ? BattleRoster.TeamEmblems[wizard.Look.TeamIndex] : "▼") + " " + BattleRoster.Label(wizard.Slot) + (wizard.IsLocalPlayer ? "" : " · BOT")
                     : session.IsLocal ? (wizard == session.Player ? "▼ JUGADOR 1" : "▼ JUGADOR 2") : wizard.IsLocalPlayer ? "▼ TÚ"
                     : Drill.Active && session.Mode == ArenaMode.Training ? "▼ " + look.Name : "▼ RIVAL";
-                Text(new Rect(head.x - 60, head.y - 22, 120, 20), tag, battle && wizard.IsLocalPlayer ? 15 : 13, look.Marker, TextAnchor.MiddleCenter, true);
+                if (battle && !ArenaSession.Legacy && wizard == me && BattleRoster.Humans == 1) tag = "▼ TÚ";
+                Text(new Rect(head.x - 60, head.y - 22, 120, 20), tag, battle && wizard.IsLocalPlayer ? 15 : 13, headColor, TextAnchor.MiddleCenter, true);
                 if (battle) Mark("batalla.cabeza." + wizard.Slot, new Rect(head.x - barW / 2, head.y - 22, barW, 30));
                 if (wizard.IsSlowed || wizard.OnIce)
                     Text(new Rect(head.x - 70, head.y + 10, 140, 18), wizard.IsSlowed && wizard.OnIce ? "LENTO · RESBALA" : wizard.OnIce ? "RESBALA" : "LENTO", 12, new Color(.7f, .92f, 1), TextAnchor.MiddleCenter, true);
@@ -892,6 +911,7 @@ namespace MagicWars
             for (int i = 0; i < lines.Length; i++)
                 Text(new Rect(0, y + 64 + i * 26, w, 24), lines[i], smallPause ? 14 : 16, Color.white, TextAnchor.MiddleCenter);
             string actions = session.IsDuel ? "Esc / Start: continuar · R: repetir · M / Select en pausa: menú" : "Esc: continuar  ·  R: reiniciar  ·  M: cambiar de modo";
+            if (!ArenaSession.Legacy) actions = "Esc / Start: continuar  ·  R: repetir la ronda  ·  M / Select: menú principal";
             if (Drill.Active && session.Mode == ArenaMode.Training)
                 actions = Drill.Mode == DrillMode.Academy ? "Esc / Start: continuar · R / Y: reintentar · Retroceso / B: lista de pruebas · M / Select: menú"
                     : "Esc / Start: continuar · R / Y: repetir · Retroceso / B: volver a la ficha · M / Select: menú";

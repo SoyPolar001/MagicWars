@@ -73,9 +73,9 @@ namespace MagicWars
         public enum SettingsRow { Volume, Shake, Difficulty, Restore, Back }
         public const int SettingsRowCount = 5;
         /// <summary>Opciones del menú de modos (la última, Salir, solo en el ejecutable).</summary>
-        public static int MenuCount => Application.isEditor ? 7 : 8;
-        /// <summary>Posición de «Ajustes» en el menú de modos (después del Grimorio y las Pruebas de la Academia).</summary>
-        public const int SettingsMenuIndex = 6;
+        public static int MenuCount => Legacy ? (Application.isEditor ? 7 : 8) : (Application.isEditor ? 3 : 4);
+        /// <summary>Posición de «Ajustes» en el menú (en el antiguo, después del Grimorio y las Pruebas de la Academia).</summary>
+        public static int SettingsMenuIndex => Legacy ? 6 : PlaySettingsIndex;
         /// <summary>
         /// Teclados de prueba además de <see cref="PlayerWizardInput.ForcedKeyboard"/> (la prueba automática comprueba que
         /// un segundo teclado no ocupa otro lugar). Sin teclado forzado se leen todos los teclados conectados.
@@ -237,6 +237,15 @@ namespace MagicWars
         {
             LocalPlayers.SoloPad = pad;
             LocalPlayers.SoloUsesPad = pad != null;
+            if (!Legacy)
+            {
+                MenuSelection = Mathf.Clamp(index, 0, MenuCount - 1);
+                if (index == PlayIndex) OpenPlay(pad);
+                else if (index == CodexIndex) OpenCodex();
+                else if (index == PlaySettingsIndex) OpenSettings();
+                else if (!Application.isEditor) Quit();
+                return;
+            }
             if (index == 0) OpenClassSelect(ArenaMode.Training, pad);
             else if (index == 1) OpenClassSelect(ArenaMode.Duel, pad);
             else if (index == 2) OpenLocalLobby();
@@ -252,7 +261,7 @@ namespace MagicWars
         public DuelMatch Duel => duel ? duel : duel = GetComponent<DuelMatch>();
 
         /// <summary>Falso en el menú, durante la cuenta atrás y tras acabar una ronda del duelo.</summary>
-        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !ClassSelectOpen && !RivalSelectOpen && !SettingsOpen && !GrimoireOpen && !AcademyOpen && !Paused && !InputLost
+        public bool CombatLive => !MenuOpen && !LobbyOpen && !BattleLobbyOpen && !MagePickOpen && !ClassSelectOpen && !RivalSelectOpen && !SettingsOpen && !GrimoireOpen && !AcademyOpen && !Paused && !InputLost
             && (!IsDuel || !Duel || Duel.State == RoundState.Fight) && !(Mode == ArenaMode.Training && DrillResultShowing);
 
         public void RegisterHit(PracticeTarget target) { Defeated++; CounterPop = 1; }
@@ -269,6 +278,8 @@ namespace MagicWars
             SettingsOpen = false;
             GrimoireOpen = AcademyOpen = false;
             RivalSelectOpen = false;
+            MagePickOpen = false;
+            ResultDetails = false;
             InputLost = false;
             ApplyCombatState();
         }
@@ -297,7 +308,12 @@ namespace MagicWars
         }
 
         /// <summary>Revancha si la ronda terminó (Enter, R o el botón).</summary>
-        public bool RequestRematch() => IsDuel && Duel && (Duel.CupOver ? Duel.NewCup() : Duel.Rematch());
+        public bool RequestRematch()
+        {
+            bool ok = IsDuel && Duel && (Duel.CupOver ? Duel.NewCup() : Duel.Rematch());
+            if (ok) ResultDetails = false;
+            return ok;
+        }
 
         /// <summary>Copa terminada: otra copa con el mismo grupo (marcador a cero).</summary>
         public bool RequestNewCup() => IsBattle && Duel && Duel.NewCup();
@@ -334,6 +350,7 @@ namespace MagicWars
             else if (RivalSelectOpen) HandleRivalSelect(keys);
             else if (GrimoireOpen) HandleGrimoire(keys);
             else if (AcademyOpen) HandleAcademy(keys);
+            else if (MagePickOpen) HandleMagePick(keys);
             else if (BattleLobbyOpen) HandleBattleLobby();
             else if (LobbyOpen)
             {
@@ -491,6 +508,7 @@ namespace MagicWars
 
         void HandleKeys(Keyboard keys)
         {
+            if (MenuOpen && !Legacy) { HandlePlayMenuKeys(keys); return; }
             if (MenuOpen)
             {
                 if (keys.digit1Key.wasPressedThisFrame || keys.numpad1Key.wasPressedThisFrame) SelectMenu(0);
@@ -509,7 +527,8 @@ namespace MagicWars
             if ((Paused || over || (Player && Player.IsDead)) && keys.mKey.wasPressedThisFrame) { OpenMenu(); return; }
             if (Paused && !InputLost && keys.oKey.wasPressedThisFrame) { OpenSettings(); return; }
             if (over && IsBattle && !Paused && keys.backspaceKey.wasPressedThisFrame) { ReturnToBattleLobby(); return; }
-            if (over && HandleDuelResultKeys(keys)) return;
+            if (over && Legacy && HandleDuelResultKeys(keys)) return;
+            if (over && IsBattle && !Legacy && !Paused && keys.dKey.wasPressedThisFrame) { ToggleResultDetails(); return; }
             if (over && (keys.enterKey.wasPressedThisFrame || keys.numpadEnterKey.wasPressedThisFrame || keys.rKey.wasPressedThisFrame))
             {
                 RequestRematch();
@@ -571,6 +590,8 @@ namespace MagicWars
             MenuOpen = false;
             LobbyOpen = false;
             ClassSelectOpen = false;
+            MagePickOpen = false;
+            ResultDetails = false;
             BattleLobbyOpen = true;
             BattleRoster.DropDisconnected();
             ApplyCombatState();
@@ -618,7 +639,7 @@ namespace MagicWars
                 bool enter = k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame;
                 int own = BattleRoster.KeyboardSlot;
                 if (k.spaceKey.wasPressedThisFrame || enter && own < 0) { BattleRoster.JoinKeyboard(); continue; }
-                if (enter) { if (StartBattle()) return; continue; }
+                if (enter) { if (Legacy ? StartBattle() : OpenMagePick()) return; continue; }
                 if (own >= 0)
                 {
                     if (k.zKey.wasPressedThisFrame) BattleRoster.StepSpell(own, -1);
@@ -683,7 +704,7 @@ namespace MagicWars
                     if (pad.buttonNorth.wasPressedThisFrame) BattleRoster.RecommendTrio(slot);
                 }
                 if (pad.leftTrigger.wasPressedThisFrame && BattleRoster.TeamMode) BattleRoster.ToggleTeam(BattleRoster.Cursor >= 0 ? BattleRoster.Cursor : slot);
-                if (pad.startButton.wasPressedThisFrame && StartBattle()) return;
+                if (pad.startButton.wasPressedThisFrame && (Legacy ? StartBattle() : OpenMagePick())) return;
             }
         }
 
@@ -702,6 +723,7 @@ namespace MagicWars
             if (start) SetPaused(!Paused);
             if (!Paused && Duel && (Duel.CanRematch || Duel.CanStartNewCup) && confirm) RequestRematch();
             if (!Paused && lobby && ReturnToBattleLobby()) return;
+            if (!Paused && !Legacy && settings && Duel && Duel.State == RoundState.Over) { ToggleResultDetails(); return; }
             if (!Paused) return;
             if (back) { OpenMenu(); return; }
             if (settings) OpenSettings();

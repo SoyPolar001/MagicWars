@@ -33,7 +33,8 @@ namespace MagicWars.Testing
             if (outputIndex >= 0 && outputIndex + 1 < args.Length) Output = args[outputIndex + 1];
             new GameObject("Prueba de duelo local").AddComponent<LocalAutoPilot>();
         }
-        void Awake() { DontDestroyOnLoad(gameObject); }
+        // Las pruebas antiguas recorren el menú de ocho modos y las salas sin la pantalla «Elige tu mago».
+        void Awake() { DontDestroyOnLoad(gameObject); ArenaSession.Legacy = true; }
         void OnLog(string message, string stack, LogType type)
         {
             if (type == LogType.Error || type == LogType.Exception) { errors++; lines.Add("ERROR: " + message); }
