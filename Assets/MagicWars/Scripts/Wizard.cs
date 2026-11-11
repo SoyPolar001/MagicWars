@@ -166,7 +166,9 @@ namespace MagicWars
         {
             if (!Body) return;
             bodyRenderers = Body.GetComponentsInChildren<Renderer>(true);
-            staffEmber = Body.Find("Ascua del bastón");
+            // Puede estar dentro de otra pieza (la mano del guardián), no solo directamente en el cuerpo.
+            staffEmber = null;
+            foreach (var t in Body.GetComponentsInChildren<Transform>(true)) if (t.name == "Ascua del bastón") { staffEmber = t; break; }
         }
 
         static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);

@@ -90,8 +90,23 @@ namespace MagicWars
                 rt.Create();
                 cam.targetTexture = rt;
                 cam.aspect = rt.width / (float)rt.height;
-                cam.orthographicSize = full ? 1.12f : .62f;
-                Vector3 look = Place + (full ? new Vector3(.2f, 1.02f, 0) : new Vector3(-.05f, 1.6f, 0));
+                // Encuadre según la medida de cada guardián. Cuerpo entero: los pies en la misma línea, así se notan las alturas
+                // (el ajolote es más bajo que el ciervo); solo se aleja si no cabe. Busto: centrado en la cabeza.
+                var all = Measure(model);
+                Vector3 look;
+                if (full)
+                {
+                    float size = Mathf.Max(1.12f, all.extents.y * 1.04f, all.extents.x / cam.aspect * 1.06f);
+                    cam.orthographicSize = size;
+                    look = new Vector3(all.center.x, all.min.y - .1f + size, Place.z);
+                }
+                else
+                {
+                    var headPart = FindPart(model, "Cabeza");
+                    var head = headPart ? Measure(headPart) : all;
+                    cam.orthographicSize = Mathf.Clamp(Mathf.Max(head.extents.x, head.extents.y) * 1.25f + .2f, .5f, .8f);
+                    look = new Vector3(head.center.x, head.center.y - .06f, Place.z);
+                }
                 cam.transform.position = look + new Vector3(0, full ? .35f : .12f, 6);
                 cam.transform.LookAt(look);
                 cam.Render();
@@ -101,6 +116,21 @@ namespace MagicWars
             }
             pending.Clear();
             foreach (var m in models.Values) if (m) m.gameObject.SetActive(false);
+        }
+
+        static Bounds Measure(Transform root)
+        {
+            var renderers = root.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return new Bounds(root.position + Vector3.up, Vector3.one * 2);
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            return b;
+        }
+
+        static Transform FindPart(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>()) if (t.name == name) return t;
+            return null;
         }
 
         void OnDestroy()

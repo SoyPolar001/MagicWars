@@ -139,5 +139,31 @@ En `PrototypeChecks\ejecutable\rediseno-1280x720\` y `rediseno-800x600\`:
   - Hoy, en este equipo, la directiva de control de aplicaciones de Windows bloquea arrancar `MagicWars.exe` desde una copia descomprimida (tanto en la carpeta temporal como dentro de `Builds`), y también desde `MWPruebas`. Desde `Builds\Windows` arranca y pasa las pruebas.
   - El contenido del ZIP es idéntico byte a byte a esa carpeta. Ayer el mismo arranque desde el ZIP descomprimido funcionó.
   - Si al compartirlo Windows lo bloquea en otro equipo, es la protección de Windows con ejecutables sin firmar, no un fallo del juego.
-- **Arte:** los magos y la arena del combate siguen siendo los modelos simples de antes. El rediseño aporta los retratos de la interfaz, los símbolos y los colores; no hay modelos ni ilustraciones nuevos.
+- **Arte:** resuelto después con la dirección artística 04 (sección siguiente). La arena del combate sigue siendo la de antes.
 - **Plugin oficial de Unity:** no estaba activo en la sesión, así que no usé su skill `ui-imgui`. La interfaz sigue en IMGUI, como el resto del juego.
+
+## Dirección artística 04: los ocho guardianes
+
+Referencias: `propuesta-guardianes-04-estilo-juego` (fuera del repositorio). Primero se hizo el punto de revisión (el Zorro ígneo, sus cinco iconos y Elige tu guardián, commit `0f6a9f5`). El 11 de noviembre de 2026 se aprobó, y después:
+
+- **Siete guardianes más**, modelados en 3D facetado y mate con piezas de código (`Scripts/Guardians.cs`): oso polar, ajolote, halcón, guepardo, armadillo, ciervo y pantera. Cada uno tiene su silueta, su ropa, su expresión y su prenda del color del jugador. La tabla está en `LEEME-PROTOTIPO.md`, «Guardianes».
+- **Los 35 iconos que faltaban** (`Scripts/GameIcons.Art.cs`), según la tabla de motivos de la guía: 2–4 colores, pocas formas grandes y la acción del hechizo.
+- **La interfaz del rediseño en estilo 04:**
+  - retratos de los guardianes (del mismo modelo 3D) en el menú, la sala, Elige tu guardián, Guardianes y hechizos y el resultado;
+  - tejas azul pizarra de esquinas recortadas, dibujadas en nueve partes para que no se deformen;
+  - foco terracota y botón principal en terracota; títulos en blanco roto.
+- **Arreglo:** la chispa que avisa de un ataque no crecía en el zorro, porque el juego solo la buscaba entre las piezas directas del cuerpo. Ahora la encuentra dentro de la mano.
+- **Sin cambios de juego:** la colisión, la vida, la velocidad, la esquiva, los 40 hechizos y sus valores siguen igual.
+
+Capturas en `PrototypeChecks/ejecutable/rediseno-1280x720`:
+- `18-elige-2…8-*`: selección de cada guardián con sus cinco iconos;
+- `19-combate-guardianes-a/b`: dos combates de seis;
+- `20-cerca-*`: los ocho de cerca con la cámara del juego.
+
+La prueba del rediseño comprueba además que las ocho clases tienen guardián y que cada uno lleva cabeza, banda del jugador y chispa, sin sombrero de mago.
+
+**Pendiente del estilo 04:**
+- el fondo de la arena (el patio de piedra azul de la referencia);
+- el HUD del combate, que conserva sus orbes;
+- el crema del zorro, que en la selección sale algo grisáceo;
+- animaciones: brazos y piernas no se mueven. El cuerpo entero rebota, se inclina y retrocede al lanzar, como hacían los magos.

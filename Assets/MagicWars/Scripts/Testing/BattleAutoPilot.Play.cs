@@ -18,7 +18,7 @@ namespace MagicWars.Testing
     {
         Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse, PlayGuardian };
 
-        /// <summary>Estilo 04: el Zorro ígneo en la selección, en el combate y de cerca con la cámara del juego.</summary>
+        /// <summary>Estilo 04: el Zorro ígneo en la selección, en el combate y de cerca con la cámara del juego; después, los otros siete.</summary>
         IEnumerator PlayGuardian()
         {
             lines.Add("== 7. Estilo 04: el Zorro ígneo (guardián de Fuego) ==");
@@ -55,6 +55,75 @@ namespace MagicWars.Testing
             cam.transform.position = fox.transform.position + Vector3.up * 1f - cam.transform.forward * 30;
             yield return Wait(.2f);
             yield return Shot("17-zorro-de-cerca");
+            cam.orthographicSize = size;
+            cam.transform.position = pos;
+            if (framing) framing.enabled = true;
+            Session.OpenMenu();
+            yield return Wait(.2f);
+
+            // Los otros siete: su pantalla de selección (con sus cinco iconos) y, en dos combates de seis, cada uno de cerca.
+            lines.Add("== 8. Estilo 04: los ocho guardianes ==");
+            bool big = Screen.width >= 1000; // las capturas de cada animal, solo a la resolución grande
+            var all = ArenaSession.Selectable;
+            Check(all.All(Guardians.Has), "Las ocho clases tienen guardián");
+            for (int k = 1; k < all.Length; k++)
+            {
+                Session.SelectMenu(ArenaSession.PlayIndex);
+                me = BattleRoster.KeyboardSlot;
+                BattleRoster.SetElement(me, all[k]);
+                BattleRoster.RecommendTrio(me);
+                Session.OpenMagePick();
+                yield return Wait(.5f);
+                Check(Session.MagePickOpen && BattleRoster.Slots[me].Element == all[k], "Elige tu guardián: " + Guardians.Name(all[k]));
+                if (big) yield return Shot("18-elige-" + (k + 1) + "-" + Tag(all[k]));
+                Session.OpenMenu();
+                yield return Wait(.1f);
+            }
+            yield return Lineup("19-combate-guardianes-a", new[] { Element.Fire, Element.Ice, Element.Water, Element.Wind, Element.Lightning, Element.Earth }, big, null);
+            yield return Lineup("19-combate-guardianes-b", new[] { Element.Nature, Element.Shadow, Element.Fire, Element.Ice, Element.Water, Element.Wind }, big, new[] { Element.Nature, Element.Shadow });
+        }
+
+        static string Tag(Element e) => Guardians.Name(e).ToLowerInvariant().Replace(' ', '-').Replace('í', 'i').Replace('ó', 'o');
+
+        /// <summary>Combate de seis guardianes: comprueba sus piezas, captura el combate y a cada uno (o a los indicados) de cerca con la cámara del juego.</summary>
+        IEnumerator Lineup(string shot, Element[] elements, bool closeUps, Element[] focus)
+        {
+            ClearStates();
+            BattleRoster.Reset();
+            Session.OpenMenu();
+            yield return Wait(.2f);
+            Session.SelectMenu(ArenaSession.PlayIndex);
+            int me = BattleRoster.KeyboardSlot;
+            BattleRoster.SetElement(me, elements[0]);
+            int n = 1;
+            for (int i = 0; i < BattleRoster.Size && n < elements.Length; i++) if (BattleRoster.Slots[i].Kind == SlotKind.Bot) BattleRoster.SetElement(i, elements[n++]);
+            while (n < elements.Length && BattleRoster.AddBot(elements[n]) >= 0) n++;
+            Session.OpenMagePick();
+            yield return Wait(.3f);
+            yield return KeyTap(Key.Enter);
+            yield return Wait(.3f);
+            var match = Match;
+            yield return Until(() => match && match.State == RoundState.Fight, 6);
+            var wizards = ArenaWorld.Wizards.Where(w => w && w.Slot >= 0).ToList();
+            foreach (var w in wizards) Lock(w);
+            Check(wizards.Count == elements.Length && wizards.All(w => w.Body.Find("Cabeza") && w.Body.Find("Banda del jugador") && !w.Body.Find("Sombrero")
+                && w.Body.GetComponentsInChildren<Transform>(true).Any(t => t.name == "Ascua del bastón")),
+                "Combate de " + wizards.Count + ": cada guardián tiene cabeza, banda del jugador y chispa en la mano (sin sombrero de mago)");
+            yield return Wait(.6f);
+            yield return Shot(shot);
+            if (!closeUps) yield break;
+            var cam = Camera.main;
+            float size = cam.orthographicSize;
+            var pos = cam.transform.position;
+            var framing = cam.GetComponent<ArenaCamera>();
+            if (framing) framing.enabled = false;
+            cam.orthographicSize = 2.2f;
+            foreach (var w in wizards.Where(w => focus == null || focus.Contains(w.Element)))
+            {
+                cam.transform.position = w.transform.position + Vector3.up * 1f - cam.transform.forward * 30;
+                yield return Wait(.15f);
+                yield return Shot("20-cerca-" + Tag(w.Element));
+            }
             cam.orthographicSize = size;
             cam.transform.position = pos;
             if (framing) framing.enabled = true;

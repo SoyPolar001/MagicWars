@@ -4,14 +4,36 @@
 
 **En Unity:** abre el proyecto y pulsa **Play** en `MagicArena` (o en `SampleScene`). La arena se construye al iniciar y aparece el **menú principal** (rediseño «Torneo de magos», ver `INFORME-REDISENO.md`):
 
-- **Jugar**: la sala de partida. Viene preparada con tu mago y un bot, en formato **Batalla**; ahí cambias a **Copa**, activas los equipos, añades o quitas bots, se unen otras personas con su mando y eliges la arena. **Empezar** lleva a **Elige tu mago** y, con todas las personas listas, a la arena.
-- **Magos y hechizos**: las ocho clases y la ficha de cada uno de sus hechizos (qué hace, datos y cómo responder). Solo se consulta.
+- **Jugar**: la sala de partida. Viene preparada con tu mago y un bot, en formato **Batalla**; ahí cambias a **Copa**, activas los equipos, añades o quitas bots, se unen otras personas con su mando y eliges la arena. **Empezar** lleva a **Elige tu guardián** y, con todas las personas listas, a la arena.
+- **Guardianes y hechizos**: los ocho guardianes y la ficha de cada uno de sus hechizos (qué hace, datos y cómo responder). Solo se consulta.
 - **Ajustes**: volumen general, temblor de cámara y dificultad de los bots.
 - **Salir** (solo en el ejecutable).
 
-Se elige con **↑ ↓ y Enter**, con el ratón o con la cruceta y **A / Cruz** de un mando (ya no hay atajos numéricos). **Partida rápida para una persona: Jugar → Enter (Empezar) → Enter (Luchar).** Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
+Se elige con **↑ ↓ y Enter**, con el ratón o con la cruceta y **A / Cruz** de un mando (ya no hay atajos numéricos). **Partida rápida para una persona: Jugar → Enter (Empezar) → Enter (Listo).** Para volver al menú: **Esc** (pausa) y luego **M**. Si necesitas recrear la escena, usa **Magic Wars → Crear escena de práctica**.
 
 **Modos retirados de la navegación** (siguen dentro del juego solo para las pruebas automáticas, que los activan con `ArenaSession.Legacy`): Arena de entrenamiento, Duelo de práctica y duelo personalizado contra la IA, Duelo local (dos personas juegan ahora en Jugar → Batalla), Pruebas de la Academia y el «Probar» del Grimorio. Las secciones de esta guía que hablan de ellos describen esas pruebas.
+
+## Guardianes (dirección artística 04)
+
+Cada clase es un **guardián**: un animal humanizado en 3D facetado y mate, con su silueta, su ropa y su expresión. Se reconoce sin efectos mágicos; en reposo no lleva brillos ni partículas.
+
+| Clase | Guardián | Cómo se reconoce |
+|---|---|---|
+| Fuego | **Zorro ígneo** | Angular; orejas desiguales con puntas oscuras, chaqueta rojiza corta, mano en la cadera y cola grande con punta crema en forma de llama (pelaje, no fuego) |
+| Hielo | **Oso polar** | Ancho y pesado; chaleco azul marino cruzado, fajín anudado y una sola hombrera de cristal de hielo |
+| Agua | **Ajolote** | Redondo y bajo; tres branquias rosas a cada lado, chaleco con dos bolsillos, palmas hacia arriba, guiño y cola ancha |
+| Viento | **Halcón** | Esbelto y alto; poncho con franjas verde azulado, brazos cruzados, pico amarillo y patas de garra |
+| Rayo | **Guepardo** | Atlético; camiseta sin mangas con un rayo, rodillera y muñequeras azules, cinta en la cabeza y cola con anillos |
+| Tierra | **Armadillo** | Compacto; caparazón de bandas a la espalda, delantal de cuero y una piedra en la mano |
+| Naturaleza | **Ciervo** | Ligero; túnica verde de manga corta, astas con hojas, orejas abiertas y pezuñas |
+| Sombra | **Pantera** | Baja y agachada; sudadera con capucha morada, ojos violetas entornados y cola larga |
+
+- **Solo cambia el aspecto.** La colisión, la vida, la velocidad, la esquiva y los hechizos son los mismos que antes para todos; la altura o el tamaño del modelo no dan ventaja.
+- **La pieza del color del jugador** (J1…J6 en la Batalla) es una prenda de cada guardián: pañuelo, fajín, cuello del chaleco o del poncho, cinta o borde de la capucha.
+- **Al avisar de un ataque** crece una chispa pequeña en la mano que lanza; en reposo apenas se ve.
+- **Los retratos** de la interfaz (menú, sala, Elige tu guardián, Guardianes y hechizos y el resultado) se fotografían del mismo modelo 3D del juego. Los modelos están en `Scripts/Guardians.cs`; los retratos, en `Scripts/GuardianStudio.cs`.
+- **Iconos.** Los cuarenta hechizos tienen un icono de pocas formas grandes y de dos a cuatro colores que muestra su acción (bola, anillo, abanico, rastro y expansión en Fuego; esquirla, cresta, fragmentos, disco y colmillos en Hielo; etc.). Es el mismo dibujo en la selección, la sala, la ficha y el combate; las teclas, los nombres y las recargas los dibuja la interfaz aparte (`Scripts/GameIcons.Art.cs`).
+- **Interfaz.** Tejas azul pizarra de esquinas recortadas, foco terracota con un triángulo pequeño, visto blanco en los hechizos equipados y el botón principal en terracota.
 
 ## Elegir clase y hechizos
 

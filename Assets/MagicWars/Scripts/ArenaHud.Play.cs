@@ -10,9 +10,9 @@ namespace MagicWars
     /// </summary>
     public sealed partial class ArenaHud
     {
-        static readonly Color Night = new Color(.045f, .04f, .085f);
-        static readonly Color Panel = new Color(.09f, .08f, .16f, .94f);
-        static readonly Color PanelHi = new Color(.15f, .13f, .26f, .97f);
+        static readonly Color Night = new Color(.05f, .07f, .12f);
+        static readonly Color Panel = new Color(.1f, .13f, .21f, .94f);
+        static readonly Color PanelHi = new Color(.15f, .19f, .3f, .97f);
         static readonly Color Ally = new Color(.45f, 1f, .62f);
         static readonly Color Foe = new Color(1f, .42f, .52f);
         int lastMenuSel = -1;
@@ -27,6 +27,17 @@ namespace MagicWars
         /// <summary>Retrato del mago de una clase (capas teñidas), con su bastón brillando y una respiración suave.</summary>
         void DrawMage(Rect r, Element e, float alpha = 1, bool animate = true)
         {
+            // Estilo 04: el guardián renderizado desde su modelo 3D, sin halo; solo una sombra suave bajo los pies.
+            if (Guardians.Has(e))
+            {
+                if (animate) r.y += Mathf.Sin(Time.unscaledTime * 1.6f) * r.height * .006f;
+                GUI.color = new Color(0, 0, 0, .35f * alpha);
+                GUI.DrawTexture(new Rect(r.x + r.width * .26f, r.yMax - r.height * .07f, r.width * .48f, r.height * .06f), disc);
+                var portrait = GuardianStudio.Portrait(e, true);
+                if (portrait) { GUI.color = new Color(1, 1, 1, alpha); GUI.DrawTexture(r, portrait, ScaleMode.ScaleToFit); }
+                GUI.color = Color.white;
+                return;
+            }
             Color c = ElementColor(e);
             float t = Time.unscaledTime;
             float pulse = animate ? .75f + .25f * Mathf.Sin(t * 2.4f) : 1;
@@ -61,15 +72,18 @@ namespace MagicWars
             return GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse;
         }
 
-        /// <summary>Botón grande del rediseño: relleno dorado si es el principal o el resaltado, crece un poco al resaltarse.</summary>
+        /// <summary>
+        /// Botón grande (estilo 04): teja de esquinas recortadas. El principal es terracota con texto blanco roto; los demás, azul
+        /// pizarra; el resaltado lleva el borde terracota.
+        /// </summary>
         bool BigButton(Rect r, string text, bool primary, bool selected, int size, bool enabled = true)
         {
             bool hover = enabled && AcceptMouse && r.Contains(Event.current.mousePosition);
             bool on = enabled && (primary || selected || hover);
-            Color fill = !enabled ? new Color(.1f, .1f, .14f, .9f) : primary && (selected || hover) ? Color.Lerp(Gold, Color.white, .15f) : primary ? Gold : on ? PanelHi : Panel;
-            Box(r, fill);
-            if (!primary && selected) { Box(new Rect(r.x, r.y, 5, r.height), Gold); }
-            Text(r, text, size, !enabled ? new Color(.45f, .45f, .5f) : primary ? new Color(.14f, .09f, .03f) : Color.white, TextAnchor.MiddleCenter, true);
+            Color fill = !enabled ? new Color(.1f, .12f, .17f, .9f) : primary && (selected || hover) ? Color.Lerp(Terracotta, Color.white, .12f) : primary ? Terracotta : on ? SlateHi : SlateTile;
+            Tile04(r, fill);
+            if (!primary && selected && enabled) Edge04(r, Rust);
+            Text(r, text, size, !enabled ? new Color(.45f, .47f, .53f) : OffWhite, TextAnchor.MiddleCenter, true);
             return enabled && GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse;
         }
 
@@ -82,9 +96,9 @@ namespace MagicWars
             float margin = small ? 28 : 70;
             int count = ArenaSession.MenuCount;
             if (session.MenuSelection != lastMenuSel) { lastMenuSel = session.MenuSelection; menuSelTime = Time.unscaledTime; }
-            Text(new Rect(margin, small ? 26 : 50, w, 70), "MAGIC WARS", small ? 46 : 64, Gold, TextAnchor.UpperLeft, true);
+            Text(new Rect(margin, small ? 26 : 50, w, 70), "MAGIC WARS", small ? 46 : 64, OffWhite, TextAnchor.UpperLeft, true);
             Text(new Rect(margin + 4, small ? 82 : 124, w, 30), "T O R N E O   D E   M A G O S", small ? 15 : 19, new Color(.66f, .62f, .8f), TextAnchor.UpperLeft, true);
-            // El mago de la arena: cambia de clase cada tres segundos; los símbolos de las ocho clases giran a su alrededor.
+            // El guardián: cambia de clase cada tres segundos; los símbolos de las ocho clases giran a su alrededor.
             var all = ArenaSession.Selectable;
             int idx = (int)(Time.unscaledTime / 3) % all.Length;
             float phase = (Time.unscaledTime / 3) % 1;
@@ -103,9 +117,9 @@ namespace MagicWars
                 ClassIcon(new Rect(px - s / 2, py - s / 2, s, s), all[i], A(ElementColor(all[i]), all[i] == all[idx] ? 1 : front ? .7f : .35f));
             }
             DrawMage(mage, all[idx], fade);
-            Text(new Rect(cx - 150, mage.yMax - size * .02f, 300, 26), ElementSettings.Name(all[idx]).ToUpperInvariant(), small ? 15 : 18, A(ElementColor(all[idx]), fade), TextAnchor.UpperCenter, true);
+            Text(new Rect(cx - 150, mage.yMax - size * .02f, 300, 26), Guardians.Name(all[idx]) + "  ·  " + ElementSettings.Name(all[idx]).ToUpperInvariant(), small ? 15 : 18, A(OffWhite, fade), TextAnchor.UpperCenter, true);
             // Botones.
-            var entries = new (string key, string title)[] { ("jugar", "▶  JUGAR"), ("magos", "Guardianes y hechizos"), ("ajustes", "Ajustes"), ("salir", "Salir") };
+            var entries = new (string key, string title)[] { ("jugar", "JUGAR"), ("magos", "Guardianes y hechizos"), ("ajustes", "Ajustes"), ("salir", "Salir") };
             float bw = small ? 300 : 380, bx = w - margin - bw, by = h * (small ? .3f : .34f);
             for (int i = 0; i < count; i++)
             {
@@ -116,7 +130,7 @@ namespace MagicWars
                 if (sel) { float grow = Mathf.SmoothStep(0, 1, Mathf.Clamp01((Time.unscaledTime - menuSelTime) / .18f)) * 6; r = new Rect(r.x - grow, r.y - grow / 2, r.width + grow * 2, r.height + grow); }
                 Mark("menu." + entries[i].key, r);
                 if (BigButton(r, entries[i].title, primary, sel, primary ? (small ? 30 : 36) : (small ? 20 : 23))) session.SelectMenu(i);
-                if (sel && !primary) Text(new Rect(r.x - 26, r.y, 22, r.height), "›", 26, Gold, TextAnchor.MiddleCenter, true);
+                if (sel) { var m = GUI.matrix; var pr = new Rect(r.x - 24, r.center.y - 8, 16, 16); GUIUtility.RotateAroundPivot(-90, pr.center); GUI.color = Rust; GUI.DrawTexture(pr, GameIcons.Pointer()); GUI.color = Color.white; GUI.matrix = m; }
                 by += bh + (small ? 10 : 14);
             }
             Text(new Rect(0, h - 34, w - margin, 22), "↑ ↓ o cruceta: elegir  ·  Enter o A: entrar", 14, new Color(.76f, .73f, .9f), TextAnchor.UpperRight);
@@ -136,7 +150,7 @@ namespace MagicWars
             bool small = w < 1000;
             float margin = small ? 16 : 40;
             float top = small ? 14 : 30;
-            Text(new Rect(margin, top, 300, 46), "PARTIDA", small ? 30 : 38, Gold, TextAnchor.UpperLeft, true);
+            Text(new Rect(margin, top, 300, 46), "PARTIDA", small ? 30 : 38, OffWhite, TextAnchor.UpperLeft, true);
             // Formato: Batalla o Copa (y la meta solo en la Copa); equipos.
             float tx = margin + (small ? 170 : 220), th = small ? 38 : 44, tw = small ? 120 : 150;
             if (Pill(new Rect(tx, top + 2, tw, th), "BATALLA", !BattleRoster.IsCup, "sala.formato.batalla")) BattleRoster.SetFormat(BattleFormat.Quick);
@@ -197,7 +211,7 @@ namespace MagicWars
             var start = new Rect(px, h - (small ? 54 : 70) - (small ? 68 : 84) + 10, panelW, small ? 68 : 84);
             Mark("sala.empezar", start);
             bool can = BattleRoster.CanStart;
-            if (BigButton(start, "▶  EMPEZAR", true, false, small ? 24 : 30, can)) session.OpenMagePick();
+            if (BigButton(start, "EMPEZAR  ↵", true, false, small ? 24 : 30, can)) session.OpenMagePick();
             string notice = Time.unscaledTime - BattleRoster.NoticeTime < 3 ? BattleRoster.Notice : can ? "" : BattleRoster.StartProblem;
             if (notice.Length > 0) Text(new Rect(px - 260, start.y - 26, panelW + 260, 22), notice, 13, can ? Gold : Foe, TextAnchor.UpperRight, true);
             string hint = small
@@ -210,8 +224,8 @@ namespace MagicWars
         {
             Mark(key, r);
             bool hover = AcceptMouse && r.Contains(Event.current.mousePosition);
-            Box(r, on ? Gold : hover ? PanelHi : Panel);
-            Text(r, text, size, on ? new Color(.14f, .09f, .03f) : Color.white, TextAnchor.MiddleCenter, true);
+            Tile04(r, on ? Terracotta : hover ? SlateHi : SlateTile);
+            Text(r, text, size, OffWhite, TextAnchor.MiddleCenter, true);
             return GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse;
         }
 
@@ -219,8 +233,8 @@ namespace MagicWars
         {
             Mark(key, r);
             bool hover = AcceptMouse && r.Contains(Event.current.mousePosition);
-            Box(r, hover ? PanelHi : new Color(.14f, .12f, .24f, .95f));
-            Text(r, text, 14, Gold, TextAnchor.MiddleCenter, true);
+            Tile04(r, hover ? SlateHi : SlateTile);
+            Text(r, text, 14, OffWhite, TextAnchor.MiddleCenter, true);
             return GUI.Button(r, GUIContent.none, GUIStyle.none) && AcceptMouse;
         }
 
@@ -231,18 +245,19 @@ namespace MagicWars
             Color c = ElementColor(slot.Element);
             bool focused = BattleRoster.Cursor == i;
             bool human = slot.Human;
-            Box(r, focused ? PanelHi : Panel);
-            Box(new Rect(r.x, r.y, r.width, 4), human ? BattleRoster.ColorOf(i) : A(c, .6f));
-            if (focused) { Box(new Rect(r.x, r.y, 3, r.height), Gold); Box(new Rect(r.xMax - 3, r.y, 3, r.height), Gold); Box(new Rect(r.x, r.yMax - 3, r.width, 3), Gold); }
+            Tile04(r, focused ? SlateHi : SlateTile);
+            Box(new Rect(r.x + r.width * .08f, r.y, r.width * .84f, 4), human ? BattleRoster.ColorOf(i) : A(c, .6f));
+            if (focused) Edge04(r, Rust);
             string team = BattleRoster.TeamMode ? BattleRoster.TeamEmblems[slot.Team] + " " : "";
             Text(new Rect(r.x + 10, r.y + 8, r.width - 20, 22), team + SlotTitle(i), small ? 14 : 17, human ? BattleRoster.ColorOf(i) : new Color(.75f, .72f, .9f), TextAnchor.UpperLeft, true);
             if (human && slot.Kind == SlotKind.Pad && !LocalPlayers.Connected(slot.Pad)) Text(new Rect(r.x, r.y + 8, r.width - 10, 22), "SIN MANDO", 12, Foe, TextAnchor.UpperRight, true);
             float mageSize = Mathf.Min(r.width * .78f, r.height * .56f);
             DrawMage(new Rect(r.center.x - mageSize / 2, r.y + 30, mageSize, mageSize), slot.Element, 1, focused || human);
             float ny = r.y + 30 + mageSize;
-            Text(new Rect(r.x, ny, r.width, 24), ElementSettings.Name(slot.Element), small ? 15 : 19, c, TextAnchor.UpperCenter, true);
+            Text(new Rect(r.x, ny, r.width, 24), Guardians.Has(slot.Element) ? Guardians.Name(slot.Element) : ElementSettings.Name(slot.Element), small ? 14 : 18, OffWhite, TextAnchor.UpperCenter, true);
+            Text(new Rect(r.x, ny + (small ? 16 : 20), r.width, 18), ElementSettings.Name(slot.Element), small ? 11 : 13, A(c, .9f), TextAnchor.UpperCenter, true);
             float icon = Mathf.Min(small ? 24 : 30, (r.width - 40) / 3);
-            float ix = r.center.x - (icon * 3 + 12) / 2, iy = ny + (small ? 24 : 28);
+            float ix = r.center.x - (icon * 3 + 12) / 2, iy = ny + (small ? 36 : 44);
             for (int s = 0; s < SpellBook.Slots; s++)
                 SpellIcon(new Rect(ix + s * (icon + 6), iy, icon, icon), SpellBook.Get(SpellBook.SlotSpell(slot.Element, slot.Trio, s)), c);
             if (!human)
@@ -265,7 +280,7 @@ namespace MagicWars
             if (humans.Count == 1) { DrawGuardianPick(humans[0]); return; }
             Box(new Rect(0, 0, w, h), new Color(Night.r, Night.g, Night.b, .95f));
             bool small = w < 1000;
-            Text(new Rect(0, small ? 10 : 18, w, 40), "ELIGE TU GUARDIÁN", small ? 26 : 32, Gold, TextAnchor.UpperCenter, true);
+            Text(new Rect(0, small ? 10 : 18, w, 40), "ELIGE TU GUARDIÁN", small ? 26 : 32, OffWhite, TextAnchor.UpperCenter, true);
             int n = humans.Count;
             float margin = small ? 10 : 24, gap = small ? 8 : 14, top = small ? 54 : 70;
             float cw = (w - margin * 2 - gap * (n - 1)) / n, ch = h - top - (small ? 40 : 50);
@@ -357,14 +372,14 @@ namespace MagicWars
             bool pad = slot.Kind == SlotKind.Pad;
             bool ready = session.PickReady[i];
             Mark("elegir.columna." + i, r);
-            Box(r, Panel);
-            Box(new Rect(r.x, r.y, r.width, 4), BattleRoster.ColorOf(i));
-            if (ready) { Box(new Rect(r.x, r.y, 3, r.height), Gold); Box(new Rect(r.xMax - 3, r.y, 3, r.height), Gold); }
+            Tile04(r, SlateTile);
+            Box(new Rect(r.x + r.width * .06f, r.y, r.width * .88f, 4), BattleRoster.ColorOf(i));
+            if (ready) Edge04(r, Rust);
             Text(new Rect(r.x + 10, r.y + 8, r.width - 20, 22), (BattleRoster.TeamMode ? BattleRoster.TeamEmblems[slot.Team] + " " : "") + (slot.Kind == SlotKind.Keyboard ? "J" + (i + 1) + " · TECLADO" : BattleRoster.Label(i) + " · MANDO"), small ? 12 : 15, BattleRoster.ColorOf(i), TextAnchor.UpperLeft, true);
             float ms = Mathf.Min(r.width * .8f, r.height * .42f);
             DrawMage(new Rect(r.center.x - ms / 2, r.y + 28, ms, ms), e, 1, !ready);
             float y = r.y + 30 + ms;
-            Text(new Rect(r.x, y, r.width, 28), "◄  " + ElementSettings.Name(e) + "  ►", small ? 15 : (n > 3 ? 17 : 21), c, TextAnchor.UpperCenter, true);
+            Text(new Rect(r.x, y, r.width, 28), "◄  " + (Guardians.Has(e) ? Guardians.Name(e) : ElementSettings.Name(e)) + "  ►", small ? 14 : (n > 3 ? 15 : 19), OffWhite, TextAnchor.UpperCenter, true);
             y += small ? 26 : 32;
             float rowH = small ? 34 : 42;
             for (int s = 0; s < SpellBook.Slots; s++)
@@ -380,8 +395,8 @@ namespace MagicWars
             }
             var state = new Rect(r.x + 8, r.yMax - (small ? 40 : 50), r.width - 16, small ? 32 : 40);
             Mark("elegir.listo." + i, state);
-            Box(state, ready ? Gold : new Color(.14f, .12f, .24f));
-            Text(state, ready ? "✓ LISTO" : pad ? "A: listo" : "Enter: listo", small ? 13 : 16, ready ? new Color(.14f, .09f, .03f) : Color.white, TextAnchor.MiddleCenter, true);
+            Tile04(state, ready ? Terracotta : new Color(.08f, .1f, .17f, .95f));
+            Text(state, ready ? "✓ LISTO" : pad ? "A: listo" : "Enter: listo", small ? 13 : 16, OffWhite, TextAnchor.MiddleCenter, true);
         }
 
         // ===================================================================== Combate
@@ -663,7 +678,7 @@ namespace MagicWars
             float margin = small ? 14 : 34;
             var e = Drill.GrimoireClass;
             Color c = ElementColor(e);
-            Text(new Rect(margin, small ? 10 : 22, 600, 40), "GUARDIANES Y HECHIZOS", small ? 24 : 32, Gold, TextAnchor.UpperLeft, true);
+            Text(new Rect(margin, small ? 10 : 22, 600, 40), "GUARDIANES Y HECHIZOS", small ? 24 : 32, OffWhite, TextAnchor.UpperLeft, true);
             // Las ocho clases como medallones.
             var all = ArenaSession.Selectable;
             float ms = small ? 34 : 44, mg = small ? 8 : 12, mx = w - margin - all.Length * (ms + mg) + mg, my = small ? 10 : 20;
@@ -674,8 +689,8 @@ namespace MagicWars
             float pw = small ? 200 : 300;
             var mage = new Rect(margin, top, pw, pw);
             DrawMage(mage, e);
-            Text(new Rect(margin, mage.yMax - 6, pw, 34), ElementSettings.Name(e).ToUpperInvariant(), small ? 22 : 30, Color.Lerp(c, Color.white, .25f), TextAnchor.UpperCenter, true);
-            Text(new Rect(margin, mage.yMax + (small ? 22 : 28), pw, 24), Tagline(e), small ? 13 : 16, new Color(.8f, .76f, .9f), TextAnchor.UpperCenter);
+            Text(new Rect(margin, mage.yMax - 6, pw, 34), Guardians.Has(e) ? Guardians.Name(e) : ElementSettings.Name(e).ToUpperInvariant(), small ? 22 : 30, OffWhite, TextAnchor.UpperCenter, true);
+            Text(new Rect(margin, mage.yMax + (small ? 22 : 28), pw, 24), ElementSettings.Name(e) + " · " + Tagline(e), small ? 13 : 16, Color.Lerp(c, Color.white, .3f), TextAnchor.UpperCenter);
             // Sus cinco hechizos.
             var spells = SpellBook.ForElement(e);
             float lx = margin + pw + (small ? 10 : 24), lw = small ? 200 : 270, rowH = small ? 46 : 58;

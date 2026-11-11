@@ -12,8 +12,24 @@ namespace MagicWars
         static readonly Color Rust = new Color(.86f, .42f, .2f), Terracotta = new Color(.78f, .33f, .2f), OffWhite = new Color(.96f, .94f, .89f),
             SlateTile = new Color(.12f, .16f, .25f, .94f), SlateHi = new Color(.17f, .22f, .34f, .96f);
 
-        void Tile04(Rect r, Color fill) { GUI.color = fill; GUI.DrawTexture(r, GameIcons.Tile()); GUI.color = Color.white; }
-        void Edge04(Rect r, Color c) { GUI.color = c; GUI.DrawTexture(r, GameIcons.TileEdge()); GUI.color = Color.white; }
+        // Las tejas se dibujan en nueve partes: las esquinas recortadas y el borde miden lo mismo en un botón ancho que en una columna alta.
+        static GUIStyle tileStyle, edgeStyle;
+        static GUIStyle Sliced(ref GUIStyle style, Texture2D tex)
+        {
+            if (style == null || !style.normal.background) style = new GUIStyle { normal = { background = tex }, border = new RectOffset(14, 14, 14, 14) };
+            return style;
+        }
+        static void DrawSliced(Rect r, GUIStyle style, Color c)
+        {
+            if (Event.current.type != EventType.Repaint) { GUI.color = Color.white; return; }
+            GUI.color = c;
+            // Una teja muy pequeña no cabe con bordes de 14 px: se escala entera.
+            if (r.width < 30 || r.height < 30) GUI.DrawTexture(r, style.normal.background);
+            else style.Draw(r, false, false, false, false);
+            GUI.color = Color.white;
+        }
+        void Tile04(Rect r, Color fill) => DrawSliced(r, Sliced(ref tileStyle, GameIcons.Tile()), fill);
+        void Edge04(Rect r, Color c) => DrawSliced(r, Sliced(ref edgeStyle, GameIcons.TileEdge()), c);
 
         /// <summary>Dibuja el icono 04 de un hechizo si lo tiene (devuelve falso si no).</summary>
         bool SpellArt(Rect r, SpellId id, float alpha = 1)
