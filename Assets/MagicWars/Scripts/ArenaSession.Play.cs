@@ -69,7 +69,7 @@ namespace MagicWars
         /// <summary>Confirma (o deshace) el mago de un lugar. Con todas las personas listas, empieza la partida.</summary>
         public void TogglePickReady(int slot)
         {
-            if (slot < 0 || slot >= PickReady.Length || !BattleRoster.Slots[slot].Human) return;
+            if (!MagePickOpen || slot < 0 || slot >= PickReady.Length || !BattleRoster.Slots[slot].Human) return;
             PickReady[slot] = !PickReady[slot];
             ArenaAudio.PlayUi(PickReady[slot] ? Sfx.Ready : Sfx.Denied, .8f);
             if (AllPicked) { MagePickOpen = false; StartBattle(); }
@@ -88,6 +88,13 @@ namespace MagicWars
                 }
                 return humans > 0;
             }
+        }
+
+        public void RandomizePickSpells(int slot)
+        {
+            if (!MagePickOpen || slot < 0 || slot >= BattleRoster.Size || !BattleRoster.Slots[slot].Taken) return;
+            BattleRoster.RandomizeTrio(slot);
+            Unready(slot);
         }
 
         void Unready(int slot) { if (slot >= 0 && slot < PickReady.Length) PickReady[slot] = false; }
@@ -111,6 +118,7 @@ namespace MagicWars
                 if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame || k.tabKey.wasPressedThisFrame) BattleRoster.StepEditSlot(own, k.shiftKey.isPressed ? -1 : 1);
                 if (k.zKey.wasPressedThisFrame || k.qKey.wasPressedThisFrame) { BattleRoster.StepSpell(own, -1); changed = true; }
                 if (k.cKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame) { BattleRoster.StepSpell(own, 1); changed = true; }
+                if (k.rKey.wasPressedThisFrame) { RandomizePickSpells(own); changed = true; }
                 if (k.hKey.wasPressedThisFrame) { BattleRoster.RecommendTrio(own); changed = true; }
                 if (changed) Unready(own);
                 if (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) { TogglePickReady(own); if (!MagePickOpen) return; }
@@ -128,6 +136,7 @@ namespace MagicWars
                 if (pad.dpad.down.wasPressedThisFrame || pad.leftStick.down.wasPressedThisFrame) BattleRoster.StepEditSlot(slot, 1);
                 if (pad.rightStick.left.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame) { BattleRoster.StepSpell(slot, -1); changed = true; }
                 if (pad.rightStick.right.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame) { BattleRoster.StepSpell(slot, 1); changed = true; }
+                if (pad.buttonWest.wasPressedThisFrame) { RandomizePickSpells(slot); changed = true; }
                 if (pad.buttonNorth.wasPressedThisFrame) { BattleRoster.RecommendTrio(slot); changed = true; }
                 if (changed) Unready(slot);
                 if (pad.buttonEast.wasPressedThisFrame) { if (PickReady[slot]) Unready(slot); else { BackToLobbyFromPick(); return; } }

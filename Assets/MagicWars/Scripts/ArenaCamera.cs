@@ -10,7 +10,7 @@ namespace MagicWars
     [RequireComponent(typeof(Camera))]
     public sealed class ArenaCamera : MonoBehaviour
     {
-        public const float Pitch = 55f;
+        public const float Pitch = 45f;
         const float Distance = 34f;
         // Esquinas de la arena pequeña (incluye la altura de muros y columnas): es también el encuadre mínimo en los mapas grandes.
         public const float ViewHalfX = 11.4f, ViewHalfZ = 9.4f;
@@ -91,6 +91,7 @@ namespace MagicWars
         public void Frame(bool snap)
         {
             if (!view) view = GetComponent<Camera>();
+            view.backgroundColor=new Color(.12f,.18f,.23f);
             Focus(snap, out var Min, out var Max);
             var rotation = Quaternion.Euler(Pitch, 0, 0);
             Vector3 right = rotation * Vector3.right, up = rotation * Vector3.up, forward = rotation * Vector3.forward;

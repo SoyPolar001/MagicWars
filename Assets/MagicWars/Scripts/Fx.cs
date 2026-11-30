@@ -303,6 +303,7 @@ namespace MagicWars
         public static void ClearTransient()
         {
             Texts.Clear();
+            SpellPresentation.Clear();
             if (sparks) sparks.Clear();
             if (embers) embers.Clear();
             foreach (var pulse in Object.FindObjectsByType<FxPulse>()) ArenaWorld.Dispose(pulse.gameObject);

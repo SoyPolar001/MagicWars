@@ -105,8 +105,8 @@ namespace MagicWars
             bool pad = slot.Kind == SlotKind.Pad;
             bool small = w < 1000;
             // La arena queda detrás, apagada hacia un azul pizarra; sin paneles grandes.
-            Box(new Rect(0, 0, w, h), new Color(.07f, .09f, .16f, .78f));
-            Box(new Rect(w * .5f, 0, w * .5f, h), new Color(.05f, .07f, .13f, .35f));
+            DrawArtBackdrop(.25f);
+            Box(new Rect(w * .49f, 0, w * .51f, h*.78f), new Color(.05f, .07f, .13f, .52f));
             Text(new Rect(0, small ? 10 : 18, w, 50), "ELIGE TU GUARDIÁN", small ? 30 : 40, OffWhite, TextAnchor.UpperCenter, true);
             var back = new Rect(small ? 12 : 24, small ? 12 : 20, small ? 44 : 58, small ? 32 : 40);
             Mark("elegir.volver", back);
@@ -128,8 +128,8 @@ namespace MagicWars
 
             // Tu trío (los tres huecos con su tecla) y los cinco hechizos de la clase.
             float rx = w * (small ? .5f : .55f), rw = w - rx - (small ? 14 : 40);
-            float big = Mathf.Min(small ? 84 : 116, (rw - 40) / 3), gap = (rw - big * 3) / 2;
-            float ty = small ? 56 : 82;
+            float big = Mathf.Min(small ? 84 : 100, (rw - 40) / 3), gap = (rw - big * 3) / 2;
+            float ty = small ? 56 : 68;
             Text(new Rect(rx, ty, rw, 34), "TU TRÍO", small ? 20 : 28, OffWhite, TextAnchor.UpperCenter, true);
             float sy = ty + (small ? 30 : 42);
             var loadout = slot.Loadout;
@@ -143,9 +143,9 @@ namespace MagicWars
                 Text(keyTag, KeyShort(s, pad), small ? 12 : 14, OffWhite, TextAnchor.MiddleCenter, true);
             }
             float hy = sy + big + (small ? 40 : 54);
-            Text(new Rect(rx, hy, rw, 34), "HECHIZOS", small ? 20 : 28, OffWhite, TextAnchor.UpperCenter, true);
+            Text(new Rect(rx, hy, rw, 34), "ELIGE TUS HECHIZOS", small ? 20 : 28, OffWhite, TextAnchor.UpperCenter, true);
             var options = SpellBook.ForElement(e);
-            float os = Mathf.Min(small ? 58 : 80, (rw - 4 * 10) / 5), og = (rw - os * 5) / 4, oy = hy + (small ? 30 : 40);
+            float os = Mathf.Min(small ? 58 : 68, (rw - 4 * 10) / 5), og = (rw - os * 5) / 4, oy = hy + (small ? 30 : 40);
             for (int k = 0; k < options.Length; k++)
             {
                 var r = new Rect(rx + k * (os + og), oy, os, os);
@@ -159,11 +159,17 @@ namespace MagicWars
             Mark("elegir.descripcion", desc);
             GUI.color = Rust; GUI.DrawTexture(new Rect(rx + 4, dy + 7, 14, 14), GameIcons.Tile()); GUI.color = Color.white;
             Text(new Rect(rx + 26, dy, rw - 26, 30), chosen.Name, small ? 18 : 24, OffWhite, TextAnchor.UpperLeft, true);
-            Para(new Rect(rx + 26, dy + (small ? 24 : 32), rw - 26, 40), chosen.Info(), small ? 12 : 15, new Color(.86f, .87f, .92f));
+            Para(new Rect(rx + 26, dy + (small ? 24 : 32), rw - 26, 44), SpellDesign.Tip(chosen.Id), small ? 13 : 15, new Color(.86f, .87f, .92f));
             float ly = desc.yMax + (small ? 8 : 14);
             Box(new Rect(rx, ly, rw, 1), new Color(.5f, .55f, .68f, .5f));
+            var random = new Rect(rx, ly + 3, rw * .51f, small ? 30 : 38);
+            var recommended = new Rect(random.xMax + 8, random.y, rw - random.width - 8, random.height);
+            Mark("elegir.aleatorios", random);
+            if (TerracottaButton(random, pad ? "X: ALEATORIOS" : "R: ALEATORIOS", small ? 13 : 16)) session.RandomizePickSpells(i);
+            Mark("elegir.recomendados", recommended);
+            if (TerracottaButton(recommended, pad ? "Y: RECOMENDADOS" : "H: RECOMENDADOS", small ? 12 : 15)) { BattleRoster.RecommendTrio(i); session.PickReady[i] = false; }
             label.fontStyle = FontStyle.Italic;
-            Text(new Rect(rx, ly + 6, rw, 22), "Elige un hueco y después un hechizo.", small ? 12 : 14, new Color(.8f, .82f, .9f), TextAnchor.UpperCenter);
+            Text(new Rect(rx, ly + (small ? 35 : 44), rw, 22), "Elige un hueco y después un hechizo.", small ? 12 : 14, new Color(.8f, .82f, .9f), TextAnchor.UpperCenter);
 
             // Los ocho guardianes abajo.
             var all = ArenaSession.Selectable;
@@ -172,6 +178,7 @@ namespace MagicWars
             for (int k = 0; k < all.Length; k++)
                 if (PortraitTile(new Rect(px + k * (pw + pgap), py, pw, ph), all[k], all[k] == e, "elegir.clase." + all[k])) { BattleRoster.SetElement(i, all[k]); session.PickReady[i] = false; }
             Text(new Rect(small ? 14 : 30, h - (small ? 34 : 46), 300, 26), "Esc · Volver", small ? 14 : 18, OffWhite, TextAnchor.UpperLeft, true);
+            Text(new Rect(w * .3f, h - (small ? 30 : 40), w * .4f, 22), pad ? "X: aleatorios  |  A: listo" : "R: aleatorios  |  Enter: listo", small ? 12 : 15, OffWhite, TextAnchor.UpperCenter);
             var ready = new Rect(w - (small ? 14 : 30) - (small ? 170 : 240), h - (small ? 46 : 64), small ? 170 : 240, small ? 40 : 54);
             Mark("elegir.listo", ready);
             if (TerracottaButton(ready, "LISTO  ↵", small ? 20 : 28)) session.TogglePickReady(i);
@@ -180,3 +187,4 @@ namespace MagicWars
         static string Spaced(string s) => string.Join(" ", s.ToCharArray());
     }
 }
+

@@ -16,7 +16,7 @@ namespace MagicWars.Testing
     /// </summary>
     public sealed partial class BattleAutoPilot
     {
-        Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse, PlayGuardian, PlayBigMaps };
+        Func<IEnumerator>[] PlaySteps() => new Func<IEnumerator>[] { PlayMenu, PlayKeyboard, PlayCup, PlayCodex, PlayPads, PlayMouse, PlayGuardian, PlayBigMaps, PlayArt };
 
         /// <summary>Estilo 04: el Zorro ígneo en la selección, en el combate y de cerca con la cámara del juego; después, los otros siete.</summary>
         IEnumerator PlayGuardian()
@@ -39,7 +39,7 @@ namespace MagicWars.Testing
             yield return KeyTap(Key.Enter);
             yield return Wait(.3f);
             var fox = ArenaWorld.Player;
-            Check(fox && fox.Element == Element.Fire && fox.Body.Find("Cabeza") && fox.Body.Find("Cola 3") && !fox.Body.Find("Sombrero"), "En la arena, el mago de Fuego es el Zorro ígneo (cabeza, cola; sin sombrero de mago)");
+            Check(fox && fox.Element == Element.Fire && fox.Body.Find("Cabeza") && fox.Body.Find("Cola articulada/Cola 3") && fox.Body.GetComponent<GuardianMotion>() && !fox.Body.Find("Sombrero"), "En la arena, el Zorro ígneo tiene cabeza, cola articulada y rig de animación");
             var match = Match;
             yield return Until(() => match.State == RoundState.Fight, 6);
             yield return Wait(.8f);
@@ -256,6 +256,13 @@ namespace MagicWars.Testing
             yield return Wait(.15f);
             if (HudDrawn) Check(ArenaHud.ScreenRects.ContainsKey("elegir.mago") && ArenaHud.ScreenRects.ContainsKey("elegir.hueco.2") && ArenaHud.ScreenRects.ContainsKey("elegir.descripcion") && ArenaHud.ScreenRects.ContainsKey("elegir.clase." + Element.Shadow),
                 "Se ven el mago, sus tres hechizos, la descripción del resaltado y las ocho clases");
+            var botsBefore = BattleRoster.Slots.Where(x => x.Kind == SlotKind.Bot).Select(x => string.Join(",", x.Loadout)).ToArray();
+            yield return KeyTap(Key.R);
+            Check(Session.MagePickOpen && !Session.PickReady[me] && BattleRoster.Slots[me].Trio != null && BattleRoster.Slots[me].Loadout.Distinct().Count() == 3,
+                "R sortea tres hechizos distintos y espera confirmacion en la seleccion");
+            Check(BattleRoster.Slots.Where(x => x.Kind == SlotKind.Bot).Select(x => string.Join(",", x.Loadout)).SequenceEqual(botsBefore),
+                "El sorteo individual no cambia los hechizos de los bots");
+            if (HudDrawn) Check(ArenaHud.ScreenRects.ContainsKey("elegir.aleatorios"), "Boton Aleatorios visible antes del combate");
             yield return Shot("03-elige-tu-mago");
             var trio = BattleRoster.Slots[me].Loadout;
             yield return KeyTap(Key.Enter);
@@ -376,8 +383,15 @@ namespace MagicWars.Testing
             yield return Shot("11-elige-tu-mago-dos-mandos");
             yield return PadTap(1, GamepadButton.South);
             Check(Session.MagePickOpen && Session.PickReady[p1], "A del mando 2: listo (espera al otro)");
+            int[] otherTrio = (int[])BattleRoster.Slots[p0].Loadout.Clone();
+            yield return PadTap(1, GamepadButton.West);
+            Check(Session.MagePickOpen && !Session.PickReady[p1] && BattleRoster.Slots[p1].Loadout.Distinct().Count() == 3 && BattleRoster.Slots[p0].Loadout.SequenceEqual(otherTrio),
+                "X sortea solo los hechizos del mando 2 y cancela su listo");
+            var randomized = (int[])BattleRoster.Slots[p1].Loadout.Clone();
+            yield return PadTap(1, GamepadButton.South);
             yield return PadTap(0, GamepadButton.South);
             yield return Wait(.3f);
+            Check(InSlot(p1).Kit.Loadout.SequenceEqual(randomized), "El combate conserva exactamente el trio aleatorio mostrado");
             Check(Session.IsBattle && !Session.MagePickOpen && ((PlayerWizardInput)InSlot(p0).Brain).AssignedPad == pads[0] && ((PlayerWizardInput)InSlot(p1).Brain).AssignedPad == pads[1], "A del mando 1: empieza, cada mando con su mago");
             var match = Match;
             yield return Until(() => match.State == RoundState.Fight, 6);

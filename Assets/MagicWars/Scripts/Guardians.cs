@@ -24,16 +24,19 @@ namespace MagicWars
         {
             switch (e)
             {
-                case Element.Fire: BuildFox(body, band, ember); return true;
-                case Element.Ice: BuildBear(body, band, ember); return true;
-                case Element.Water: BuildAxolotl(body, band, ember); return true;
-                case Element.Wind: BuildFalcon(body, band, ember); return true;
-                case Element.Lightning: BuildCheetah(body, band, ember); return true;
-                case Element.Earth: BuildArmadillo(body, band, ember); return true;
-                case Element.Nature: BuildDeer(body, band, ember); return true;
-                case Element.Shadow: BuildPanther(body, band, ember); return true;
+                case Element.Fire: BuildFox(body, band, ember); break;
+                case Element.Ice: BuildBear(body, band, ember); break;
+                case Element.Water: BuildAxolotl(body, band, ember); break;
+                case Element.Wind: BuildFalcon(body, band, ember); break;
+                case Element.Lightning: BuildCheetah(body, band, ember); break;
+                case Element.Earth: BuildArmadillo(body, band, ember); break;
+                case Element.Nature: BuildDeer(body, band, ember); break;
+                case Element.Shadow: BuildPanther(body, band, ember); break;
                 default: return false;
             }
+            GuardianFinish.Apply(body,e);
+            body.gameObject.AddComponent<GuardianMotion>().Setup(e);
+            return true;
         }
 
         // ---------- Piezas comunes ----------

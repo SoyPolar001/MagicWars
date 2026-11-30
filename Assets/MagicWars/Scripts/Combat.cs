@@ -37,6 +37,7 @@ namespace MagicWars
             if (target is IceWall wall) return wall.TakeHit(damage, element, direction);
             if (target.Team == sourceTeam) return false;
             bool damaged = target.TakeDamage(damage, direction, sourceTeam);
+            if (damaged) SpellPresentation.Impact(target.transform.position + Vector3.up * .75f, element, direction, true);
             if (damaged && slow > 0 && target is Wizard wizard) wizard.ApplySlow(slow, slowTime);
             // El empuje del agua entra aunque el golpe no haga daño por la protección tras otro golpe
             // (pero no si esquiva, ni fuera del combate).

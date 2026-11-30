@@ -473,6 +473,8 @@ namespace MagicWars
                     view.Spawned = true;
                 }
             }
+            ArenaArt.Apply(Root.transform,id);
+            if(Application.isPlaying && !Root.GetComponent<CoverVisibility>())Root.AddComponent<CoverVisibility>();
             Physics.SyncTransforms();
             ArenaNav.Rebuild();
             return Root;

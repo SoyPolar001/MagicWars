@@ -372,6 +372,15 @@ namespace MagicWars
             Say(Label(slot) + ": trío recomendado (" + SpellBook.TrioName(Slots[slot].Element, null) + ")");
         }
 
+        public static void RandomizeTrio(int slot)
+        {
+            if (!Valid(slot)) return;
+            var s = Slots[slot];
+            s.Trio = SpellBook.RandomTrio(s.Element);
+            Say(Label(slot) + ": hechizos aleatorios - " + SpellBook.TrioName(s.Element, s.Trio));
+            ArenaAudio.PlayUi(Sfx.Ready, .6f);
+        }
+
         public static void StepElement(int slot, int direction)
         {
             if (slot < 0 || slot >= Size || !Slots[slot].Taken || direction == 0) return;

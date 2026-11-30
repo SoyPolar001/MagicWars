@@ -21,6 +21,21 @@ namespace MagicWars
             return (a + ab * t - q).magnitude;
         }
 
+        public static bool SegmentEntry(Vector3 center, Vector3 start, Vector3 end, float radius, out float distance)
+        {
+            Vector3 delta = Flat(end - start), offset = Flat(start - center);
+            float length = delta.magnitude;
+            distance = 0;
+            if (offset.sqrMagnitude <= radius * radius) return true;
+            if (length < .00001f) return false;
+            Vector3 direction = delta / length;
+            float projection = Vector3.Dot(offset, direction);
+            float discriminant = projection * projection - (offset.sqrMagnitude - radius * radius);
+            if (discriminant < 0) return false;
+            distance = -projection - Mathf.Sqrt(discriminant);
+            return distance >= 0 && distance <= length;
+        }
+
         /// <summary>Cobertura (columna, muro, pared de la arena) entre dos puntos a la altura del disparo. Ignora personajes y objetos plantados.</summary>
         public static bool Cover(Vector3 from, Vector3 to, float radius, out RaycastHit cover)
         {
@@ -34,7 +49,6 @@ namespace MagicWars
             foreach (var hit in Physics.SphereCastAll(a, radius, d / len, len, ~0, QueryTriggerInteraction.Ignore))
             {
                 if (hit.collider.GetComponentInParent<IDamageable>() != null && !hit.collider.GetComponentInParent<IceWall>()) continue;
-                if (hit.distance <= 0 && hit.point == Vector3.zero) continue; // ya estaba dentro (lo trata el paso siguiente)
                 if (hit.distance < best) { best = hit.distance; cover = hit; found = true; }
             }
             return found;
@@ -158,6 +172,7 @@ namespace MagicWars
 
         protected override void Tick(float dt)
         {
+            if (!GetComponent<SpellFlight>()) SpellPresentation.Flight(gameObject, Element, Radius);
             if (Visual)
             {
                 Visual.position = transform.position;
@@ -166,7 +181,7 @@ namespace MagicWars
             }
             float step = Mathf.Min(Speed * dt, Left);
             Vector3 p = transform.position, q = p + Direction * step;
-            if (AttackShapes.Cover(p, q, .12f, out var cover))
+            if (AttackShapes.Cover(p, q, Radius, out var cover))
             {
                 Vector3 at = Flat(p) + Direction * Mathf.Max(0, cover.distance - .05f);
                 if (TouchWizards(Flat(p), at)) return;
@@ -193,36 +208,40 @@ namespace MagicWars
         }
 
         /// <summary>Golpea a los rivales y objetos de hechizo que toca el tramo. Devuelve verdadero si se ha detenido.</summary>
+        struct Contact
+        {
+            public IDamageable Target;
+            public float Distance;
+        }
+        readonly List<Contact> contacts = new List<Contact>(16);
+        void AddContact(IDamageable target, Vector3 center, float body, Vector3 a, Vector3 b)
+        {
+            if (Already.Contains(target)) return;
+            if (AttackShapes.SegmentEntry(center, a, b, Radius + body, out float distance))
+                contacts.Add(new Contact { Target = target, Distance = distance });
+        }
+
         bool TouchWizards(Vector3 a, Vector3 b)
         {
+            contacts.Clear();
             foreach (var w in ArenaWorld.Wizards)
+                if (Hittable(w, Team)) AddContact(w, w.transform.position, Wizard.BodyRadius, a, b);
+            foreach (var t in PracticeTarget.All)
+                if (t && t.Alive && t.Team != Team) AddContact(t, t.transform.position, AttackShapes.PracticeBody, a, b);
+            foreach (var t in SpellTarget.Live)
+                if (t && t.Alive && (t.Team != Team || t is SeedPod)) AddContact(t, t.Center, .3f, a, b);
+            contacts.Sort((x, y) => x.Distance.CompareTo(y.Distance));
+            foreach (var contact in contacts)
             {
-                if (!Hittable(w, Team) || Already.Contains(w)) continue;
-                if (AttackShapes.DistanceToSegment(w.transform.position, a, b) > Radius + Wizard.BodyRadius * .8f) continue;
-                Vector3 at = Flat(w.transform.position) - Direction * (Radius + Wizard.BodyRadius * .5f);
-                if (ContactOnly) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
-                Already.Add(w);
-                if (CombatRules.Hit(w, Damage, Direction, Team, Element, 0, 0, Push)) { Hits++; OnHit?.Invoke(this, w); }
-                if (!Pierce) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
-            }
-            foreach (var t in PracticeTarget.All.ToArray())
-            {
-                if (!t || !t.Alive || t.Team == Team || Already.Contains(t)) continue;
-                if (AttackShapes.DistanceToSegment(t.transform.position, a, b) > Radius + AttackShapes.PracticeBody) continue;
-                Vector3 at = Flat(t.transform.position) - Direction * (Radius + AttackShapes.PracticeBody);
-                if (ContactOnly) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
-                Already.Add(t);
-                if (t.TakeDamage(Damage, Direction, Team)) Hits++;
-                if (!Pierce) { transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z); Stop(at, false); return true; }
-            }
-            foreach (var t in SpellTarget.Live.ToArray())
-            {
-                if (!t || !t.Alive || t.Team == Team && !(t is SeedPod) || Already.Contains(t)) continue;
-                if (AttackShapes.DistanceToSegment(t.Center, a, b) > Radius + .3f) continue;
-                if (ContactOnly) { Stop(t.Center, false); return true; }
-                Already.Add(t);
-                t.TakeDamage(Damage, Direction, Team);
-                if (!Pierce) { Stop(t.Center, false); return true; }
+                Vector3 at = a + Direction * contact.Distance;
+                transform.position = new Vector3(at.x, ArenaWorld.ShotHeight, at.z);
+                if (ContactOnly) { Stop(at, false); return true; }
+                Already.Add(contact.Target);
+                bool hit = contact.Target is Wizard w
+                    ? CombatRules.Hit(w, Damage, Direction, Team, Element, 0, 0, Push)
+                    : contact.Target.TakeDamage(Damage, Direction, Team);
+                if (hit) { Hits++; if (contact.Target is Wizard wizard) OnHit?.Invoke(this, wizard); }
+                if (!Pierce) { Stop(at, false); return true; }
             }
             return false;
         }
@@ -230,6 +249,7 @@ namespace MagicWars
         void Stop(Vector3 at, bool reachedEnd)
         {
             if (Finished) return;
+            SpellPresentation.Impact(new Vector3(at.x, ArenaWorld.ShotHeight, at.z), Element, Direction, false);
             OnStop?.Invoke(this, at, reachedEnd);
             Fx.Sparks(new Vector3(at.x, ArenaWorld.ShotHeight, at.z), Look.Light, 6, 2.5f, .07f, .25f);
             End();
@@ -285,6 +305,7 @@ namespace MagicWars
             var spike = SpellEffects.Part("Pico de hielo", PrimitiveType.Cube, Vector3.zero, new Vector3(.3f, .05f, .3f), SpellMats.Crystal, transform).transform;
             spike.position = c + Vector3.up * .55f;
             spike.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0, 45, Random.Range(-12, 12));
+            spike.GetComponent<MeshFilter>().sharedMesh = LowPoly.Prism(5, .5f, 0);
             spikes.Add(spike);
             Fx.Sparks(c + Vector3.up * .2f, new Color(.8f, .95f, 1), 6, 4, .07f, .3f, Vector3.up);
             foreach (var w in ArenaWorld.Wizards)
@@ -508,6 +529,8 @@ namespace MagicWars
             if (fill) fill.enabled = false;
             column = SpellEffects.Part("Columna de agua", PrimitiveType.Cylinder, Vector3.zero, new Vector3(v.RadioGeiser * 1.3f, .1f, v.RadioGeiser * 1.3f), ArenaWorld.WaterOrb ? ArenaWorld.WaterOrb : ArenaWorld.Teal, transform).transform;
             column.position = Center + Vector3.up * 1.2f;
+            gameObject.AddComponent<SpellVortex>().Setup(v.RadioGeiser, 2.8f, Element.Water);
+            SpellPresentation.Impact(Center + Vector3.up * .3f, Element.Water, Vector3.up, true);
             Hits += AreaHits.Strike(Center, v.RadioGeiser, v.DanoGeiser, Team, Element.Water, v.EmpujeGeiser, false);
             Fx.Sparks(Center + Vector3.up * .5f, new Color(.6f, .85f, 1), 34, 7, .12f, .5f, Vector3.up);
             ArenaAudio.Play(Sfx.WaterHit, Center, 1, .04f, .7f);
@@ -567,7 +590,7 @@ namespace MagicWars
             var g = new GameObject("Tajo de vendaval").AddComponent<GaleSlash>();
             g.Setup(caster, SpellId.GaleSlash, caster.transform.position, .35f);
             g.facing = direction.sqrMagnitude > .001f ? direction.normalized : caster.AimDirection;
-            g.blade = SpellEffects.Part("Media luna", PrimitiveType.Cube, Vector3.zero, new Vector3(ElementSettings.Wind.RadioVendaval * 1.8f, .04f, .22f), caster.Look.FlameMaterial ? caster.Look.FlameMaterial : ArenaWorld.Teal, g.transform).transform;
+            // The visible crescent is drawn across the actual sector in Strike().
             Casts++;
             ArenaAudio.Play(Sfx.Dash, caster.transform.position, .9f, .05f, 1.2f);
             g.Strike();
@@ -592,7 +615,7 @@ namespace MagicWars
             struck = true;
             var v = ElementSettings.Wind;
             Vector3 c = Flat(Caster.transform.position);
-            Fx.Pulse(c + Vector3.up * .05f, Fx.Ring, .4f, v.RadioVendaval, A(Look.Light, .9f), A(Look.Light, 0), .25f);
+            SpellPresentation.Slash(c, facing, v.RadioVendaval, v.AnguloVendaval);
             int hits = 0;
             var already = new HashSet<object>();
             foreach (var w in ArenaWorld.Wizards)
@@ -636,9 +659,9 @@ namespace MagicWars
             t.direction = direction;
             t.funnel = new GameObject("Embudo").transform;
             t.funnel.SetParent(t.transform, false);
-            for (int i = 0; i < 4; i++)
-                Fx.Flat("Anillo del tornado", Fx.DashedRing, t.transform.position + Vector3.up * (.15f + i * .45f), v.RadioTornado * (.55f + i * .25f), new Color(.85f, 1, .95f, .75f), t.funnel);
-            t.funnel.gameObject.AddComponent<Spinner>().Speed = 480;
+            t.funnel.gameObject.AddComponent<SpellVortex>().Setup(v.RadioTornado, 1.9f, Element.Wind);
+            Fx.Flat("Huella de impacto del tornado", Fx.Ring, t.Center + Vector3.up * .045f,
+                v.RadioTornado, new Color(.65f, 1, .83f, .65f), t.transform);
             Casts++;
             ArenaAudio.Play(Sfx.Dash, caster.transform.position, .9f, .05f, .5f);
             return t;
@@ -695,6 +718,7 @@ namespace MagicWars
             s.Setup(caster, SpellId.BasaltStake, WaterPuddle.ClampToArena(point), v.AvisoEstaca + .6f);
             s.mark = Fx.Flat("Punta de la estaca", Fx.Hexagon, s.Center + Vector3.up * .045f, v.RadioEstaca, new Color(.85f, .6f, .35f, .55f), s.transform);
             s.tip = SpellEffects.Part("Punta de basalto", PrimitiveType.Cube, Vector3.zero, new Vector3(.18f, .4f, .18f), ArenaWorld.DarkStone, s.transform).transform;
+            s.tip.GetComponent<MeshFilter>().sharedMesh = LowPoly.Prism(5, .5f, .04f);
             s.tip.position = s.Center + Vector3.up * .05f;
             s.tip.rotation = Quaternion.Euler(0, 45, 0);
             Casts++;
@@ -759,6 +783,7 @@ namespace MagicWars
             var material = ArenaWorld.DarkStone;
             h.shaft = SpellEffects.Part("Mango", PrimitiveType.Cube, Vector3.zero, new Vector3(.12f, .12f, v.AlcanceMartillo), SpellMats.Rock, h.transform).transform;
             h.head = SpellEffects.Part("Cabeza del martillo", PrimitiveType.Cube, Vector3.zero, new Vector3(.75f, .55f, .55f), material, h.transform).transform;
+            SpellSculptures.Hammer(h.head);
             Casts++;
             ArenaAudio.Play(Sfx.WallRise, caster.transform.position, .6f, .04f, .7f);
             return h;
@@ -904,6 +929,7 @@ namespace MagicWars
             SpellEffects.Part("Tallo", PrimitiveType.Cylinder, new Vector3(0, .35f, 0), new Vector3(.1f, .35f, .1f), SpellMats.Vine, f.transform);
             f.jawBottom = SpellEffects.Part("Mandíbula", PrimitiveType.Sphere, new Vector3(0, .8f, 0), new Vector3(.55f, .22f, .55f), SpellMats.Flower, f.transform).transform;
             f.jawTop = SpellEffects.Part("Mandíbula", PrimitiveType.Sphere, new Vector3(0, .95f, 0), new Vector3(.55f, .22f, .55f), SpellMats.Flower, f.transform).transform;
+            SpellSculptures.Flower(f.jawBottom,f.jawTop,f.transform);
             f.reachRing = Fx.Flat("Alcance del mordisco", Fx.DashedRing, f.Center + Vector3.up * .04f, v.AlcanceMordisco, new Color(1, .5f, .6f, .35f), f.transform);
             Planted++;
             ArenaAudio.Play(Sfx.PuddleSplash, point, .6f, .05f, 1.1f);
@@ -988,7 +1014,7 @@ namespace MagicWars
             e.shade = new GameObject("Sombra del verdugo").transform;
             e.shade.SetParent(e.transform, false);
             e.shade.position = e.from - e.cut * .5f;
-            SpellEffects.Part("Cuerpo", PrimitiveType.Capsule, new Vector3(0, .9f, 0), new Vector3(.55f, .9f, .55f), SpellMats.Shadow, e.shade);
+            SpellSculptures.Executioner(e.shade);
             e.blade = SpellEffects.Part("Hoja", PrimitiveType.Cube, new Vector3(.45f, 1, .3f), new Vector3(.06f, .06f, 1.1f), caster.Look.FlameMaterial ? caster.Look.FlameMaterial : SpellMats.Shadow, e.shade).transform;
             e.shade.rotation = Quaternion.LookRotation(e.cut);
             Casts++;

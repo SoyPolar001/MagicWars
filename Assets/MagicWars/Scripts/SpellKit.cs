@@ -82,7 +82,9 @@ namespace MagicWars
         {
             var info = SlotInfo(slot);
             if (info.Aim == SpellAim.Ground) point = ClampPoint(wizard, point, info);
-            return NewSpells.Handles(info.Id) ? NewSpells.Cast(info.Id, wizard, origin, direction, point) : Cast(info.Id, wizard, origin, direction, point);
+            bool cast = NewSpells.Handles(info.Id) ? NewSpells.Cast(info.Id, wizard, origin, direction, point) : Cast(info.Id, wizard, origin, direction, point);
+            if (cast) SpellPresentation.Cast(wizard, info, origin, direction);
+            return cast;
         }
 
         /// <summary>Compatibilidad: botón principal en la dirección indicada.</summary>

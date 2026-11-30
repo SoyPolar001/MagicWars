@@ -17,6 +17,10 @@ namespace MagicWars
         public static readonly List<MagicProjectile> Active = new List<MagicProjectile>();
 
         public ProjectileKind Kind { get; private set; }
+        public float CollisionRadius => Kind == ProjectileKind.Fireball ? .20f : Kind == ProjectileKind.WaterPulse ? .25f
+            : Kind == ProjectileKind.IceShard ? .085f : Kind == ProjectileKind.Spark ? .065f
+            : Kind == ProjectileKind.Thorn ? .06f : Kind == ProjectileKind.ShadowDart ? .085f
+            : Kind == ProjectileKind.Pebble ? .135f : Kind == ProjectileKind.EmberShard ? .10f : .15f;
         public int Team { get; private set; }
         public bool Hostile => Kind == ProjectileKind.SentinelShot;
         public bool Spent => spent;
@@ -146,7 +150,10 @@ namespace MagicWars
             projectile.Source = owner ? owner.GetComponentInParent<IDamageable>() : null;
             projectile.Record = CastLedger.Current;
             Active.Add(projectile);
-            if (Application.isPlaying) projectile.AddTrail();
+            if (Application.isPlaying)
+            {
+                SpellPresentation.Flight(obj, projectile.Element, projectile.CollisionRadius);
+            }
             if (muzzle > 0) projectile.Advance(muzzle);
             return projectile;
         }
@@ -220,8 +227,9 @@ namespace MagicWars
         public void Simulate(float delta)
         {
             if (spent || delta <= 0) return;
-            Advance(Speed * delta);
-            remaining -= delta;
+            float stepTime = Mathf.Min(delta, Mathf.Max(0, remaining));
+            Advance(Speed * stepTime);
+            remaining -= stepTime;
             if (!spent && remaining <= 0)
             {
                 spent = true;
@@ -235,7 +243,7 @@ namespace MagicWars
         {
             if (spent) return;
             Vector3 from = transform.position;
-            var hits = Physics.SphereCastAll(transform.position, Radius, direction, distance, ~0, QueryTriggerInteraction.Ignore);
+            var hits = Physics.SphereCastAll(transform.position, CollisionRadius, direction, distance, ~0, QueryTriggerInteraction.Ignore);
             int best = -1;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < hits.Length; i++)
@@ -320,6 +328,7 @@ namespace MagicWars
         void ImpactEffect(Vector3 point, bool damaged, bool hitWizard)
         {
             if (!Fx.Active) return;
+            SpellPresentation.Impact(point, Element, direction, false);
             var color = Look.Trail;
             if (Kind == ProjectileKind.WaterPulse)
             {

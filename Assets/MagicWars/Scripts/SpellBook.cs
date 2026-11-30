@@ -165,6 +165,20 @@ namespace MagicWars
             return new[] { a, b, c };
         }
 
+        /// <summary>Uniform draw without replacement; previewed before the player confirms.</summary>
+        public static int[] RandomTrio(Element element, System.Random random = null)
+        {
+            int count = Count(element);
+            var pool = new int[count];
+            for (int i = 0; i < count; i++) pool[i] = i;
+            for (int i = 0; i < Slots; i++)
+            {
+                int j = random != null ? random.Next(i, count) : UnityEngine.Random.Range(i, count);
+                int previous = pool[i]; pool[i] = pool[j]; pool[j] = previous;
+            }
+            return new[] { pool[0], pool[1], pool[2] };
+        }
+
         public static bool IsDefault(Element element, int[] trio)
         {
             var t = Normalize(element, trio);

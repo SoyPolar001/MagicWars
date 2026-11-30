@@ -16,6 +16,7 @@ namespace MagicWars
         readonly Dictionary<Element, Transform> models = new Dictionary<Element, Transform>();
         readonly List<(string key, Element e, bool full)> pending = new List<(string, Element, bool)>();
         Camera cam;
+        float nextLive;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { instance = null; }
@@ -36,7 +37,11 @@ namespace MagicWars
         Texture Get(Element e, bool full)
         {
             string key = e + (full ? ".entero" : ".busto");
-            if (shots.TryGetValue(key, out var rt) && rt && rt.IsCreated()) return rt;
+            if (shots.TryGetValue(key, out var rt) && rt && rt.IsCreated())
+            {
+                if (full && Time.unscaledTime >= nextLive && !pending.Exists(p => p.key == key)) { pending.Add((key,e,full)); nextLive=Time.unscaledTime+.04f; }
+                return rt;
+            }
             if (!pending.Exists(p => p.key == key)) pending.Add((key, e, full));
             return null;
         }
@@ -44,6 +49,7 @@ namespace MagicWars
         void LateUpdate()
         {
             if (pending.Count == 0) return;
+            TournamentStage.Render(transform);
             if (!cam)
             {
                 cam = new GameObject("Cámara del estudio").AddComponent<Camera>();
@@ -86,8 +92,11 @@ namespace MagicWars
                     models[e] = model;
                 }
                 foreach (var m in models.Values) if (m) m.gameObject.SetActive(m == model);
-                var rt = new RenderTexture(full ? 500 : 256, full ? 560 : 256, 24, RenderTextureFormat.ARGB32) { name = "Retrato " + key, antiAliasing = 4 };
-                rt.Create();
+                if(!shots.TryGetValue(key,out var rt) || !rt)
+                {
+                    rt = new RenderTexture(full ? 700 : 256, full ? 840 : 256, 24, RenderTextureFormat.ARGB32) { name = "Retrato " + key, antiAliasing = 4 };
+                    rt.Create();
+                }
                 cam.targetTexture = rt;
                 cam.aspect = rt.width / (float)rt.height;
                 // Encuadre según la medida de cada guardián. Cuerpo entero: los pies en la misma línea, así se notan las alturas
@@ -109,9 +118,10 @@ namespace MagicWars
                 }
                 cam.transform.position = look + new Vector3(0, full ? .35f : .12f, 6);
                 cam.transform.LookAt(look);
+                var motion=model.GetComponent<GuardianMotion>();
+                if(motion)motion.Pose(true);
                 cam.Render();
                 cam.targetTexture = null;
-                if (shots.TryGetValue(key, out var old) && old) old.Release();
                 shots[key] = rt;
             }
             pending.Clear();
@@ -135,7 +145,8 @@ namespace MagicWars
 
         void OnDestroy()
         {
-            foreach (var rt in shots.Values) if (rt) rt.Release();
+            foreach (var rt in shots.Values) if (rt) { rt.Release(); Destroy(rt); }
+            TournamentStage.Release();
         }
     }
 }

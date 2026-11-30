@@ -89,53 +89,6 @@ namespace MagicWars
 
         // ===================================================================== Menú
 
-        void DrawPlayMenu()
-        {
-            Box(new Rect(0, 0, w, h), new Color(Night.r, Night.g, Night.b, .8f));
-            bool small = w < 1000;
-            float margin = small ? 28 : 70;
-            int count = ArenaSession.MenuCount;
-            if (session.MenuSelection != lastMenuSel) { lastMenuSel = session.MenuSelection; menuSelTime = Time.unscaledTime; }
-            Text(new Rect(margin, small ? 26 : 50, w, 70), "MAGIC WARS", small ? 46 : 64, OffWhite, TextAnchor.UpperLeft, true);
-            Text(new Rect(margin + 4, small ? 82 : 124, w, 30), "T O R N E O   D E   M A G O S", small ? 15 : 19, new Color(.66f, .62f, .8f), TextAnchor.UpperLeft, true);
-            // El guardián: cambia de clase cada tres segundos; los símbolos de las ocho clases giran a su alrededor.
-            var all = ArenaSession.Selectable;
-            int idx = (int)(Time.unscaledTime / 3) % all.Length;
-            float phase = (Time.unscaledTime / 3) % 1;
-            float fade = phase < .08f ? phase / .08f : phase > .92f ? (1 - phase) / .08f : 1;
-            float size = Mathf.Min(h * .56f, w * .4f);
-            float cx = small ? w * .3f : w * .33f, cy = h * .57f;
-            var mage = new Rect(cx - size / 2, cy - size / 2, size, size);
-            Mark("menu.mago", mage);
-            float ring = size * .62f;
-            for (int i = 0; i < all.Length; i++)
-            {
-                float a = (i / (float)all.Length) * Mathf.PI * 2 + Time.unscaledTime * .25f;
-                float px = cx + Mathf.Cos(a) * ring, py = mage.yMax - size * .1f + Mathf.Sin(a) * ring * .18f;
-                float s = small ? 22 : 30;
-                bool front = Mathf.Sin(a) > 0;
-                ClassIcon(new Rect(px - s / 2, py - s / 2, s, s), all[i], A(ElementColor(all[i]), all[i] == all[idx] ? 1 : front ? .7f : .35f));
-            }
-            DrawMage(mage, all[idx], fade);
-            Text(new Rect(cx - 150, mage.yMax - size * .02f, 300, 26), Guardians.Name(all[idx]) + "  ·  " + ElementSettings.Name(all[idx]).ToUpperInvariant(), small ? 15 : 18, A(OffWhite, fade), TextAnchor.UpperCenter, true);
-            // Botones.
-            var entries = new (string key, string title)[] { ("jugar", "JUGAR"), ("magos", "Guardianes y hechizos"), ("ajustes", "Ajustes"), ("salir", "Salir") };
-            float bw = small ? 300 : 380, bx = w - margin - bw, by = h * (small ? .3f : .34f);
-            for (int i = 0; i < count; i++)
-            {
-                bool primary = i == ArenaSession.PlayIndex;
-                float bh = primary ? (small ? 78 : 92) : (small ? 54 : 62);
-                var r = new Rect(bx, by, bw, bh);
-                bool sel = i == session.MenuSelection;
-                if (sel) { float grow = Mathf.SmoothStep(0, 1, Mathf.Clamp01((Time.unscaledTime - menuSelTime) / .18f)) * 6; r = new Rect(r.x - grow, r.y - grow / 2, r.width + grow * 2, r.height + grow); }
-                Mark("menu." + entries[i].key, r);
-                if (BigButton(r, entries[i].title, primary, sel, primary ? (small ? 30 : 36) : (small ? 20 : 23))) session.SelectMenu(i);
-                if (sel) { var m = GUI.matrix; var pr = new Rect(r.x - 24, r.center.y - 8, 16, 16); GUIUtility.RotateAroundPivot(-90, pr.center); GUI.color = Rust; GUI.DrawTexture(pr, GameIcons.Pointer()); GUI.color = Color.white; GUI.matrix = m; }
-                by += bh + (small ? 10 : 14);
-            }
-            Text(new Rect(0, h - 34, w - margin, 22), "↑ ↓ o cruceta: elegir  ·  Enter o A: entrar", 14, new Color(.76f, .73f, .9f), TextAnchor.UpperRight);
-        }
-
         // ===================================================================== Sala de partida
 
         static string SlotTitle(int i)
@@ -286,7 +239,7 @@ namespace MagicWars
             float margin = small ? 10 : 24, gap = small ? 8 : 14, top = small ? 54 : 70;
             float cw = (w - margin * 2 - gap * (n - 1)) / n, ch = h - top - (small ? 40 : 50);
             for (int k = 0; k < n; k++) PickColumn(humans[k], new Rect(margin + k * (cw + gap), top, cw, ch), small, n);
-            Text(new Rect(0, h - (small ? 30 : 38), w, 22), "Cada uno con su teclado o mando: ← → clase · ↑ ↓ botón · Z C / stick derecho: hechizo · Enter / A: listo · Esc / B: volver a la sala", small ? 11 : 13, new Color(.76f, .73f, .9f), TextAnchor.UpperCenter);
+            Text(new Rect(0, h - (small ? 30 : 38), w, 22), "Cada uno con su teclado o mando: ← → clase · ↑ ↓ botón · Z C / stick derecho: hechizo - R / X: aleatorios · Enter / A: listo · Esc / B: volver a la sala", small ? 11 : 13, new Color(.76f, .73f, .9f), TextAnchor.UpperCenter);
         }
 
         void DrawMagePickSolo(int i)
@@ -377,7 +330,7 @@ namespace MagicWars
             Box(new Rect(r.x + r.width * .06f, r.y, r.width * .88f, 4), BattleRoster.ColorOf(i));
             if (ready) Edge04(r, Rust);
             Text(new Rect(r.x + 10, r.y + 8, r.width - 20, 22), (BattleRoster.TeamMode ? BattleRoster.TeamEmblems[slot.Team] + " " : "") + (slot.Kind == SlotKind.Keyboard ? "J" + (i + 1) + " · TECLADO" : BattleRoster.Label(i) + " · MANDO"), small ? 12 : 15, BattleRoster.ColorOf(i), TextAnchor.UpperLeft, true);
-            float ms = Mathf.Min(r.width * .8f, r.height * .42f);
+            float ms = Mathf.Min(r.width * .65f, r.height * .22f);
             DrawMage(new Rect(r.center.x - ms / 2, r.y + 28, ms, ms), e, 1, !ready);
             float y = r.y + 30 + ms;
             Text(new Rect(r.x, y, r.width, 28), "◄  " + (Guardians.Has(e) ? Guardians.Name(e) : ElementSettings.Name(e)) + "  ►", small ? 14 : (n > 3 ? 15 : 19), OffWhite, TextAnchor.UpperCenter, true);
@@ -390,14 +343,30 @@ namespace MagicWars
                 bool editing = slot.EditSlot == s;
                 Box(row, editing ? PanelHi : new Color(.06f, .05f, .11f, .9f));
                 if (editing) Box(new Rect(row.x, row.y, 3, row.height), c);
+                Mark("elegir.hueco." + i + "." + s, row);
+                if (GUI.Button(row, GUIContent.none, GUIStyle.none) && AcceptMouse) BattleRoster.StepEditSlot(i, s - slot.EditSlot);
                 SpellIcon(new Rect(row.x + 6, row.y + 4, rowH - 8, rowH - 8), info, c);
                 Text(new Rect(row.x + rowH + 2, row.y + 2, row.width - rowH - 4, 14), KeyShort(s, pad), 10, editing ? c : Muted, TextAnchor.UpperLeft, true);
                 Text(new Rect(row.x + rowH + 2, row.y + (small ? 14 : 17), row.width - rowH - 4, 20), info.Name, small ? 11 : (n > 3 ? 12 : 14), Color.white, TextAnchor.UpperLeft, true);
             }
+            y += 3 * (rowH + 4) + 8;
+            var options = SpellBook.ForElement(e);
+            float tileSize = Mathf.Min(40, (r.width - 24) / 5);
+            for (int k = 0; k < options.Length; k++)
+            {
+                var option = new Rect(r.x + 8 + k * (tileSize + 2), y, tileSize, tileSize);
+                if (SpellTile(option, SpellBook.Get(options[k]), c, slot.Loadout[slot.EditSlot] == k,
+                    System.Array.IndexOf(slot.Loadout, k) >= 0, "elegir.opcion." + i + "." + k))
+                { BattleRoster.SetSpell(i, slot.EditSlot, k); session.PickReady[i] = false; }
+            }
+            var random = new Rect(r.x + 8, y + tileSize + 7, r.width - 16, 27);
+            Mark("elegir.aleatorios." + i, random);
+            if (TerracottaButton(random, pad ? "X: ALEATORIOS" : "R: ALEATORIOS", r.width < 160 ? 10 : 13)) session.RandomizePickSpells(i);
             var state = new Rect(r.x + 8, r.yMax - (small ? 40 : 50), r.width - 16, small ? 32 : 40);
             Mark("elegir.listo." + i, state);
             Tile04(state, ready ? Terracotta : new Color(.08f, .1f, .17f, .95f));
             Text(state, ready ? "✓ LISTO" : pad ? "A: listo" : "Enter: listo", small ? 13 : 16, OffWhite, TextAnchor.MiddleCenter, true);
+            if (GUI.Button(state, GUIContent.none, GUIStyle.none) && AcceptMouse) session.TogglePickReady(i);
         }
 
         // ===================================================================== Combate
@@ -514,7 +483,9 @@ namespace MagicWars
             GUI.DrawTexture(new Rect(r.x - 2, r.y - 2, m + 4, m + 4), disc);
             GUI.color = Color.Lerp(c, Night, .5f);
             GUI.DrawTexture(new Rect(r.x, r.y, m, m), disc);
-            ClassIcon(new Rect(r.x + m * .22f, r.y + m * .22f, m * .56f, m * .56f), wz.Element, Color.white);
+            var portrait=GuardianStudio.Portrait(wz.Element,false);
+            if(portrait){GUI.color=Color.white;GUI.DrawTexture(new Rect(r.x,r.y,m,m),portrait,ScaleMode.ScaleToFit);}
+            else ClassIcon(new Rect(r.x + m * .22f, r.y + m * .22f, m * .56f, m * .56f), wz.Element, Color.white);
             GUI.color = Color.white;
             float bx = r.x + m + 10, bw = r.width - m - 10;
             var bar = new Rect(bx, r.y + r.height * .3f, bw, big ? 18 : 12);
@@ -524,7 +495,7 @@ namespace MagicWars
             if (wz == session.Player) Box(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(shownHealth / Wizard.MaxHealth), bar.height), new Color(1, 1, 1, .35f));
             Color fill = hp <= .3f ? Color.Lerp(Foe, Color.white, Mathf.PingPong(Time.unscaledTime * 3, 1) * .4f) : wz.Look.Marker;
             Box(new Rect(bar.x, bar.y, bar.width * hp, bar.height), fill);
-            Text(new Rect(bx, bar.yMax + 2, 80, 24), Mathf.Max(0, wz.Health).ToString(), big ? 20 : 15, Color.white, TextAnchor.UpperLeft, true);
+            Text(new Rect(bx, bar.yMax + 2, 130, 24), Mathf.Max(0, wz.Health).ToString()+(big?" / "+Wizard.MaxHealth:""), big ? 17 : 15, Color.white, TextAnchor.UpperLeft, true);
             string state = wz.IsDead ? "ELIMINADO" : (wz.IsSlowed ? "LENTO" : "") + (wz.OnIce ? (wz.IsSlowed ? " · " : "") + "RESBALA" : "");
             if (state.Length > 0)
             {
@@ -538,43 +509,6 @@ namespace MagicWars
         }
 
         /// <summary>Hechizo en un círculo: icono, tecla y recarga (el círculo se oscurece y muestra los segundos que faltan).</summary>
-        void SpellOrb(Rect r, Wizard wz, int s, string key)
-        {
-            Mark("combate.hechizo." + wz.Slot + "." + s, r);
-            bool dodge = s == 3;
-            float wait = dodge ? wz.DashWait : wz.SlotWait(s);
-            float dur = dodge ? Wizard.DashCooldown : Mathf.Max(.01f, wz.Kit.SlotCooldown(s));
-            bool ready = wait <= 0;
-            Color c = dodge ? new Color(.85f, .85f, .95f) : wz.Kit.Accent;
-            int flash = wz == session.Player ? s : -1;
-            float glow = flash >= 0 ? readyFlash[flash] : 0;
-            GUI.color = new Color(0, 0, 0, .6f);
-            GUI.DrawTexture(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), disc);
-            GUI.color = ready ? Color.Lerp(c, Color.white, glow * .7f) : new Color(.3f, .3f, .38f);
-            GUI.DrawTexture(r, disc);
-            float inset = r.width * .1f;
-            var inner = new Rect(r.x + inset, r.y + inset, r.width - inset * 2, r.height - inset * 2);
-            GUI.color = ready ? Color.Lerp(c, Night, .35f) : new Color(.1f, .09f, .15f);
-            GUI.DrawTexture(inner, disc);
-            if (!ready)
-            {
-                // Lo que falta de recarga: un relleno del color de la clase que sube.
-                float f = Mathf.Clamp01(1 - wait / dur);
-                GUI.BeginGroup(new Rect(inner.x, inner.y + inner.height * (1 - f), inner.width, inner.height * f));
-                GUI.color = A(c, .45f);
-                GUI.DrawTexture(new Rect(0, -inner.height * (1 - f), inner.width, inner.height), disc);
-                GUI.EndGroup();
-            }
-            float ic = inner.width * .64f;
-            GUI.color = ready ? Color.white : new Color(1, 1, 1, .45f);
-            var iconRect = new Rect(inner.center.x - ic / 2, inner.center.y - ic / 2, ic, ic);
-            if (dodge) Text(inner, "»", Mathf.RoundToInt(r.width * .5f), ready ? Color.white : new Color(1, 1, 1, .5f), TextAnchor.MiddleCenter, true);
-            else if (!SpellArt(iconRect, wz.Kit.SlotSpell(s), ready ? 1 : .45f)) GUI.DrawTexture(iconRect, GameIcons.Spell(wz.Kit.SlotSpell(s)), ScaleMode.ScaleToFit);
-            GUI.color = Color.white;
-            if (!ready) Text(inner, wait < 1 ? wait.ToString("0.0") : Mathf.CeilToInt(wait).ToString(), Mathf.RoundToInt(r.width * .32f), Color.white, TextAnchor.MiddleCenter, true);
-            Text(new Rect(r.x - 20, r.y - 20, r.width + 40, 18), key, 12, ready ? Color.white : Muted, TextAnchor.UpperCenter, true);
-        }
-
         void CompactPlayer(Rect r, Wizard wz)
         {
             Box(r, new Color(0, 0, 0, .5f));
